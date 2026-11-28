@@ -28,11 +28,11 @@ import { HAZARD_INSET } from "../movement/tuning";
 import { boxHitsHazard } from "../objects";
 import { boxesOverlap, EPS, OBJECT_COLLIDER_BASE, spansOverlap, type BoxCollider, type CoopSpace, type Support } from "./colliders";
 import { CoopController, MANTLE_REACH, MANTLE_WRAP_REACH, type CoopBodyState } from "./coopController";
-import { COOP, COOP_DT, COOP_MOVEMENT, DEATH_FREEZE_STEPS, RESTART_HOLD_STEPS } from "./coopTuning";
+import { COOP, COOP_DT, COOP_MOVEMENT, DEATH_FREEZE_STEPS, RESTART_HOLD_STEPS, ROPE_MAX_LENGTH } from "./coopTuning";
 import { Fnv32 } from "./detMath";
 import { decodeInput, type CoopInput } from "./inputBits";
 import { raceObjectHazards, type CoopLevel } from "./levelFormat";
-import { CoopProps, crateLaunchSpeed, sweepY, type CoopCrate, type PropEvent, type PropsHost } from "./props";
+import { CoopProps, crateLaunchSpeed, PROPS, sweepY, type CoopCrate, type MoverRope, type PropEvent, type PropsHost } from "./props";
 import { measureRope, placeWraps, solveRope, sweepRope, type RopeHost, type RopeLinkState, type RopeWraps } from "./rope";
 
 export interface CoopPlayer {
@@ -370,6 +370,41 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       room = Math.max(0, gap);
     }
     return Math.max(0, room);
+  }
+
+  moverRope(id: number, dx: number, dy: number, out: MoverRope): void {
+    out.room = Number.POSITIVE_INFINITY;
+    out.over = 0;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len <= 0) return;
+    const n = this.bodies.length;
+    const on = this.standersOn(id);
+    const carried = (i: number): boolean => {
+      if (this.inside[i]) return false;
+      for (const s of on) if (s === i || this.ridesOn(i, s)) return true;
+      return false;
+    };
+    for (const l of this.rope) {
+      if (l.length <= COOP.ropeLength || l.a >= n || l.b >= n) continue;
+      const ca = carried(l.a);
+      if (ca === carried(l.b)) continue;
+      // The carried end and its pivot: the wrap point next to it, or the other end.
+      const end = this.bodies[ca ? l.a : l.b]!;
+      const other = this.bodies[ca ? l.b : l.a]!;
+      const p = l.points;
+      const px = p.length === 0 ? other.cx : ca ? p[0]! : p[p.length - 2]!;
+      const py = p.length === 0 ? other.cy : ca ? p[1]! : p[p.length - 1]!;
+      const sx = px - end.cx;
+      const sy = py - end.cy;
+      const d = Math.sqrt(sx * sx + sy * sy);
+      if (d <= 1e-9) continue;
+      // How much the whole move (dx, dy) lengthens this link (moving the end away from its pivot).
+      const lengthen = -(dx * sx + dy * sy) / d;
+      if (lengthen <= 1e-9) continue;
+      const give = ROPE_MAX_LENGTH + PROPS.moverRopeGive;
+      out.room = Math.min(out.room, Math.max(0, give - l.length) / lengthen);
+      if (l.length > give + PROPS.moverRopeSlack) out.over = Math.max(out.over, (l.length - give) / lengthen);
+    }
   }
 
   /** How far everything standing directly or not on `base` can rise, at most `want`. */

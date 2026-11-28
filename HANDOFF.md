@@ -1103,6 +1103,31 @@ Wave A (2026-11-28; two lanes from `5bfc5e9`, each through a skeptic, then integ
   kill at 0.45 of the cell, so a body sinks into the teeth before it dies (cosmetic); the 1 random-play step
   past 5.5 in coop02 (pre-existing).
 
+M5 wave C, coop06 « Le RU » lintel-lock fix (2026-11-28; branch `worktree-wf_fd3dd6f5-ae8-1`,
+rebased onto `bc2eacf`: coop06 registered before coop07 in `levelList.ts` and `solutions.ts`,
+campaign order Le RU 6th, La BU 7th):
+
+- Cause: the dumbwaiter lift (a need mover) was kinematic and dragged Ruben up the shaft whatever
+  his rope said; a neighbour jumping beside the lintel froze in mid-air at link 6.86 for good.
+- Engine (props.ts `ropeStep`, world.ts `moverRope`, `PROPS.moverRopeGive` 0.05 and
+  `moverRopeSlack` 0.005): a mover with a `need` takes a rider's link (one end carried by it,
+  directly or not, the other not) at most 0.05 past the 5.4 stop, waits there while the friend at
+  the other end follows (the stop drags or lifts him), and goes back while a rider's link is
+  further past it. Only need movers (only coop06 has any): `check-coop-level --all` identical to
+  `bc2eacf` for coop01-05 and coop07, no new state, protocol unchanged (9). rope.ts and
+  coopController.ts untouched.
+- Map: the lintel at x 29 is gone (the corridor is 2 high to the well; `alone` already keeps a
+  friend on Ruben's head from riding). With the rule alone the neighbour still froze against the
+  lintel at the stop (36 of 549 runs at 2 players). The sign « Monte-plats : Ruben seul » is now
+  « Monte-plats : un seul à la fois » (it gave the answer away).
+- Measures (the skeptic's probes moved to the fix, `waveC/coop06/fix/probes/` and `final/` in the
+  session scratchpad): lintel jumps 0 stuck of 183 per size (was 12 / 9 / 12 / 15), widened to 549
+  runs per size 0 not hauled, 0 resting past 5.5 (longest at rest 4.99); random play (300 seeds per
+  size) 0 locks (was 4 / 15 / 11 / 9), longest link 5.43 / 5.55 / 5.49 / 5.49 (was 7.7-8.7), 0 seeds
+  over 5.6 for 0.1 s (was 74 / 52 / 38 / 46). Bot times 22.6 / 33.0 / 38.1 / 47.4 s. Left: one random
+  seed in 1200 rests with a friend in the air under the corridor's ceiling at the stop (5.45),
+  pressed against another friend; a friend walking frees it (sheet, "The lintel lock").
+
 M5 wave B (2026-11-28; two level lanes from `0415868`, each designed, criticised, fixed and put
 through a skeptic, then integrated):
 

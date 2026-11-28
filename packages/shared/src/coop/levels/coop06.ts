@@ -7,14 +7,15 @@
  *    (centres). The team hops across in a chain, two on a lamp at most, each one waiting for the
  *    one behind (« Attends-moi ! »). The pit has a floor 7 under its lips and stairs back up to the
  *    start floor: a miss leaves you hanging, or the whole team on the pit floor, never dead.
- * 2. La plonge (x 24-30): a corridor 2 high (1 high under the lintel at x 29) ends on the
- *    dumbwaiter's well, 3 deep and 1 wide, its lift h at the bottom, under a shaft up to the upper
- *    floor, 6 above the corridor. The lift goes up only with Ruben on it by himself (`alone`: nobody
- *    else on it or inside him, nobody on his head, nobody over the well on its lip or in the air):
- *    he rides it to the upper floor, the grille l over the shaft and the key, and walks off; the
- *    lift goes back down. A friend in the well cannot move it, and the well is too deep for any
- *    tower of friends to jump out of the shaft's top. Ruben hauls the friends up the shaft one by
- *    one, and each one up hauls the next.
+ * 2. La plonge (x 24-30): a corridor 2 high ends on the dumbwaiter's well, 3 deep and 1 wide, its
+ *    lift h at the bottom, under a shaft up to the upper floor, 6 above the corridor. The lift goes
+ *    up only with Ruben on it by himself (`alone`: nobody else on it or inside him, nobody on his
+ *    head, nobody over the well on its lip or in the air), and never drags him by the rope past its
+ *    stop (it waits for his neighbour to follow, and backs off from a friend held fast): he rides
+ *    it to the upper floor, the grille l over the shaft and the key, his neighbour hauled into the
+ *    shaft under him, and walks off; the lift goes back down. A friend in the well cannot move
+ *    it, and the well is too deep for any tower of friends to jump out of the shaft's top. Ruben
+ *    hauls the friends up the shaft one by one, and each one up hauls the next.
  * 3. Le plateau (x 30-59): the meal tray p, 1 wide, waits in a notch one below the upper floor at
  *    the fryer's lip. It leaves only with the whole team's weight on it (need W): Ruben first,
  *    the friends on each other's heads (a tower of five at 5 players, its top mounted from the
@@ -40,7 +41,7 @@ export const coop06: CoopLevelDef = {
     "#.......................######.##########p..........##########",
     "#.......................######.##########~~~~~~~~~~~##########",
     "#.......................######.###############################",
-    "#............................#.###############################",
+    "#..............................###############################",
     "#.S............................###############################",
     "########g..aa.bb.cc.g#########.###############################",
     "###########.........##########.###############################",
@@ -69,7 +70,7 @@ export const coop06: CoopLevelDef = {
   signs: [
     { x: 14.5, y: 11, text: "Les lampes chauffantes" },
     { x: 26.4, y: 12.45, text: "La plonge" },
-    { x: 34.5, y: 6.4, text: "Monte-plats : Ruben seul" },
+    { x: 34.5, y: 6.4, text: "Monte-plats : un seul à la fois" },
     { x: 48, y: 4.3, text: "Tout le monde dessus, il part !" },
     { x: 48, y: 5.6, text: "Ruben en bas !" },
     { x: 46.5, y: 9.45, text: "La friteuse" },

@@ -7,7 +7,7 @@
  * lip above): a need of 2 is Ruben by himself, never a tower of friends or two friends side by side.
  */
 import { describe, expect, it } from "vitest";
-import { BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
+import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel, PROPS, ROPE_MAX_LENGTH, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
 
 const H = 0.9;
 const sec = (s: number) => Math.round(s / COOP_DT);
@@ -181,3 +181,78 @@ describe("a mover with alone (the dumbwaiter lift: need 2, Ruben by himself)", (
   });
 });
 
+
+describe("a need mover and the rope's hard stop", () => {
+  /**
+   * A room 20 x 16: a corridor 2 high (rows 12-13, floor top 14) with the door at x 6, ending at
+   * x 10 on a lift "m" (need 2, at the floor's level) under a shaft 1 wide (x 10, walls on both
+   * sides) up to an upper room (rows 1-3, floor top 4). A friend inside the door is a fixed point
+   * of the rope: the other end of Ruben's link is held fast.
+   */
+  function lift(): CoopLevelDef {
+    const rows: string[] = [];
+    for (let y = 0; y < 16; y++) {
+      let r = "";
+      for (let x = 0; x < 20; x++) {
+        const open = (y >= 1 && y <= 3 && x >= 1 && x <= 18) || (y >= 12 && y <= 13 && x >= 1 && x <= 10) || (x === 10 && y >= 4 && y <= 11);
+        r += x === 10 && y === 14 ? "m" : x === 6 && (y === 12 || y === 13) ? "D" : open ? "." : "#";
+      }
+      rows.push(r);
+    }
+    rows[13] = rows[13]!.slice(0, 2) + "S" + rows[13]!.slice(3);
+    return { id: "l", name: "l", rows, legend: { m: { kind: "mover", need: 2, dy: -10, speed: 5 } } };
+  }
+  const world = () => new CoopWorld(parseCoopLevel(lift(), 2), [{ name: "P0", isRuben: false }, { name: "P1", isRuben: true }]);
+  const linkOf = (w: CoopWorld) => w.rope[0]!.length;
+  const STOP = ROPE_MAX_LENGTH + PROPS.moverRopeGive;
+  /** The friend goes into the door, Ruben stands on the lift: it goes up to the rope's stop and waits there. */
+  function held(): CoopWorld {
+    const w = world();
+    w.placeBody(0, 6.1, 14 - H);
+    w.placeBody(1, 7.6, 14 - H);
+    w.step([BIT_DOWN | BIT_DOWN_PRESS, 0]);
+    expect(w.isInside(0)).toBe(true);
+    w.placeBody(1, 10.1, 14 - H);
+    return w;
+  }
+
+  it("stops where the rope of a friend held fast is at its stop, and goes on once he follows", () => {
+    const w = held();
+    const m = w.props.movers[0]!;
+    let longest = 0;
+    for (let s = 0; s < sec(3); s++) {
+      w.step([0, 0]);
+      longest = Math.max(longest, linkOf(w));
+    }
+    expect(m.p).toBeGreaterThan(0.2);
+    expect(m.p).toBeLessThan(1);
+    expect(longest).toBeLessThan(STOP + 0.005);
+    expect(linkOf(w)).toBeGreaterThan(ROPE_MAX_LENGTH - 0.01);
+    const at = m.p;
+    for (let s = 0; s < sec(1); s++) w.step([0, 0]);
+    expect(m.p).toBeCloseTo(at, 6);
+    // He comes out of the door: the rope drags him into the shaft, and the lift goes on to the top.
+    for (let s = 0; s < sec(5); s++) {
+      w.step([s === 0 ? BIT_DOWN | BIT_DOWN_PRESS : 0, 0]);
+      longest = Math.max(longest, linkOf(w));
+    }
+    expect(w.isInside(0)).toBe(false);
+    expect(m.p).toBe(1);
+    expect(longest).toBeLessThan(STOP + 0.005);
+  });
+
+  it("goes back while a rider's link is past the stop by more than the give, back to the stop", () => {
+    const w = held();
+    const m = w.props.movers[0]!;
+    for (let s = 0; s < sec(3); s++) w.step([0, 0]);
+    const at = m.p;
+    // Something else takes Ruben half a cell further (here: the test moves the lift): both ends are
+    // held, the link stays past the stop, and the lift backs off.
+    m.p = at + 0.05;
+    w.step([0, 0]);
+    expect(linkOf(w)).toBeGreaterThan(STOP + PROPS.moverRopeGive);
+    for (let s = 0; s < sec(0.5); s++) w.step([0, 0]);
+    expect(m.p).toBeLessThan(at + 0.01);
+    expect(linkOf(w)).toBeLessThan(STOP + 0.005);
+  });
+});

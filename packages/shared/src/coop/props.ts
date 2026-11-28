@@ -57,6 +57,15 @@ export const PROPS = {
   aloneOverlap: 0.05,
   /** An `alone` mover is not alone with a body over its span at least this far above its top (not beside its stander), cells. */
   aloneClear: 0.5,
+  /**
+   * A mover with a `need` drags a rider's rope link at most this far past its hard stop (the stretch
+   * the rope's stop then takes out, hauling the friend at the other end; with none, a friend
+   * standing steeply below was never lifted), and goes back while a rider's link is further past it
+   * than that (stretched there by something else), cells.
+   */
+  moverRopeGive: 0.05,
+  /** ... with this much tolerance before it goes back, cells. */
+  moverRopeSlack: 0.005,
   /** A switch block cannot be hit again within this long, seconds. */
   switchCooldown: 0.3,
   /**
@@ -275,7 +284,22 @@ export interface PropsHost {
    * `want`: what stands on it must follow, and it stops under a body or crate it would run into.
    */
   liftRoom(id: number, want: number): number;
+  /**
+   * The rope's say on a move (dx, dy) of the collider with this id, from the links after the last
+   * step with one end carried by it (a body standing on it, directly or not) and the other not:
+   * `room`, the share of the move that takes none of them further than PROPS.moverRopeGive past
+   * the hard stop (Infinity when none limits it), and `over`, the share of the move that would
+   * bring the longest one already further past it (by PROPS.moverRopeSlack) back there (0 when
+   * none is).
+   */
+  moverRope(id: number, dx: number, dy: number, out: MoverRope): void;
   emit(e: PropEvent): void;
+}
+
+/** What the rope allows a mover (PropsHost.moverRope). */
+export interface MoverRope {
+  room: number;
+  over: number;
 }
 
 export type PropEvent =
@@ -297,6 +321,8 @@ export class CoopProps {
   readonly seesaws: SeesawState[] = [];
   readonly balances: BalanceState[] = [];
   readonly movers: MoverState[] = [];
+  private readonly ropeFwd: MoverRope = { room: 0, over: 0 };
+  private readonly ropeBack: MoverRope = { room: 0, over: 0 };
   readonly switches: Array<{ thing: CoopThing; collider: BoxCollider }> = [];
   readonly shelves: ShelfCell[] = [];
   readonly terminals: TerminalState[] = [];
@@ -547,9 +573,34 @@ export class CoopProps {
       // `waits`: off but still carrying something, or with someone right above it (a hop off it), it
       // stays where it is; it goes back once empty.
       const target = on ? 1 : d.waits === true && (m.load > 0 || this.someoneAbove(host, m.collider)) ? m.p : 0;
-      m.p = approach(m.p, target, rate);
+      let p = approach(m.p, target, rate);
+      // A mover moved by weight never drags a rider by the rope past its stop (give aside): it waits
+      // there for the friend at the other end to follow, and goes back while a rider's link is
+      // further past it. A kinematic drag froze a friend held against a wall, the rope stretched 27 %
+      // past its stop for ever (Le RU's lintel lock).
+      if (m.need !== null && len > 0) p = m.p + this.ropeStep(host, m, p - m.p, rate);
+      m.p = p;
     }
     this.placeKinematic(host.levelTick);
+  }
+
+  /**
+   * The rope's limit on a need mover's step of `want` (progress along its path): back towards
+   * the side that shortens a rider's link further than PROPS.moverRopeGive past its stop (at most
+   * `rate`), else no further than that for any rider's link.
+   */
+  private ropeStep(host: PropsHost, m: MoverState, want: number, rate: number): number {
+    const dx = m.def.dx ?? 0;
+    const dy = m.def.dy ?? 0;
+    const fwd = this.ropeFwd;
+    const back = this.ropeBack;
+    host.moverRope(m.collider.id, dx, dy, fwd);
+    host.moverRope(m.collider.id, -dx, -dy, back);
+    if (fwd.over > 0 && m.p > 0) return -Math.min(rate, fwd.over, m.p);
+    if (back.over > 0 && m.p < 1) return Math.min(rate, back.over, 1 - m.p);
+    if (want > 0) return Math.min(want, fwd.room);
+    if (want < 0) return -Math.min(-want, back.room);
+    return 0;
   }
 
   /** A body (not inside the door) over the collider's span, its feet at most `moverWaitReach` above its top. */

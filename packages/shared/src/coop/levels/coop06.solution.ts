@@ -182,6 +182,15 @@ function hauled(x: number): Goal {
   };
 }
 
+/** Hold a goal until the lift leaves the bottom of its well, then stand still (the rope takes the body). */
+function untilLift(g: Goal): Goal {
+  return {
+    label: `${g.label} until the lift leaves`,
+    step: (c) => (moverOf(c.w, "h").p > 0 ? 0 : g.step(c)),
+    done: g.done,
+  };
+}
+
 /** Ruben down the well onto the lift, up the shaft with it (flush with the upper floor at the top: the key), then on towards the tray. */
 function rubenUp(): Goal {
   const top = (w: CoopWorld) => moverOf(w, "h").p >= 1;
@@ -199,7 +208,12 @@ function plonge(n: number, order: Role[] = front(n)): Phase[] {
     const r = order[k]!;
     const doIt: Phase["do"] = { [r]: k === 0 ? rubenUp() : hauled(TRAY - 1.2 - 0.9 * k) };
     for (let q = 0; q < k; q++) doIt[order[q]!] = walk(TRAY - 1.2 - 0.9 * q, { ...never, tol: 0.15 });
-    for (let q = k + 1; q < n; q++) doIt[order[q]!] = walk(LIFT - 1 - 0.9 * (q - k - 1), { ...never, tol: 0.15 });
+    // Ruben's neighbour lets the rope take him once the lift leaves: the lift waits at the rope's
+    // stop for him (it never drags a rider past it), so holding his place would only slow it.
+    for (let q = k + 1; q < n; q++) {
+      const g = walk(LIFT - 1 - 0.9 * (q - k - 1), { ...never, tol: 0.15 });
+      doIt[order[q]!] = k === 0 && q === 1 ? untilLift(g) : g;
+    }
     const what = k === 0 ? `${r} down the well onto the lift, up the shaft to the upper floor (the key)` : `${r} hauled up the shaft`;
     phases.push({ name: `2. ${what}`, do: doIt, until: cond.standsAbove(r, UP), timeout: 12 });
   }
@@ -242,7 +256,7 @@ const liftOf = (w: CoopWorld) => moverOf(w, "h");
 const upToTray = (n: number): Phase[] => [...lampes(n), ...plonge(n)];
 /** Beat 3 from the ride on (the solution's phases after the stack is built). */
 const afterStack = (n: number): Phase[] => plateau(n).slice(n);
-/** Beat 2 up to Ruben on the grille, his neighbour under the lintel by the well. */
+/** Beat 2 up to Ruben on the grille, his neighbour hanging in the shaft under him. */
 const upToRubenUp = (n: number): Phase[] => [...lampes(n), ...plonge(n).slice(0, 2)];
 /** Beat 2 after Ruben is up: the friends hauled, then the line before the tray. */
 const afterRubenUp = (n: number): Phase[] => plonge(n).slice(2);
@@ -352,7 +366,7 @@ export const shortcuts: Record<string, CoopSolution> = {
       plonge(n)[0]!,
       backOff(n, 27.6, "the team backs off into the 2-high part of the plonge, Ruben in front", 1.8),
       { name: `${nb} climbs onto Ruben`, do: { [nb]: mount("R") }, until: cond.on(nb, "R"), timeout: 8 },
-      { name: `ATTEMPT: Ruben walks to the well with ${nb} on his head (under the lintel) and rides up`, do: { R: walk(LIFT, { ...never, tol: 0.1 }) }, until: cond.standsAbove(nb, UP), timeout: 6 },
+      { name: `ATTEMPT: Ruben walks to the well with ${nb} on his head and rides up`, do: { R: walk(LIFT, { ...never, tol: 0.1 }) }, until: cond.standsAbove(nb, UP), timeout: 6 },
       ...afterRubenUp(n),
     ];
   },
