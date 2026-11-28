@@ -7,15 +7,19 @@
  *    (centres). The team hops across in a chain, two on a lamp at most, each one waiting for the
  *    one behind (« Attends-moi ! »). The pit has a floor 7 under its lips and stairs back up to the
  *    start floor: a miss leaves you hanging, or the whole team on the pit floor, never dead.
- * 2. La plonge (x 24-30): a corridor 2 high ends on the dumbwaiter's well, 3 deep and 1 wide, its
+ * 2. La plonge (x 24-30): a corridor 3 high ends on the dumbwaiter's well, 3 deep and 1 wide, its
  *    lift h at the bottom, under a shaft up to the upper floor, 6 above the corridor. The lift goes
- *    up only with Ruben on it by himself (`alone`: nobody else on it or inside him, nobody on his
- *    head, nobody over the well on its lip or in the air), and never drags him by the rope past its
- *    stop (it waits for his neighbour to follow, and backs off from a friend held fast): he rides
- *    it to the upper floor, the grille l over the shaft and the key, his neighbour hauled into the
- *    shaft under him, and walks off; the lift goes back down. A friend in the well cannot move
- *    it, and the well is too deep for any tower of friends to jump out of the shaft's top. Ruben
- *    hauls the friends up the shaft one by one, and each one up hauls the next.
+ *    up only with Ruben on it by himself (`alone`: on it, not half over the corridor's floor; nobody
+ *    else on it or inside him, nobody on his head, nobody over the well on its lip or in the air),
+ *    and never drags him by the rope past its stop (it waits for his neighbour to follow, and
+ *    backs off from a friend held fast): he rides it to the upper floor, the grille l over the
+ *    shaft and the key, his neighbour hauled into the shaft under him, and walks off; the lift goes
+ *    back down. A friend in the well cannot move it, and the well is too deep for any tower of
+ *    friends to jump out of the shaft's top. Ruben
+ *    hauls the friends up the shaft one by one, and each one up hauls the next. The corridor is 3
+ *    high so that a friend pulled up to the shaft's mouth hangs under the corner of its ceiling (in
+ *    a corridor 2 high he rested in the air against it, his head at the ceiling), and no higher: a
+ *    tower leaning into the shaft must stay 0.34 short of the upper floor.
  * 3. Le plateau (x 30-59): the meal tray p, 1 wide, waits in a notch one below the upper floor at
  *    the fryer's lip. It leaves only with the whole team's weight on it (need W): Ruben first,
  *    the friends on each other's heads (a tower of five at 5 players, its top mounted from the
@@ -40,7 +44,7 @@ export const coop06: CoopLevelDef = {
     "##############################l##########...........##########",
     "#.......................######.##########p..........##########",
     "#.......................######.##########~~~~~~~~~~~##########",
-    "#.......................######.###############################",
+    "#..............................###############################",
     "#..............................###############################",
     "#.S............................###############################",
     "########g..aa.bb.cc.g#########.###############################",

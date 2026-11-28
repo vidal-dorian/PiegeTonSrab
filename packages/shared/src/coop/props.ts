@@ -1253,7 +1253,8 @@ function clamp(v: number, lo: number, hi: number): number {
 
 /**
  * A mover with `alone`: the own weight of the heaviest body standing right on it (a friend 1, Ruben
- * COOP.rubenMass), and nothing when that body is not there by itself: another body stands inside it
+ * COOP.rubenMass), and nothing when that body is over its edge (more than a corner correction past
+ * a side) or not there by itself: another body stands inside it
  * (Ruben landed on a friend), stands on it, or is over the mover's span with its feet between
  * PROPS.aloneClear and PROPS.moverWaitReach above its top, standing or in the air (on the lip of
  * the well over the lift, jumping off that body's head, about to land on it). Bodies beside it (a
@@ -1267,6 +1268,11 @@ function loneWeightOn(host: PropsHost, c: BoxCollider): number {
   let lone = on[0]!;
   for (const node of on) if (host.bodies[node]!.isRuben && !host.bodies[lone]!.isRuben) lone = node;
   const a = host.bodies[lone]!;
+  // It must be on it, not over its edge: hanging further past a side than a corner correction (a
+  // toe on it, the rest over a floor beside it), the mover would press it into whatever is over
+  // that floor. Half over Le RU's corridor, Ruben was pinned under its ceiling, jittering for good.
+  const over = COOP_MOVEMENT.cornerCorrection + EPS;
+  if (c.x - a.x > over || a.x + a.width - (c.x + c.w) > over) return 0;
   for (let i = 0; i < n; i++) {
     if (i === lone || host.isInside(i)) continue;
     const b = host.bodies[i]!;

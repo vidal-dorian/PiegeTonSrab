@@ -7,9 +7,11 @@ Files: `packages/shared/src/coop/levels/coop06.ts` (the level),
 Check: `npx tsx packages/shared/scripts/check-coop-level.ts coop06`. Level tests:
 `coopLevels.test.ts` (solution, shortcuts, recoveries), `coop06Routes.test.ts` (the lamps' spacing,
 the pit's floor and stairs, the critic's walk-offs from the lamps, the well and the shaft, the lift
-that only Ruben by himself rides, a friend over the well, the skeptic's "follow" poses, the lintel
-lock's jumps, a neighbour holding back, random play's stretch, the fryer), `coopTray.test.ts` (the
-tray's rules, a mover with `alone`, a need mover at the rope's stop).
+that only Ruben by himself rides, a tower of four leaning into the shaft, a friend over the well, the
+skeptic's "follow" poses, the lintel lock's jumps, Ruben waiting on the grille with the team spread
+out, Ruben stepping off the rising lift, a neighbour holding back, random play's stretch, the fryer),
+`coopTray.test.ts` (the tray's rules, a mover with `alone`, Ruben over its edge, a need mover at the
+rope's stop).
 
 ## Idea
 
@@ -62,7 +64,7 @@ plonge ends on a well 3 deep (the lift at its bottom) under a shaft 9 high.
 ##############################l##########...........##########   8
 #.......................######.##########p..........##########   9
 #.......................######.##########~~~~~~~~~~~##########  10
-#.......................######.###############################  11
+#..............................###############################  11
 #..............................###############################  12
 #.S............................###############################  13
 ########g..aa.bb.cc.g#########.###############################  14
@@ -84,10 +86,10 @@ plonge ends on a well 3 deep (the lift at its bottom) under a shaft 9 high.
 | `a` `b` `c` | movers with `arc` (heat lamps), 2 wide | row 14 at rest (centres 11.5, 14.5, 17.5); pivots (11, 8), (14, 8), (17, 8) in the ceiling | degrees 12.6, period 2.8 s, phases 0, 0.1, 0.2 |
 | — | lamp room | rows 9-13 (5 high), x 1-23 | |
 | — | far floor | top 14, x 20-23 open, then the plonge | |
-| — | la plonge (corridor) | rows 12-13 (2 high), x 24-29, up to the well (no lintel: see "The lintel lock") | |
+| — | la plonge (corridor) | rows 11-13 (3 high), x 24-29, up to the well (no lintel: see "The lintel lock"; 3 high, not 2: see "Wave C's skeptic") | |
 | — | the well | x 30, rows 14-16 (1 wide, 3 deep under the corridor's floor), walls on both sides | |
 | `h` | mover (the dumbwaiter's lift), 1 wide | x 30, row 17: the well's floor (top 17) | need 2, `alone`, dy -9 (up to top 8, flush with the upper floor), speed 5 |
-| — | shaft | x 30, rows 9-13 (1 wide), from the corridor's end up to the upper room | |
+| — | shaft | x 30, rows 9-13 (1 wide), from the corridor's end up to the upper room; its left wall ends at the corridor's ceiling, corner (30, 11) | |
 | `l` | mover (the grille), still | x 30, row 8: a one-way floor over the shaft, flush with the upper floor | `link` that nothing sets |
 | `K` | key | x 30, row 7: over the grille, picked up by whoever gets there first (Ruben, on the lift) | |
 | — | upper floor | top 8, x 30 (grille) and x 31-40 (10 cells), 6 above the corridor; room rows 3-7 (ceiling at 3) | |
@@ -133,7 +135,9 @@ rope take him (the bot stands still once the lift leaves): in the lift's last 1.
 drags him off the corridor's edge into the shaft, and the lift goes no faster than that drag (it
 never takes Ruben's link more than 0.05 past the rope's stop, see "Engine changes"), so the ride
 takes 1.8 s, then up to 0.7 s at the stop (the longest link of the level, 5.43). He hangs in the
-shaft under Ruben. Ruben walks on towards the tray and hauls him up through the grille (`hauled`:
+shaft under Ruben (the corridor is 3 high: one pulled up to the shaft's mouth hangs under the corner
+of its ceiling, then swings in under Ruben; see "Wave C's skeptic"). Ruben walks on towards the tray
+and hauls him up through the grille (`hauled`:
 he stands still, 2.1-2.2 s per friend); each one up walks on and hauls the next. Everybody lines up
 before the tray, Ruben in front. A neighbour who holds back (walks away from the well) only slows
 the ride: the rope drags him all the same, and the lift waits for him at the stop.
@@ -169,8 +173,9 @@ stack and the dismount are slower by hand); at 5 the lamps alone take a while, w
 | Lamp pit | 11 wide | the lamps | a jump crosses 5.8 at most; a rope swing from the lip reaches about 4.2 |
 | Lamp pit's far wall | 7 from the pit floor (21) to the far lip (14) | nothing | a tower of four tops out at feet 18.3, apex 15.3; a tower of five (its top mounted from the lowest step, carried by Ruben to the wall) at feet 17.4, apex 14.4: 0.4 short |
 | Neighbouring lamps | 2.25-3.75 apart (centres) | hops | two friends on neighbouring lamps are at most 3.75 + 1.2 = 4.95 apart (a slight stretch at the worst moment) |
-| The lift | weight 2 of one body by himself | Ruben | a friend (1), two friends (one on the other's head, or one inside the other), Ruben with a friend on his head, inside him, jumping off his head or standing on the well's lip over him: it does not move (`alone`). A friend's toe on it beside Ruben (as it passes the corridor's floor) does not stop it. It never drags Ruben's link more than 0.05 past the stop (5.45): it waits there while the rope drags his neighbour, and backs off if something else stretches it further |
+| The lift | weight 2 of one body by himself | Ruben | a friend (1), two friends (one on the other's head, or one inside the other), Ruben with a friend on his head, inside him, jumping off his head or standing on the well's lip over him: it does not move (`alone`). A friend's toe on it beside Ruben (as it passes the corridor's floor) does not stop it; Ruben's own toe on it, the rest of him over the corridor's floor, does not carry him (more than 0.25 of him past its side: it goes back down). It never drags Ruben's link more than 0.05 past the stop (5.45): it waits there while the rope drags his neighbour, and backs off if something else stretches it further |
 | Upper floor | 6 over the corridor's floor, 9 over the lift at rest | the lift | a friend jumping from the lift reaches feet 14.3; the tallest tower in the well (the whole team, Ruben at the base, who cannot jump with someone on his head) tops out at feet 13.4 and its top's jump at 10.4 (2.4 short); the bots' tower attempt reaches 13.4 / 13.4 / 12.5 / 11.6 at 2 / 3 / 4 / 5 |
+| La plonge's corridor | 3 high (ceiling at 11) up to the shaft | | 2 high, a friend pulled up to the shaft's mouth rested in the air against its ceiling (Wave C's skeptic); 4 high, a tower of five leaning into the shaft (its top over the ceiling) gets its top's jump to feet 7.4, onto the upper floor. At 3 high only a body whose head is at or under the ceiling can be climbed on (the climber comes from the corridor, the tower fills the 1-wide shaft above it): four at most, the top's feet at 11.3, its jump at 8.34 at best (0.34 short; test, teleported at every lean) |
 | Out of the well | 3 from the lift to the corridor's floor | a jump from someone's head, the rope | a friend alone in the well jumps to feet 14.3, not over the lip; from Ruben's head he reaches 13.4 and gets out; the friends left in the corridor (or Ruben) haul him out by walking away |
 | Rope down the well | Ruben on the lift at rest, his neighbour at the well's edge (29.5) | | 3.3 along the path (round the corridor's edge). With the neighbour idling further back (24.5-27.5), Ruben hangs in the well while the neighbour's idle slide brings him closer, and is up 2.4-8.8 s after walking in |
 | Hauled ones | through the grille, 6 up | the rope (stop 5.40) while they are dragged | 2.1-2.2 s each |
@@ -178,7 +183,7 @@ stack and the dismount are slower by hand); at 5 the lamps alone take a while, w
 | Fryer | 11 wide, oil 2 under the rims, 1 under the tray | the tray | a running jump falls in at x 42.7; a friend jumping from Ruben's head at the lip falls in at 43-45; anyone hanging from the stack hangs at least 1.9 below the tray top (from the top of a tower of four), the oil is 1 below it |
 
 Rope reach (4.5): neighbours on lamps (above); Ruben on the lift, his neighbour at the well's edge:
-round the corner of the shaft's wall (30, 12) until the last 1.5 cells, then the neighbour is
+round the corner of the shaft's wall (30, 11) until the last 1.5 cells, then the neighbour is
 dragged into the shaft. Longest link in the bot runs: 5.43 (that drag, at every size, 0.68-0.75 s
 past 5.40), 5.40 during the hauls. (The old lift, which ignored the rope, reached 5.91.)
 
@@ -302,8 +307,11 @@ next.
   about to land on it). A toe beside it, at its level, does not count. Movers without it are
   unchanged; no new state. Tests: `coopTray.test.ts` (moves under Ruben, and with a friend's toe
   beside him; not under a friend on a friend, two friends side by side, Ruben with a friend on his
-  head, dropping onto him or inside him; without `alone` the same tower sets it off),
-  `coop06Routes.test.ts`.
+  head, dropping onto him or inside him; without `alone` the same tower sets it off; Ruben with a
+  toe on it),
+  `coop06Routes.test.ts`. The body only counts with at most a corner correction (0.25) of it past
+  the mover's side (wave C's skeptic, point 3 below: Ruben half over the corridor's floor was
+  carried on a toe, pressed into its ceiling, the lift stuck mid-well and jittering).
 - The deadly pit's « TUE » label is drawn on its dark bottom instead of above it: the tray's
   counter and the label overlapped during the ride (screenshot).
 - A mover with a `need` and the rope (props.ts `ropeStep`, world.ts `moverRope`,
@@ -355,13 +363,85 @@ then 30 s idle): no friend up before Ruben, 0 links resting past 5.5, 0 locks; d
 fryer (18 / 6 / 1 / 0, random bodies flying in later); bodies still moving at 28-30 s 8 / 3 / 3 / 0
 (the slow idle slide, at rest by 45-60 s).
 
-What is left: one random seed in 1200 (4 players, seed 209) rests with Ruben's neighbour in the
-air under the corridor's ceiling, pressed by the rope against a friend standing on another's head
-beside him, his link at 5.45, and the lift waiting mid-shaft. Not a lock: the bottom friend
-walking either way, or the one on his head walking right, frees it (Ruben's own moves do not).
-And a neighbour pulled up under the ceiling's end at the shaft (x 29.8, feet 12.9, link 4.97) can
-rest there in the air: Ruben walking on hauls him up (0 failures in the probes). Both are the rope
-engine's corner behaviour (the wall bob's family), not the lift's.
+What was left after that fix (a neighbour resting in the air under the corridor's ceiling) was
+counted ten times too low here; wave C's skeptic found it to be the level's default pose (below).
+
+## Wave C's skeptic (refuted, medium; fixed)
+
+The skeptic refuted the lintel-lock fix on three points. Probes: his, re-run on this tree and on
+the refuted one (`9f23b79`), in `waveC/coop06/fix2/` in the session scratchpad (`probes/`,
+`rB/`; outputs `out/`, `outc/`; "base" is `9f23b79`). Random play: 400 seeds per size, 14 s of
+random inputs from the bots' queue ("queue") or from Ruben's first steps into the well ("ride"),
+then 60 s idle; "in the air at rest" is a body neither standing nor hanging that has not moved
+over 0.01 in the last 5 s.
+
+1. **A friend frozen in the air at the shaft's mouth: fixed (the corridor is 3 high).** Ruben rides
+   up and waits on the grille; the rope pulls his neighbour round the corner of the corridor's
+   ceiling at the shaft (30, 12) up against that ceiling, where his centre is 0.45 under the corner:
+   too close to count as hanging from it (0.5), so he is a body in the air with the air brake on,
+   and the rope's sideways pull at a link of 4.9-5.0 is less than the brake (the rope engine,
+   untouched). He stayed there for good (x 29.65-29.91, feet 12.90). With the ceiling one higher
+   (11), the same pull leaves him hanging 1.3 under the corner (a pendulum, no air brake): he
+   swings in under it, the rope lets the corner go and he hangs in the shaft under Ruben (x 30.4,
+   feet 12.65), at rest. Measures (this tree / base): his "tug" (the friend behind steps back 2.5-5.5,
+   65 cases) in the air 0 / 63 at 3 players, 0 / 0 at 4-5; "back" (the neighbour idles at 24-29,
+   42 cases) 0 / 17 at 3-5 players; random play, a body at rest in the air at the mouth: 0 / 14,
+   0 / 23, 1 / 16 (queue, 3 / 4 / 5 players), 0 / 12, 0 / 19, 0 / 16 (ride). The one left (5
+   players, seed 83) is a jam: one friend hanging in the shaft, the next beside him pinned under
+   the corner by both neighbours on the upper floor; the one up there walking back to the grille
+   frees it. His "ridesweep" (Ruben or his neighbour pressing a key for 6, 20 or 60 steps at every
+   1/30 s of the first 3 s, 2730
+   runs per size): a body in the air at the end 5 / 5 / 4 / 5 (base 34 / 31 / 39 / 35), all the
+   same: the neighbour's jump left just after Ruben is up (2.03-2.13 s) takes him to the new ceiling
+   at x 28.8, link 4.76; Ruben walking on hauls him up, and pressing right for a second frees him,
+   5 of 5 each (`jumppin.mts`). Test: `coop06Routes.test.ts`, Ruben waiting on the grille with the
+   team spread out (fails on the base).
+   Why 3 high and not 4: at 4 a tower of five can lean into the shaft with its top's jump at feet
+   7.4, on the upper floor (teleported; at 2 and 3 high too, but there it cannot be built). See
+   "Heights": at 3 high the tallest tower that can be built there is four, 0.34 short (test).
+2. **The lift stuck mid-shaft, Ruben unable to do anything: kept, by design, and rarer.** The lift
+   waits at the rope's stop (5.45) while his neighbour cannot follow (it never drags him: that is
+   what made the lintel lock), so a neighbour held fast keeps it there: a friend standing on his
+   head with his own head at the ceiling, or a chain stretched across the level (a friend hanging
+   at the lamp pit's lip anchoring the others). Ruben, alone in the 1-wide shaft, cannot help: the
+   friends must move (« Lâche, il t'attend ! », the communication moment). Measures (this tree /
+   base): random play, the lift mid-shaft at rest 0 / 1, 0 / 3, 1 / 2 (queue, 3 / 4 / 5), 0 / 4,
+   0 / 1, 0 / 2 (ride) (most of the base's were a friend standing on the hanging neighbour, his own
+   head at the 2-high ceiling; one higher, they are probably lifted with him). The one left (5
+   players, queue seed 357: two friends standing on the hanging neighbour, the top one's head at
+   the ceiling) is freed by the friends on him or behind him walking back (`one.mts`: 4 of the 15
+   single 1.5 s presses; Ruben's and the neighbour's do nothing). The test "the lift waits at the
+   rope's stop for a neighbour who holds back" stays.
+3. **Ruben pinned between the lift and the corridor's ceiling: fixed (`alone`, props.ts).** Ruben
+   pressing left as the lift passed the corridor stood on it by a toe (0.01 of him on it), still
+   counted, and the lift pressed him into the ceiling: it stuck at p 0.454, jittering 0.005-0.015
+   per 3 s for good. Now a body more than a corner correction (0.25) past the mover's side does not
+   count: he walks off, the lift goes back down and he lands on the corridor's floor; less than
+   that, the lift's push corner-corrects him into the shaft. ("A lift that stops when its rider
+   cannot rise" was tried and is worse: it stops for the overhangs the corner correction would have
+   cleared, 20 stuck of 1365 runs at 3 players.) Measures: "ridesweep" lift mid-shaft at rest 0 /
+   0 / 0 / 0 (base 4 / 4 / 4 / 4), still moving at 30-33 s 0 (base 0 / 4 / 0 / 0); Ruben not up at
+   the end 269 / 248 / 265 / 261 (base 189 / 183 / 197 / 195): the extra ones stepped off the lift
+   into the corridor and stand there. Tests: `coop06Routes.test.ts` (the skeptic's timings, at 2
+   and 3 players) and `coopTray.test.ts` (Ruben with a toe on it); both fail on the base.
+
+Kept from before (this tree): his wave B re-runs: lintel jumps 0 stuck of 183 per size; random
+play's stretch (300 seeds) longest link 5.43 / 5.48 / 5.49 / 5.51, 0 seeds over 5.6 for 0.1 s;
+`lock3` 0 seeds where Ruben cannot move; `follow2` 0 friends up unhauled, 0 still moving, 0
+deaths; `bounce` 0 friends up unhauled, 0 still moving. Random play: deaths only in the fryer, 0
+links resting past 5.5, longest link 5.69 (none over 5.6 for 0.1 s). "stop" (Ruben stops at
+30.4-35 on the upper floor, 66 cases): a friend in the air 2 / 0 / 0 / 0 (base 1 / 0 / 0 / 0),
+both at 2 players with Ruben stopped at 35 and his neighbour at the grille's lip (feet 8.03, link
+5.40): Ruben walking on hauls him up.
+
+Other rests in the air that random play leaves, the rope engine's lips (the wall bob's family, a
+body hanging just under a lip is only climbed over it when someone hauls): a friend under the lamp
+pit's far lip (x 19.6, feet 14.3-14.5) 0 / 11 / 1 and 0 / 9 / 1 (queue and ride at 3 / 4 / 5; base
+0 / 12 / 5 and 0 / 9 / 4); a friend, or Ruben, in the well under the corridor's edge (x 30.4, feet
+14.3-14.95, someone in the corridor holding him) 0 / 4 / 4 and 1 / 4 / 5 (base 0 / 1 / 4 and
+0 / 0 / 4). All freed by a friend walking away (`one.mts`: seeds 61, 103, 149 at 4 players: 2 to
+4 of the 12 single key presses each). The well's are twice the base's (18 / 9 of 2400 runs): not
+the lift's doing (it stays down under them), more likely the higher corridor's room for jumps.
 
 ## Idle probe and the wall bob
 
@@ -393,4 +473,6 @@ a lamp.
 - The order of the beats (tray last), above.
 - The spring is in no campaign level any more (above): the orchestrator says Les Partiels may
   reuse it.
-- The two rope poses under the corridor's ceiling ("The lintel lock", what is left).
+- The rope engine's lip rests (a friend hanging just under the lamp pit's far lip, or under the
+  corridor's edge in the well, at rest until someone hauls), and the lift waiting at the stop for a
+  neighbour held fast ("Wave C's skeptic", 2): the team frees both, Ruben cannot.

@@ -172,6 +172,14 @@ describe("a mover with alone (the dumbwaiter lift: need 2, Ruben by himself)", (
     }
   });
 
+  it("does not move under Ruben over its edge (a toe on it, the rest over the floor)", () => {
+    const off = world(hatch(true), 2);
+    off.placeBody(0, 7, 12 - H);
+    off.placeBody(1, 9.25, 12 - H); // a toe on it, the rest over the floor
+    for (let s = 0; s < sec(2); s++) off.step([0, 0]);
+    expect(off.props.movers[0]!.p).toBe(0);
+  });
+
   it("moves under Ruben with a friend beside him, a toe on it", () => {
     const w = world(hatch(true), 2);
     w.placeBody(0, 9.25, 12 - H); // 0.05 of him over the mover, the rest over the floor

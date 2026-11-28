@@ -1127,6 +1127,25 @@ campaign order Le RU 6th, La BU 7th):
   over 5.6 for 0.1 s (was 74 / 52 / 38 / 46). Bot times 22.6 / 33.0 / 38.1 / 47.4 s. Left: one random
   seed in 1200 rests with a friend in the air under the corridor's ceiling at the stop (5.45),
   pressed against another friend; a friend walking frees it (sheet, "The lintel lock").
+- Wave C's skeptic refuted that (medium); fixed on the same branch (sheet, "Wave C's skeptic"):
+  1. A friend frozen in the air at the shaft's mouth was the default pose when Ruben waits on the
+     grille (63 of 65 of the skeptic's "tug" at 3 players; random play 12-23 of 400 per size): the
+     rope pulled him against the 2-high corridor's ceiling, 0.45 under the corner it wraps, too
+     close to hang from it, so the air brake beat the rope's sideways pull (rope engine, untouched).
+     The corridor is now 3 high: he hangs under the corner and swings into the shaft. Measures:
+     tug / back 0 in the air at every size; random play at the mouth 0-1 of 400 per size; the
+     skeptic's ridesweep 4-5 of 2730 (was 31-39), all a jump just after Ruben is up, freed by Ruben
+     walking on or the friend pressing right. Not 4 high: a tower of five leaning into the shaft
+     would put its top up; at 3 high the tallest buildable is four, 0.34 short (test).
+  2. The lift stuck mid-shaft at the rope's stop while the neighbour is held fast: kept (it must
+     never drag him: the lintel lock), now 0-1 of 400 per size (was 1-4); the team frees it.
+  3. Ruben pinned between the lift and the corridor's ceiling (a toe on the lift): `alone` now
+     ignores a body more than a corner correction (0.25) past the mover's side (props.ts
+     `loneWeightOn`); ridesweep mid-shaft 0 (was 4 per size). Only `alone` movers (only coop06's
+     lift): other levels unchanged.
+  Left: the rope engine's lip rests (a friend just under the lamp pit's lip, or under the corridor's
+  edge in the well, until someone hauls): pit lip 22 of 2400 random runs (refuted version 30), well
+  18 (refuted version 9). Freed by a friend walking away.
 
 M5 wave B (2026-11-28; two level lanes from `0415868`, each designed, criticised, fixed and put
 through a skeptic, then integrated):

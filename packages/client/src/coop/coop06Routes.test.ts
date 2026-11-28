@@ -117,7 +117,8 @@ describe("Le RU (coop06)", () => {
     for (let y = 9; y <= 17; y++) expect(solid(30, y), `x 30, row ${y} open`).toBe(false);
     expect(solid(30, 18)).toBe(true);
     for (let y = 14; y <= 17; y++) expect(solid(29, y) && solid(31, y), `the well's walls at row ${y}`).toBe(true);
-    expect(solid(29, 14) && !solid(29, 13) && !solid(29, 12) && solid(29, 11)).toBe(true); // 2 high up to the well, no lintel
+    // 3 high up to the well, no lintel: a friend pulled up to the shaft's mouth hangs under its corner.
+    expect(solid(29, 14) && !solid(29, 13) && !solid(29, 12) && !solid(29, 11) && solid(29, 10)).toBe(true);
     expect(solid(31, 8) && !solid(31, 7)).toBe(true); // the upper floor, top 8
   });
 
@@ -154,6 +155,40 @@ describe("Le RU (coop06)", () => {
     expect(up).toBe(true);
     expect(alone.props.keyCarrier).toBe(roleIndex("R", 2));
   });
+
+  // The corridor is 3 high (ceiling at 11): a tower at the well's edge can lean into the shaft, but
+  // only a body whose head is still at or under the ceiling can be climbed on (whoever climbs comes
+  // from the corridor, and the tower fills the 1-wide shaft above it). So its tallest is 4, the top
+  // standing on a head at 11.3; teleported there at every lean, the top's jump reaches feet 8.34 at
+  // best, 0.34 short of the upper floor (8). (Teleported, a tower of five would get its top up, but
+  // nobody can climb onto the fourth: his head is over the ceiling, in the shaft that he fills.)
+  for (const n of [4, 5]) {
+    it(`a tower of four in the corridor leaning into the shaft (${n} players): its top's jump falls short of the upper floor`, () => {
+      const H = 0.9;
+      let best = 99;
+      for (const x0 of [28.6, 28.8, 29.0, 29.19]) {
+        for (const dx of [0.1, 0.2, 0.3, 0.4, 0.45]) {
+          for (const dir of [0, BIT_RIGHT, BIT_LEFT]) {
+            const w = make(n);
+            // Ruben at the base, then the friends up to the top (at 5, F0 stands in the corridor).
+            const tower = [n - 1, n - 2, n - 3, n - 4];
+            tower.forEach((b, k) => w.placeBody(b, Math.min(x0 + k * dx, 30.15), 14 - (k + 1) * H));
+            if (n === 5) w.placeBody(0, x0 - 1.2, 14 - H);
+            for (let s = 0; s < 30; s++) w.step(w.bodies.map(() => 0));
+            const top = tower[3]!;
+            for (let s = 0; s < Math.round(2 / COOP_DT); s++) {
+              const inp = w.bodies.map(() => 0);
+              inp[top] = (s < 40 ? BIT_JUMP | (s === 0 ? BIT_JUMP_PRESS : 0) : 0) | dir;
+              w.step(inp);
+              best = Math.min(best, feet(w, top));
+              expect(w.bodies[top]!.grounded && feet(w, top) <= 8.05, `x0 ${x0} dx ${dx}: the top got up`).toBe(false);
+            }
+          }
+        }
+      }
+      expect(best).toBeGreaterThan(8.2);
+    });
+  }
 
   it("a friend standing over the well holds the lift at the bottom, at rest; once he steps back, Ruben goes up", () => {
     const w = make(2);
@@ -267,6 +302,85 @@ describe("Le RU (coop06)", () => {
         }
         expect(up, `tj ${tj}: neighbour hauled up`).toBe(true);
         expect(w.events.some((e) => e.kind === "death")).toBe(false);
+      }
+    });
+  }
+
+  // Wave C's skeptic: Ruben rides up and waits on the grille, the team spread out behind him. In a
+  // corridor 2 high his neighbour was pulled up to the shaft's mouth and stayed there in the air,
+  // his head at the corridor's ceiling (x 29.65-29.91, feet 12.90): 63 of 65 of these at 3 players.
+  for (const n of [3, 5]) {
+    it(`Ruben waits on the grille, the team spread out (${n} players): nobody rests in the air, his neighbour hangs in the shaft`, () => {
+      for (const d of [3, 4, 5]) {
+        const w = queued(n);
+        const ri = n - 1;
+        const nb = n - 2;
+        const back = n - 3;
+        // The friend behind the neighbour steps back d from him.
+        const g = walk(w.bodies[nb]!.cx - d, { jump: "never", tol: 0.05 });
+        const ctx = { w, i: back, t: 0 };
+        for (let s = 0; s < Math.round(5 / COOP_DT); s++) {
+          const inp = w.bodies.map(() => 0);
+          if (!g.done!(ctx)) inp[back] = g.step(ctx);
+          ctx.t++;
+          w.step(inp);
+        }
+        // Ruben walks into the well, then nobody touches anything for 40 s.
+        let on = false;
+        for (let s = 0; s < Math.round(40 / COOP_DT); s++) {
+          const inp = w.bodies.map(() => 0);
+          if (!on) inp[ri] = BIT_RIGHT;
+          if (feet(w, ri) > 16.9) on = true;
+          w.step(inp);
+        }
+        expect(feet(w, ri), `d ${d}: Ruben up`).toBeLessThanOrEqual(8.01);
+        w.bodies.forEach((b, i) => expect(b.grounded || b.hanging, `d ${d}: body ${i} at rest in the air`).toBe(true));
+        expect(w.bodies[nb]!.x, `d ${d}: the neighbour in the shaft`).toBeGreaterThanOrEqual(30 - 0.01);
+        expect(longestLink(w)).toBeLessThan(ROPE_MAX_LENGTH);
+      }
+    });
+  }
+
+  // Wave C's skeptic: Ruben presses left as the rising lift passes the corridor. With a toe on it
+  // he still counted, and the lift pressed him into the corridor's ceiling: the lift stuck mid-well
+  // (p 0.454), Ruben jittering for good. Over its edge he does not ride it now: it goes back down.
+  /** The queue as the skeptic's probe reached it: each phase ends once a goal with an end is done. */
+  const queuedStrict = (n: number): CoopWorld => {
+    const w = make(n);
+    const phases = solution(n);
+    for (const phase of phases.slice(0, phases.findIndex((p) => p.name.startsWith("2. into the plonge")) + 1)) {
+      const goals = w.bodies.map((_, i) => {
+        const spec = phase.do[roleOf(i, n)] ?? phase.do["*"];
+        return spec ? (typeof spec === "function" ? spec(i) : spec) : null;
+      });
+      const ctx = w.bodies.map((_, i) => ({ w, i, t: 0 }));
+      for (let s = 0; s < Math.round((phase.timeout ?? 20) / COOP_DT); s++) {
+        w.step(goals.map((g, i) => (g ? g.step(ctx[i]!) : 0)));
+        ctx.forEach((c) => c.t++);
+        const done = goals.every((g, i) => !g?.done || g.done(ctx[i]!)) && goals.some((g) => g?.done);
+        if (phase.until ? phase.until(w) : done) break;
+      }
+    }
+    return w;
+  };
+  for (const n of [2, 3]) {
+    it(`Ruben steps off the rising lift into the corridor (${n} players): never pinned, everything at rest`, { timeout: 30000 }, () => {
+      const ri = n - 1;
+      for (const [t0, hold] of [[0.6, 60], [0.633, 60], [0.667, 60], [0.967, 20], [1.0, 20], [1.667, 60]] as const) {
+        const w = queuedStrict(n);
+        const T0 = Math.round(t0 / COOP_DT);
+        const lift = liftOf(w);
+        let at30: number[] = [];
+        for (let s = 0; s < Math.round(33 / COOP_DT); s++) {
+          const inp = w.bodies.map(() => 0);
+          if (s < T0 && feet(w, ri) < 16.9) inp[ri] = BIT_RIGHT;
+          if (s >= T0 && s < T0 + hold) inp[ri] = inp[ri]! | BIT_LEFT | (t0 > 1.5 ? BIT_JUMP | (s === T0 ? BIT_JUMP_PRESS : 0) : 0);
+          w.step(inp);
+          if (s === Math.round(30 / COOP_DT)) at30 = [lift.p, ...w.bodies.flatMap((b) => [b.x, b.y])];
+        }
+        expect(lift.p === 0 || lift.p === 1, `t0 ${t0}: lift at ${lift.p}`).toBe(true);
+        const now = [lift.p, ...w.bodies.flatMap((b) => [b.x, b.y])];
+        now.forEach((v, k) => expect(Math.abs(v - at30[k]!), `t0 ${t0}: still moving (${k})`).toBeLessThan(0.005));
       }
     });
   }
