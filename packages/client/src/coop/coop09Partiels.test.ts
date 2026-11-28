@@ -1,19 +1,23 @@
 /**
  * Les Partiels (coop09): a deadline wall chases the team through five known sequences.
  *
- * - The wall's speed per team size leaves the bots a wide margin and still lets a team that plays
- *   the same solution at human pace (every phase preceded by a pause: 25 % and 75 % slower) finish.
+ * - The wall walks at 1.1 cells/s at every team size: the bots keep a wide margin, and a team that
+ *   plays the same solution at human pace (every phase preceded by a pause) finishes at 25 % slower
+ *   and when it takes 60 s in all (docs/coop-levels.md: a known level is replayed in 45 to 60 s).
  * - While the wall waits (3 s), the camera shows the whole level and the HUD counts down
  *   (deadlineCue.ts); a team that does nothing is caught, Ruben (at the back) first.
  * - « Le Redoublant », the level's bonus title: whoever the wall caught most often, or else the
- *   last one through the door, with how long the wall would still have taken to reach him.
+ *   last one through the door, with how long the wall would still have taken to reach him. A catch
+ *   by the wall counts for it alone, never also as « Le Boulet » (one death, one title).
+ * - The catapult: F0 on the far pad calls « vas-y ! »; the hitter may jump any time after (no
+ *   window). Once F0 has the key, the lid over the spent barbell keeps a re-fired seesaw harmless.
  * - Ruben spawns at the back (`rubenSpawnsLeft`), the rope order mirrored.
  * - The countdown of the A/B staircase forgives the others jumping up to 0.3 s before or 0.25 s after
  *   Ruben (whose head hits the switch); much earlier or later fails.
  */
 import { describe, expect, it } from "vitest";
 import { COOP_LEVELS, CoopWorld, coopTitles, parseCoopLevel, redoublant, type CoopStats } from "@game/shared/coop";
-import { paced, runSolution, seq, wait, type Phase } from "@game/shared/coop/bots";
+import { jumpTo, paced, runSolution, seq, wait, walk, type Phase } from "@game/shared/coop/bots";
 import { hop, parts, smallTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop09.solution";
 import { deadlineCue, overviewBox } from "./deadlineCue";
 import { GroupCamera } from "./groupCamera";
@@ -45,15 +49,12 @@ function stats(partial: Partial<CoopStats>): CoopStats {
 }
 
 describe("Les Partiels: the deadline", () => {
-  it("waits 3 s, then moves at a speed set per team size", () => {
+  it("waits 3 s, then walks at 1.1 cells/s at every team size", () => {
     for (const n of [2, 3, 4, 5]) {
       const d = parseCoopLevel(coop09, n).deadline!;
       expect(d.delay).toBe(3);
-      expect(d.speed).toBeGreaterThan(1);
+      expect(d.speed).toBe(1.1);
     }
-    // Slower for bigger teams (more to haul, more to cross one by one).
-    const speeds = [2, 3, 4, 5].map((n) => parseCoopLevel(coop09, n).deadline!.speed);
-    expect([...speeds].sort((a, b) => b - a)).toEqual(speeds);
   });
 
   it("leaves the bots at least 8 s on the wall, at every team size", () => {
@@ -64,16 +65,19 @@ describe("Les Partiels: the deadline", () => {
     }
   });
 
-  it("lets a team at human pace through: 25 % slower with seconds to spare, 75 % slower still", () => {
+  it("lets a team at human pace through: 25 % slower with seconds to spare, and a 60 s replay", () => {
     for (const n of [2, 3, 4, 5]) {
       const slow = margin(n, paced(coop09, n, solution, 1.25));
       expect(slow.ok, `x1.25 at ${n} players`).toBe(true);
       expect(slow.margin, `x1.25 at ${n} players`).toBeGreaterThan(6);
-      const slower = margin(n, paced(coop09, n, solution, 1.75));
-      expect(slower.ok, `x1.75 at ${n} players`).toBe(true);
-      expect(slower.margin, `x1.75 at ${n} players`).toBeGreaterThan(0.5);
+      // The pace at which the whole level takes 60 s (the rules' upper bound for a known level).
+      const bots = runSolution({ ...coop09, deadline: undefined }, n, solution).seconds;
+      const sixty = margin(n, paced(coop09, n, solution, 60 / bots));
+      expect(sixty.ok, `60 s at ${n} players`).toBe(true);
+      expect(sixty.seconds, `60 s at ${n} players`).toBeGreaterThan(59);
+      expect(sixty.margin, `60 s at ${n} players`).toBeGreaterThan(0.5);
     }
-  }, 60_000);
+  }, 90_000);
 
   it("catches a team that does nothing, Ruben (at the back) first, and counts it for « Le Redoublant »", () => {
     for (const n of [2, 5]) {
@@ -93,6 +97,10 @@ describe("Les Partiels: the deadline", () => {
       expect(death!.at).toBeLessThan(3 + 2.1 / level.deadline!.speed + 0.1);
       expect(w.stats.deadline[n - 1]).toBe(1);
       expect(redoublant(w.stats)).toMatchObject({ name: "Le Redoublant", holders: [n - 1], value: "rattrapé par la deadline" });
+      // One death, one title: the catch is not also a death of his own (« Le Boulet »).
+      expect(w.stats.own.every((v) => v === 0)).toBe(true);
+      expect(w.stats.caused.every((v) => v === 0)).toBe(true);
+      expect(coopTitles(w.stats).map((t) => t.id)).not.toContain("boulet");
     }
   });
 });
@@ -155,8 +163,13 @@ describe("Les Partiels: the level", () => {
     expect(other.spawns[2]!.x).toBeGreaterThan(other.spawns[0]!.x);
   });
 
-  it("a 2-tower at the ledge falls short of it, and a tower in the well short of the key's ledge (small teams)", () => {
-    const sizes: Record<string, number[]> = { "a 2-tower at the ledge instead of the PC tower": [2], "a tower in the well for the key": [2, 3] };
+  it("small-team shortcuts fail: a 2-tower at the ledge, towers in the well (also on the spent barbell), Ruben for the barbell at 2", () => {
+    const sizes: Record<string, number[]> = {
+      "a 2-tower at the ledge instead of the PC tower": [2],
+      "a tower in the well for the key": [2, 3],
+      "an early hit, then a tower on the barbell": [2, 3],
+      "Ruben jumps onto the seesaw instead of the barbell": [2],
+    };
     for (const [name, s] of Object.entries(smallTeamShortcuts)) {
       for (const n of sizes[name] ?? [2]) {
         const r = runSolution(coop09, n, s);
@@ -165,6 +178,48 @@ describe("Les Partiels: the level", () => {
       }
     }
   });
+
+  it("the catapult has no window for the hitter: F0 calls, the hitter jumps 0, 0.5 or 2 s later, F0 takes the key", () => {
+    for (const n of [2, 5]) {
+      for (const d of [0, 0.5, 2]) {
+        const cat = parts.catapulte(n);
+        const anchor = n === 2 ? "R" : "F1";
+        const go: Phase = { ...cat[1]!, do: { ...cat[1]!.do, [anchor]: seq(wait(d), hop()) }, timeout: 5 };
+        const r = runSolution({ ...coop09, deadline: undefined }, n, () => [...parts.relais(n), ...parts.marchepied(n), cat[0]!, go, { name: "end", do: {}, until: () => true }]);
+        expect(r.world.props.keyCarrier, `${n} players, hit ${d} s after`).toBe(0);
+      }
+    }
+  }, 30_000);
+
+  it("once F0 has the key the lid shuts over the spent barbell: a drop onto the raised far pad leaves it there", () => {
+    for (const n of [2, 4]) {
+      const cat = parts.catapulte(n);
+      let maxRise = 0;
+      let fired = 0;
+      let y0 = 0;
+      let t0 = -1;
+      const drop: Phase = {
+        name: "F0 jumps off the ledge onto the far pad",
+        do: { F0: seq(walk(36.6, { tol: 0.15 }), jumpTo(40.5)) },
+        until: (w) => {
+          const b = w.props.crates.find((c) => c.thing.char === "b")!;
+          if (t0 < 0) {
+            t0 = w.tick;
+            y0 = b.y;
+          }
+          maxRise = Math.max(maxRise, y0 - b.y);
+          fired += w.events.filter((e) => e.kind === "catapult").length;
+          return w.tick - t0 > 360;
+        },
+        timeout: 4,
+      };
+      const r = runSolution({ ...coop09, deadline: undefined }, n, () => [...parts.relais(n), ...parts.marchepied(n), ...cat.slice(0, 3), drop, { name: "end", do: {}, until: () => true }]);
+      expect(r.world.props.signals.get("copie"), `${n} players`).toBe(true);
+      expect(fired, `${n} players: the landing fires the seesaw`).toBeGreaterThan(0);
+      // The near pad may rise under it, but the lid (0.6 above it) stops the barbell: no throw.
+      expect(maxRise, `${n} players`).toBeLessThanOrEqual(0.61);
+    }
+  }, 30_000);
 
   it("the countdown forgives the others jumping 0.3 s before or 0.25 s after Ruben, not 0.5 s before or 0.35 s after", () => {
     const tryAt = (n: number, d: number): boolean => {

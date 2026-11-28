@@ -1150,10 +1150,12 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       const withKey = this.props.keyCarrier === i;
       this.dying = DEATH_FREEZE_STEPS;
       this.victim = i;
-      if (blame !== i && blame >= 0 && blame < n) this.stats.caused[blame]! += 1;
+      // A catch by the deadline counts only as such (« Le Redoublant »), not as a death of one's
+      // own or caused by someone (« Le Boulet », « Le Traître »): one death, one title.
+      if (cause === "deadline") this.stats.deadline[i]! += 1;
+      else if (blame !== i && blame >= 0 && blame < n) this.stats.caused[blame]! += 1;
       else this.stats.own[i]! += 1;
       if (withKey) this.stats.kamikaze[i]! += 1;
-      if (cause === "deadline") this.stats.deadline[i]! += 1;
       this.events.push({ kind: "death", victim: i, cause, x: b.cx, y: b.cy, blame, why, withKey });
       return;
     }
