@@ -26,9 +26,9 @@ so that a team that knows the level and replays it in 60 s (the rules' upper bou
 0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567
 ########################################################################################   5
 #####################............#####...###############################################   6
-#####################............###.....###############################################   7
-#####################............###..b..###############################################   8
-#####################............###.Ka..###############################################   9
+#####################............###..b..###############################################   7
+#####################............###..a..###############################################   8
+#####################............###.K...###############################################   9
 #####################............###uu.........s..................................D.####  10
 #####################............#####............................................D.####  11
 #####################............................24567777777#########hhh################  12
@@ -453,17 +453,26 @@ least margin after 6 s over all the cases.
 | Fumble (2-5 players) | Cases | First drop | Won | Most lost, bot pace / x1.25 | Least margin, x1.25 |
 |---|---|---|---|---|---|
 | `termrun`: anchor presses second on the move, keeps → 0-0.4 s, 5 press spots | 30 | key 13-25, head 5-13, pad 0-5 | all | 4.5 / 5.3 s | 8.3 s |
-| `first`: anchor presses first at 36.8-37.2, keeps → 0.05-0.4 s, F0 0.25-0.8 s later | 36 | key 12-18, head 15-21, pad 0-9 | all but 3 at 4 players (*) | 5.5 / 6.5 s | 6.5 s |
-| `third`: a teammate presses for the anchor standing at 37.6-38.3 (3-5) | 5 | head 3-5 | all | 3.4 / 4.2 s | 9.1 s |
+| `first`: anchor presses first at 36.8-37.2, keeps → 0.05-0.4 s, F0 0.25-0.8 s later | 36 | key 12-18, head 15-21, pad 0-9 | all (*) | 5.5 / 6.5 s | 6.5 s |
+| `third`: a teammate presses for the anchor standing at 37.6-38.3 (3-5; at 4 players Ruben, and F2 too) | 5 | head 3-5 | all (**) | 4.3 / 4.2 s | 9.1 s |
 | `termf0`: F0 presses from 39.5-41.3, then ←, nothing or → | 21 | key 2, pad 12-13, nothing 3, head 0-1 | all (3 spots unreachable to set up) | 4.7 / 5.8 s | 7.9 s |
 | `window`: anchor presses 3 s before to 3 s after F0 | 13 | key 5, nothing 8 | all | 5.7 / 6.9 s | 6.7 s |
 | `steer`: F0 without ←, with →, or ← 0.6-1.0 s late | 5 | key 1, pad 4 | all | 4.3 / 5.3 s | 8.4 s |
-| `fumble`: 60 seeds, random anchor moves and presses for 5 s | 60 | key 3-17, head 5-12, pad 4-12, nothing 21-36 | all but 2 at 4 players (*) | 10.4 / 13.0 s | 2.1 s |
+| `fumble`: 60 seeds, random anchor moves and presses for 5 s | 60 | key 3-17, head 5-12, pad 4-12, nothing 21-36 | all (*) | 10.4 / 13.0 s | 2.1 s |
 
-(*) The key was taken in the fumble itself; then the bots' staircase script (fixed line order) jams
-because the setup let Ruben walk ahead of F2 in the corridor (seen before any fumble: the same setup
-times out the same way in `third.mts` at 4 players with F2 as the presser). Not a level state: the
-team walks on in any order.
+(*) In the first run of these probes, 3 `first` cases and 2 `fumble` seeds at 4 players took the key
+and then failed in the bots' staircase script: the fumble had left Ruben ahead of F2 out of the
+corridor, and the script walks a fixed line order (Ruben last, as the climb onto S1 needs). The
+recheck (`ANY=1`, `lib.mts` `anyOrderToStaircase`) walks the team out in whatever order it comes,
+then the friends behind Ruben climb onto his head and step off it to his right (the ones ahead
+make room): every one of those cases wins (`first` 4 players: 36 of 36, worst loss 4.6 s;
+`fumble` 4 players: 60 of 60, 7.0 / 8.4 s lost, the wall's least margin 3.9 s at x1.25). A
+scrambled line is no level state: the staircase floor is open and a friend hops over Ruben in about
+1.5 s.
+(**) The presser's setup is a bot limit, not a level state: at 4 players Ruben, behind F2 in the
+one-high corridor, cannot reach the terminal at x1.25 (`setup` in all 5), and F2 cannot at bot pace
+(the other two walk into his way). Between the two every placement is played at both paces: Ruben
+at bot pace (head 5 of 5, 4.3 s lost at most), F2 at x1.25 (`S2=F2`: head 4, key 1, 1.1 s).
 
 - The skeptics' probes unchanged (`orig_*.out`): every case that ended "CRUSH" or "miss" now ends
   "held" (the barbell back on its rack; those probes never press again); `crushrec2.mts` "the loss is
@@ -483,6 +492,26 @@ team walks on in any order.
 - The wall (`f2/wall2.mts`): x1.25 margins 14.8 / 15.2 / 14.4 / 13.4 s, 60 s replays 2.1 / 1.9 /
   1.8 / 2.0 s, 63 s caught at every size: unchanged, so the speed stays 1.1. A miss at x1.25 costs
   at most 6.9 s of those 13-15.
+- Recheck of this wave on the committed tree (outputs in `waveD/coop09/fix/rerun/`): the skeptics'
+  `mine/first`, `crushrec2`, `third`, `fumble`, `f2/termrun`, `termf0`, `term`, `sk/spots`,
+  `runhit` and every `fum.mts` scenario at both paces give the same results as above (no "CRUSH"
+  or lost barbell: "held" where a probe never presses again, the key after the retry where it
+  does). Plus:
+  - After the key (`afterkey.mts`, 3-5 players): the two terminals pressed again with a friend on
+    the lid under the barbell's column (37.8 / 38.0 / 38.3): the barbell lands on his head, nobody
+    dies, it is back on its rack 1.50 s later, and the level finishes (9 of 9).
+  - The lid before the key (`nokey.mts`, 768 swings at 2-5 players: the anchor at 36.6-37.4, F0's ←
+    from 0-0.6 s and let go at 0.5-1.2 s, then nothing, → or a jump right as soon as he lands): the
+    plate u never latches the lid before the key is taken (the swing always crosses the key's box
+    first), so no throw can shut the lid and leave the key out of reach. 384 swings take the key,
+    the rest miss and the barbell re-arms.
+  - Random play with idle tails, two more seed sets (150 runs per size each, one with random ↓
+    presses: 1200 runs): no death, no link past 5.5 (longest resting link 5.40); 7 runs still move
+    in the last 5 s, all known families, none at the catapult's rack: two seesaw creeps of 0.012; a
+    friend hanging in the bridge's pit (0.31); two friends hanging in the S2 pit against the tunnel's
+    wall while the one at the lip slides (0.03, 0.15: the wall bob's family, as before); two idle
+    anchors sliding at the anchor slide with a body hanging behind the PC tower (0.07 at 3 players:
+    the two in the corridor slide 0.9 in 20 s and stop when F0 touches the tower; 0.02 at 5).
 
 Earlier waves: scripts in `waveC/coop09/fix2/` in the session's scratchpad (the first skeptic's
 wave), `waveC/coop09/fix/` (the critic's wave).
@@ -515,13 +544,19 @@ wave), `waveC/coop09/fix/` (the critic's wave).
 - The wall (`wall.mts`, `wall2.mts`): the table above.
 - Browser (first wave: `?coopLocal=2&level=coop09`, `?coopLocal=5&level=coop09`, `&spawn=` at the
   catapult, the staircase and the bridge): the overview and countdown, the wall, the shelves, the
-  signs; the end card with « Le Redoublant »; no console error. Not redone in the critic's wave or in
-  this one (no port given): the terminals, the moved signs and door, the lid and the deeper seesaw
-  are unchecked on screen.
+  signs; the end card with « Le Redoublant »; no console error. The critic's and the first skeptic's
+  waves had no port. This wave (port 5910, `waveD/coop09/fix/*.png`, script `shotsrc/shots2.mjs`):
+  the start at 2 and 5 players (the overview, then the group), the corridor's terminals at 2 players
+  (« Garde la barre » over Ruben, « Lâche la barre » over the far pad) and 5, a drop with Claude's
+  answer to Ruben, a hurried miss (Ruben keeps → after his ↓ and goes into the well with the
+  barbell: « SPLATCH ») and the barbell back on its rack 1.5 s later with « La barre est remontée :
+  on réessaie, ensemble ! »; no console error.
 
 ## Open
 
 - A hurried anchor still puts the barbell on his own head: that is now 2-6 s, not a restart. The
   catapult has no other single-use state: the key is taken once, which ends the beat.
 - After a scrambled retry the bots' later scripts assume the line order; players do not.
-- The browser check of this wave is below the HANDOFF entry (port 5910).
+- The barbell does not come back while a body stands in its home or in the open gate's cell under
+  it (a flyer on the ledge leaning over the column, or one who climbed into the rack's room): by
+  the code (`rackCrates`) it waits until he steps away, a delay and never a lock; not probed.

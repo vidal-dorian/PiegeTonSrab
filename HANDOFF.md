@@ -1338,6 +1338,12 @@ not integrated yet, its commits are on `worktree-wf_dc380978-85a-3`):
   on under the barbell". rope.ts and coopController.ts untouched; race mode unchanged.
 - Bot times (2 / 3 / 4 / 5 players): 23.8 / 26.4 / 29.2 / 31.4 s. At integration: bump
   `COOP_PROTOCOL_VERSION` (a level and a crate field are added; still 10 here).
+- Recheck after a container restart cut the wave off before its report (no code change): every
+  skeptic probe and fumble rerun on the committed tree, same results; the 5 cases at 4 players that
+  had taken the key and then jammed the bots' fixed-order staircase script win once the probe lets a
+  friend hop over Ruben; after the key a re-drop on a friend on the lid kills nobody and re-arms;
+  768 swings never latch the lid before the key; 1200 more random runs, no death. Browser on port
+  5910: the terminals, a hurried miss and the re-arm, no console error. Sheet: "Probes", "Open".
 
 Status at the end of M4 (2026-11-26):
 
