@@ -10,6 +10,7 @@ import {
   cellGroups,
   crateStopCells,
   doorPebbles,
+  fragileFrame,
   levelWires,
   LINK_SYMBOLS,
   linkMarks,
@@ -166,5 +167,15 @@ describe("powered and stacked terminals (Le Prompt)", () => {
     expect(uc.from).toEqual(ve.from);
     // The plate's link has a symbol of its own (it drives the terminals' power).
     expect(linkMarks(prompt.things).has("courant")).toBe(true);
+  });
+});
+
+describe("fragile floors (Soutenance 1/3)", () => {
+  it("a heavy fragile floor has frames of its own; a plain one keeps its names", () => {
+    const montee = parseCoopLevel(COOP_LEVELS.find((l) => l.id === "coop10a")!, 2);
+    const ch = (c: string) => montee.things.find((t) => t.char === c)!;
+    expect(fragileFrame(ch("h"), "intact")).toBe("fragile-heavy-2x1-intact");
+    expect(fragileFrame(ch("h"), "broken")).toBe("fragile-heavy-2x1-broken");
+    expect(fragileFrame(ch("f"), "stress")).toBe("fragile-3x1-stress");
   });
 });

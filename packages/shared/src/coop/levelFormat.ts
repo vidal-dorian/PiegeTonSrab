@@ -113,8 +113,14 @@ export type ThingDef =
    * effect inverted), instead of the generic lines.
    */
   | { kind: "terminal"; prompt: string; link: string; set: "on" | "off"; together?: string; power?: string; reply?: string; players?: PlayersSpec }
-  /** A fragile floor: breaks under a weight of 2 or more (Ruben), back at the restart. */
-  | { kind: "fragile"; players?: PlayersSpec }
+  /**
+   * A fragile floor: breaks under a weight of 2 or more (Ruben, or two friends), back at the
+   * restart. `heavy`: it counts only the own weight of the heaviest body standing right on it (a
+   * friend 1, Ruben 2), not what that body carries or holds on the rope, nor how many stand on it:
+   * Ruben breaks it, with or without friends on his head; two friends, a friend tower or a friend
+   * holding Ruben on the rope never do (Soutenance 1/3's hatch over the freight lift).
+   */
+  | { kind: "fragile"; heavy?: boolean; players?: PlayersSpec }
   /** Spikes pointing `dir` (the race's "^" are floor spikes): touching them kills. */
   | { kind: "spikes"; dir: SpikeDir; players?: PlayersSpec }
   /** Solid terrain only with some team sizes (same as `cells`, but drawn as a dashed block). */

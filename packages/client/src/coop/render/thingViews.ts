@@ -40,6 +40,7 @@ import {
   cellGroups,
   crateStopCells,
   doorPebbles,
+  fragileFrame,
   groundBelow,
   levelWires,
   linkMarks,
@@ -50,6 +51,7 @@ import {
   variantWallCells,
   wireCurve,
   type BalanceRig,
+  type FragileState,
   type LinkMark,
   type Point,
   type Wire,
@@ -538,8 +540,10 @@ export class ThingViews {
 
     // Fragile floors: cracks; more of them when someone stands on it; crumbs once broken.
     for (const t of thingsOf("fragile")) {
+      const heavy = t.def.kind === "fragile" && t.def.heavy === true;
       for (const state of ["intact", "stress", "broken"] as const) {
-        a.add(`fragile-${t.w}x${t.h}-${state}`, -2, -2, t.w * C + 6, t.h * C + 8, (ctx) => drawFragile(ctx, t.w * C, t.h * C, state));
+        const name = fragileFrame(t, state);
+        a.add(name, -2, -2, t.w * C + 6, t.h * C + 8, (ctx) => drawFragile(ctx, t.w * C, t.h * C, state, heavy));
       }
     }
 
@@ -668,7 +672,7 @@ export class ThingViews {
       this.terminals.push({ flash, flashUntil: 0, ring: this.rings[k]!, off });
     });
     for (const t of thingsOf("fragile")) {
-      const name = `fragile-${t.w}x${t.h}-intact`;
+      const name = fragileFrame(t, "intact");
       this.fragiles.push({ img: this.img(name, t.x * C, t.y * C, DEPTH.props), name });
     }
     for (const t of thingsOf("spikes")) this.img(`spikes-${t.index}`, 0, 0, DEPTH.over);
@@ -866,7 +870,7 @@ export class ThingViews {
     p.fragiles.forEach((f, i) => {
       const v = this.fragiles[i]!;
       const state = f.broken ? "broken" : f.load > 0 ? "stress" : "intact";
-      const name = `fragile-${f.thing.w}x${f.thing.h}-${state}`;
+      const name = fragileFrame(f.thing, state);
       if (name !== v.name) {
         this.atlas.set(v.img, name);
         v.name = name;
@@ -1218,7 +1222,7 @@ function drawTerminal(ctx: CanvasRenderingContext2D, g: TerminalGeo, mark: LinkM
   g.lines.forEach((l, i) => text(ctx, l, g.sx + 5, g.sy + 9 + i * 12, monoFont(10), WHITE_CSS, { align: "left" }));
 }
 
-function drawFragile(ctx: CanvasRenderingContext2D, W: number, H: number, state: "intact" | "stress" | "broken"): void {
+function drawFragile(ctx: CanvasRenderingContext2D, W: number, H: number, state: FragileState, heavy: boolean): void {
   if (state === "broken") {
     ctx.save();
     ctx.setLineDash([4, 5]);
@@ -1269,6 +1273,26 @@ function drawFragile(ctx: CanvasRenderingContext2D, W: number, H: number, state:
     for (let x = step; x < W - 4; x += step) crack(x, H * 0.6, -4);
     ctx.fillStyle = INK_CSS;
     for (const x of [W * 0.25, W * 0.6, W * 0.85]) ctx.fillRect(x, H - 2, 3, 3);
+  }
+  // A heavy one gives only under Ruben's own weight: a kettlebell (his gym) in the middle.
+  if (heavy) {
+    const cx = W / 2;
+    const r = Math.min(H * 0.26, 8);
+    const cy = H - r - 3;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK_CSS;
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.9, r * 0.6, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = INK_CSS;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = WHITE_CSS;
+    ctx.font = monoFont(Math.round(r * 1.3));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("2", cx, cy + 0.5);
   }
 }
 

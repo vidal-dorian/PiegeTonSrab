@@ -171,6 +171,17 @@ export function alongPath(pts: readonly Point[], step: number, offset = 0): Poin
 
 // --- Counters ------------------------------------------------------------------------------------
 
+export type FragileState = "intact" | "stress" | "broken";
+
+/**
+ * The atlas frame of a fragile floor in a state: one per size and state, and a `heavy` one (it
+ * gives only under Ruben's own weight) has its own, drawn with a kettlebell on it.
+ */
+export function fragileFrame(t: CoopThing, state: FragileState): string {
+  const heavy = t.def.kind === "fragile" && t.def.heavy === true;
+  return `fragile-${heavy ? "heavy-" : ""}${t.w}x${t.h}-${state}`;
+}
+
 /**
  * What a plate says: its load over what it needs ("1/2"); an exact plate says "= 1" when empty,
  * then whether the load matches ("1 = 1", "2 ≠ 1").
