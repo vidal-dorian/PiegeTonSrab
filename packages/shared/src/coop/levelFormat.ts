@@ -142,6 +142,12 @@ export interface CoopLevelDef {
   signs?: LevelLabel[];
   /** A deadly wall coming from the left (level 9): its front starts at x0 and moves after `delay` s. */
   deadline?: { x0: number; delay: number; speed: Record<PlayersSpec, number> };
+  /**
+   * Ruben spawns on the left, at S, and the friends to his right (F0 rightmost): the rope order is
+   * the same, mirrored, so a team heading right walks with Ruben at the back (level 9, chased by
+   * the deadline). By default Ruben spawns on the right, at the front.
+   */
+  rubenSpawnsLeft?: boolean;
 }
 
 /** One thing of a level, ready for the world. */
@@ -185,7 +191,7 @@ export interface CoopLevel {
   grip: Set<number>;
   /** Deadly pit bottom cells (y * width + x). */
   voids: Set<number>;
-  /** Spawn cells, left to right (index = place in the rope chain). */
+  /** Spawn cells by body (index = place in the rope chain; left to right unless `rubenSpawnsLeft`). */
   spawns: Array<{ x: number; y: number }>;
   /** A body whose top goes below this dies (fell out of the level), cells. */
   killY: number;
@@ -346,7 +352,11 @@ export function parseCoopLevel(def: CoopLevelDef, players: number = COOP.maxPlay
 
   const { x: sx, y: sy } = terrain.start;
   const spawns: Array<{ x: number; y: number }> = [];
-  for (let i = 0; i < COOP.maxPlayers; i++) spawns.push({ x: sx + i, y: sy });
+  for (let i = 0; i < COOP.maxPlayers; i++) {
+    // Mirrored for the team's own size: Ruben (the last body) at S, F0 at S + players - 1.
+    const k = def.rubenSpawnsLeft && i < players ? players - 1 - i : i;
+    spawns.push({ x: sx + k, y: sy });
+  }
 
   let deadline: CoopLevel["deadline"] = null;
   if (def.deadline) {

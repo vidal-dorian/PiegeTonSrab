@@ -497,3 +497,38 @@ export function drawWorld(w: CoopWorld): string {
   });
   return rows.map((r) => r.join("")).join("\n");
 }
+
+// --- Pace -----------------------------------------------------------------------------------
+
+/**
+ * The same solution played slower, like a team that knows it but plays at human pace: the bots
+ * first play it as written (on `def`, with `n` players) to time each phase, then every phase is
+ * preceded by a pause where nobody moves, `factor - 1` times as long as that phase took
+ * (factor 1.25: 25 % slower overall, the hesitations spread over the whole level). A level with a
+ * deadline uses it to check that its wall leaves time to such a team. Phase names must be unique
+ * (the timing is kept by name).
+ */
+export function paced(def: CoopLevelDef, n: number, solution: CoopSolution, factor: number): CoopSolution {
+  const steps = new Map<string, number>();
+  runSolution(def, n, solution, { every: 1, trace: (_w, phase) => steps.set(phase, (steps.get(phase) ?? 0) + 1) });
+  return (players) => {
+    const out: Phase[] = [];
+    for (const p of solution(players)) {
+      const pause = Math.round((steps.get(p.name) ?? 0) * (factor - 1));
+      if (pause > 0) {
+        let t0 = -1;
+        out.push({
+          name: `(pause before) ${p.name}`,
+          do: {},
+          until: (w) => {
+            if (t0 < 0) t0 = w.tick;
+            return w.tick - t0 >= pause;
+          },
+          timeout: pause * COOP_DT + 1,
+        });
+      }
+      out.push(p);
+    }
+    return out;
+  };
+}
