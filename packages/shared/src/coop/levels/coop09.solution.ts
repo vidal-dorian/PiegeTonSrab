@@ -1,5 +1,8 @@
 /**
- * Bot solution of "Les Partiels" (coop09.ts). Draft.
+ * Bot solution of "Les Partiels" (coop09.ts), the ways round it that must fail, and the mistakes
+ * the team comes back from. Roles: R is Ruben, F0..F3 the friends in seat order; here F0 walks in
+ * front and Ruben at the back (the level's `rubenSpawnsLeft`). Map, beats, the wall's margins and
+ * the windows: docs/coop-levels/coop09.md.
  */
 import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT } from "../coopTuning";
