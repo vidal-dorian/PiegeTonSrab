@@ -23,6 +23,8 @@ export interface HudState {
   inside: { count: number; total: number } | null;
   /** R held: how far (0..1), by whom, and how many must hold it. */
   restart: { progress: number; holders: HudPerson[]; needed: number } | null;
+  /** The deadline's warning ("Deadline dans 3", then "DEADLINE !"), or null (deadlineCue.ts). */
+  deadline?: string | null;
 }
 
 export function hexColor(color: number): string {
@@ -51,6 +53,7 @@ export class CoopHud {
   private timeEl = el("span", "coop-hud-time");
   private keyEl = el("span", "coop-hud-key");
   private inEl = el("span", "coop-hud-in");
+  private deadlineEl = el("span", "coop-hud-deadline");
   private ring = screenPart("coop-restart");
   private card = screenPart("coop-levelcard ui-panel");
   private cardSub = el("div", "coop-levelcard-sub");
@@ -58,7 +61,8 @@ export class CoopHud {
   private cardUntil = 0;
 
   constructor() {
-    this.bar.append(this.levelEl, this.tryEl, this.timeEl, this.keyEl, this.inEl);
+    this.bar.append(this.levelEl, this.tryEl, this.timeEl, this.keyEl, this.inEl, this.deadlineEl);
+    this.deadlineEl.hidden = true;
   }
 
   private put(e: HTMLElement, key: string, fill: () => void): void {
@@ -92,6 +96,16 @@ export class CoopHud {
     this.put(this.inEl, inText, () => {
       this.inEl.hidden = !s.inside;
       this.inEl.textContent = s.inside ? `Dedans ${inText}` : "";
+    });
+
+    const dl = s.deadline ?? "";
+    this.put(this.deadlineEl, dl, () => {
+      this.deadlineEl.hidden = dl === "";
+      this.deadlineEl.textContent = dl;
+      // The wall starts: the warning jumps.
+      this.deadlineEl.classList.remove("bump");
+      void this.deadlineEl.offsetWidth;
+      if (dl !== "") this.deadlineEl.classList.add("bump");
     });
 
     const r = s.restart;

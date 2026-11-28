@@ -105,6 +105,14 @@ export interface CoopStats {
   /** Who opened the door in the winning attempt (-1 none), who entered it first. */
   opener: number;
   firstIn: number;
+  /** Deaths by the deadline wall, per body (level 9's « Le Redoublant »). */
+  deadline: number[];
+  /**
+   * In a level with a deadline: who went through the door last in this attempt (-1 none), and how
+   * long the wall would still have taken to reach him then, seconds.
+   */
+  lastIn: number;
+  lastInMargin: number;
 }
 
 const NO_INPUT_BITS = 0;
@@ -208,7 +216,7 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     this.props = new CoopProps(level, n);
     this.colliders.push(...this.props.colliders);
     const zeros = () => new Array<number>(n).fill(0);
-    this.stats = { caused: zeros(), own: zeros(), catches: zeros(), carried: zeros(), hung: zeros(), plates: zeros(), kamikaze: zeros(), opener: -1, firstIn: -1 };
+    this.stats = { caused: zeros(), own: zeros(), catches: zeros(), carried: zeros(), hung: zeros(), plates: zeros(), kamikaze: zeros(), opener: -1, firstIn: -1, deadline: zeros(), lastIn: -1, lastInMargin: 0 };
     this.groundLost = new Array(n).fill(null);
     this.ropePull = new Array(n).fill(null);
     this.launchedBy = new Array(n).fill(null);
@@ -529,6 +537,8 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     });
     this.stats.opener = -1;
     this.stats.firstIn = -1;
+    this.stats.lastIn = -1;
+    this.stats.lastInMargin = 0;
     for (const w of this.ropeWraps) w.length = 0;
     measureRope(this.bodies, this.chain, this.ropeWraps, this.rope);
     this.order = this.bottomUp();
@@ -774,6 +784,13 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     const door = this.level.door;
     if (!door || this.inside[i]) return;
     const b = this.bodies[i]!;
+    const dl = this.level.deadline;
+    if (dl) {
+      // How long the wall would still have taken to reach his back (the referee's « Le Redoublant »).
+      const front = this.props.deadlineX(this.levelTick) ?? dl.x0;
+      this.stats.lastIn = i;
+      this.stats.lastInMargin = (b.x - front) / dl.speed + Math.max(0, dl.delay - this.levelTick * COOP_DT);
+    }
     this.inside[i] = true;
     b.x = door.x + door.w / 2 - b.width / 2;
     b.y = door.y + door.h - b.height;
@@ -1136,6 +1153,7 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       if (blame !== i && blame >= 0 && blame < n) this.stats.caused[blame]! += 1;
       else this.stats.own[i]! += 1;
       if (withKey) this.stats.kamikaze[i]! += 1;
+      if (cause === "deadline") this.stats.deadline[i]! += 1;
       this.events.push({ kind: "death", victim: i, cause, x: b.cx, y: b.cy, blame, why, withKey });
       return;
     }

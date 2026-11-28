@@ -615,6 +615,9 @@ describe("titles", () => {
       kamikaze: [0, 0, 0],
       opener: 1,
       firstIn: 0,
+      deadline: [0, 0, 0],
+      lastIn: -1,
+      lastInMargin: 0,
     };
     const t = coopTitles(stats);
     expect(t.map((x) => x.id)).toEqual(["hero", "traitor", "boulet", "porter"]);

@@ -9,7 +9,7 @@
  */
 import type { CoopEvent, CoopStats } from "./world";
 
-export type CoopTitleId = "hero" | "traitor" | "boulet" | "kamikaze" | "anchor" | "porter" | "hanged" | "squatter" | "first";
+export type CoopTitleId = "hero" | "traitor" | "boulet" | "kamikaze" | "anchor" | "porter" | "hanged" | "squatter" | "first" | "redoublant";
 
 export interface CoopTitle {
   id: CoopTitleId;
@@ -34,6 +34,7 @@ const NAMES: Record<CoopTitleId, string> = {
   hanged: "Le Pendu",
   squatter: "Le Squatteur",
   first: "Le Premier de la classe",
+  redoublant: "Le Redoublant",
 };
 
 function plural(n: number, one: string, many: string): string {
@@ -52,7 +53,30 @@ function best(values: readonly number[]): { holders: number[]; value: number } {
   return { holders, value: max };
 }
 
-/** The titles of a cleared level, at most `max`. */
+/** Seconds with one decimal and a French decimal comma ("2,4"). */
+function frSeconds(s: number): string {
+  return (Math.round(s * 10) / 10).toFixed(1).replace(".", ",");
+}
+
+/**
+ * The bonus title of a level with a deadline (Les Partiels), shown on top of the others: the one the
+ * wall caught most often over every attempt (ties share), or, when it never caught anyone, the last
+ * one through the door, with how long the wall would still have taken to reach him. Null in a level
+ * without a deadline (nobody was caught and nobody was timed).
+ */
+export function redoublant(stats: CoopStats): CoopTitle | null {
+  const caught = best(stats.deadline ?? []);
+  if (caught.holders.length > 0) {
+    const value = caught.value > 1 ? `rattrapé ${caught.value} fois par la deadline` : "rattrapé par la deadline";
+    return { id: "redoublant", name: NAMES.redoublant, holders: caught.holders, value };
+  }
+  if ((stats.lastIn ?? -1) >= 0) {
+    return { id: "redoublant", name: NAMES.redoublant, holders: [stats.lastIn], value: `rendu ${frSeconds(Math.max(0, stats.lastInMargin))} s avant la deadline` };
+  }
+  return null;
+}
+
+/** The titles of a cleared level, at most `max`, plus the deadline's bonus title (`redoublant`) where there is one. */
 export function coopTitles(stats: CoopStats, max = 4): CoopTitle[] {
   const secs = (v: readonly number[]) => v.map((s) => Math.floor(s));
   const out: CoopTitle[] = [];
@@ -105,6 +129,8 @@ export function coopTitles(stats: CoopStats, max = 4): CoopTitle[] {
     }
     if (out.length >= max) break;
   }
+  const bonus = redoublant(stats);
+  if (bonus) out.push(bonus);
   return out;
 }
 

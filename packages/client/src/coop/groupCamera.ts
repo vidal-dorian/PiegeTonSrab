@@ -35,8 +35,11 @@ export class GroupCamera {
     private levelH: number,
   ) {}
 
-  /** Where the camera wants to be for these boxes: centre and zoom, clamped to the level. */
-  target(boxes: readonly CameraBox[]): { cx: number; cy: number; zoom: number } {
+  /**
+   * Where the camera wants to be for these boxes: centre and zoom, clamped to the level. `minZoom`
+   * lowers the zoom floor (the deadline's overview of the whole level, deadlineCue.ts).
+   */
+  target(boxes: readonly CameraBox[], minZoom = MIN_ZOOM): { cx: number; cy: number; zoom: number } {
     if (boxes.length === 0) return { cx: this.cx, cy: this.cy, zoom: this.zoom };
     let x0 = Infinity;
     let y0 = Infinity;
@@ -50,14 +53,14 @@ export class GroupCamera {
     }
     const w = x1 - x0 + 2 * MARGIN_X;
     const h = y1 - y0 + MARGIN_TOP + MARGIN_BOTTOM;
-    const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, VIEW_CELLS_X / w, VIEW_CELLS_Y / h));
+    const zoom = Math.max(minZoom, Math.min(MAX_ZOOM, VIEW_CELLS_X / w, VIEW_CELLS_Y / h));
     const cx = (x0 + x1) / 2;
     const cy = (y0 - MARGIN_TOP + y1 + MARGIN_BOTTOM) / 2;
     return { ...this.clamp(cx, cy, zoom), zoom };
   }
 
-  update(dt: number, boxes: readonly CameraBox[]): void {
-    const t = this.target(boxes);
+  update(dt: number, boxes: readonly CameraBox[], minZoom = MIN_ZOOM): void {
+    const t = this.target(boxes, minZoom);
     if (!this.started) {
       this.cx = t.cx;
       this.cy = t.cy;
@@ -74,9 +77,9 @@ export class GroupCamera {
   }
 
   /** Jump straight to the target (level start, restart). */
-  snap(boxes: readonly CameraBox[]): void {
+  snap(boxes: readonly CameraBox[], minZoom = MIN_ZOOM): void {
     this.started = false;
-    this.update(0, boxes);
+    this.update(0, boxes, minZoom);
   }
 
   apply(cam: Phaser.Cameras.Scene2D.Camera): void {

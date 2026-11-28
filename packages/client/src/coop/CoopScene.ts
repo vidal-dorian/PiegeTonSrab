@@ -45,7 +45,8 @@ import { ObjectViews } from "../render/objectViews";
 import { PLAYER_COLORS } from "../render/playerColors";
 import { Stains } from "../render/stains";
 import { overlay } from "../ui/overlay";
-import { GroupCamera } from "./groupCamera";
+import { deadlineCue, overviewBox } from "./deadlineCue";
+import { GroupCamera, type CameraBox } from "./groupCamera";
 import type { CoopLink } from "./net/coopLink";
 import { CoopInputSender } from "./net/inputSender";
 import { bracket, PlayoutClock } from "./net/playout";
@@ -455,7 +456,7 @@ export class CoopScene extends Phaser.Scene {
       this.bodyViews.push(new CoopBodyView(this, p.color, p.name, p.isRuben, localKeys[i] !== null));
     });
     this.camera = new GroupCamera(this.level.width, this.level.height);
-    this.camera.snap(this.driver.frame().bodies);
+    this.snapCamera();
     this.camera.apply(this.cameras.main);
     this.lastNow = performance.now();
 
@@ -598,7 +599,7 @@ export class CoopScene extends Phaser.Scene {
       }
       case "restart":
         if (e.by) overlay.showNotice(`${e.by} a relancé le niveau · essai n° ${e.attempt}`, 2200);
-        this.camera.snap(this.driver.frame().bodies);
+        this.snapCamera();
         break;
       case "squash": {
         this.bodyViews[e.body]?.squash(COOP.squashTime * 1000);
@@ -760,10 +761,23 @@ export class CoopScene extends Phaser.Scene {
     this.rope.draw(drawnRopeSegments(world, boxes));
     this.objects.update(this.level.objects, frame.levelTick * COOP_DT);
     this.things.update(frame, world, now, this.colors, authority);
-    this.camera.update(dt, boxes);
+    const view = this.cameraView(frame.levelTick, boxes);
+    this.camera.update(dt, view.boxes, view.minZoom);
     this.camera.apply(this.cameras.main);
     this.updateHud(frame, now);
     this.bubbles.update(now);
+  }
+
+  /** What the camera frames: the group, or the whole level while the deadline waits (the route). */
+  private cameraView(levelTick: number, bodies: readonly CameraBox[]): { boxes: readonly CameraBox[]; minZoom: number | undefined } {
+    const cue = deadlineCue(levelTick * COOP_DT, this.level.deadline?.delay ?? null);
+    return cue.overview ? { boxes: [overviewBox(this.level.width, this.level.height)], minZoom: 0.2 } : { boxes: bodies, minZoom: undefined };
+  }
+
+  private snapCamera(): void {
+    const frame = this.driver.frame();
+    const view = this.cameraView(frame.levelTick, frame.bodies);
+    this.camera.snap(view.boxes, view.minZoom);
   }
 
   private updateHud(frame: PropFrame, now: number): void {
@@ -789,6 +803,7 @@ export class CoopScene extends Phaser.Scene {
         key,
         inside: this.level.door && (p.doorOpen || count > 0) ? { count, total: n } : null,
         restart: holders.length > 0 || progress > 0 ? { progress, holders: holders.map(person), needed } : null,
+        deadline: deadlineCue(frame.levelTick * COOP_DT, this.level.deadline?.delay ?? null).text,
       },
       now,
     );

@@ -1,0 +1,187 @@
+/**
+ * Les Partiels (coop09): a deadline wall chases the team through five known sequences.
+ *
+ * - The wall's speed per team size leaves the bots a wide margin and still lets a team that plays
+ *   the same solution at human pace (every phase preceded by a pause: 25 % and 75 % slower) finish.
+ * - While the wall waits (3 s), the camera shows the whole level and the HUD counts down
+ *   (deadlineCue.ts); a team that does nothing is caught, Ruben (at the back) first.
+ * - « Le Redoublant », the level's bonus title: whoever the wall caught most often, or else the
+ *   last one through the door, with how long the wall would still have taken to reach him.
+ * - Ruben spawns at the back (`rubenSpawnsLeft`), the rope order mirrored.
+ * - The countdown of the A/B staircase forgives the others jumping up to 0.3 s before or 0.25 s after
+ *   Ruben (whose head hits the switch); much earlier or later fails.
+ */
+import { describe, expect, it } from "vitest";
+import { COOP_LEVELS, CoopWorld, coopTitles, parseCoopLevel, redoublant, type CoopStats } from "@game/shared/coop";
+import { paced, runSolution, seq, wait, type Phase } from "@game/shared/coop/bots";
+import { hop, parts, solution, twoPlayerShortcuts } from "../../../shared/src/coop/levels/coop09.solution";
+import { deadlineCue, overviewBox } from "./deadlineCue";
+import { GroupCamera } from "./groupCamera";
+
+const coop09 = COOP_LEVELS.find((l) => l.id === "coop09")!;
+const DT = 1 / 120;
+
+/** Plays a solution and returns the smallest time the wall would still have needed to reach the last body, after `from` s. */
+function margin(n: number, s = solution, from = 6): { ok: boolean; seconds: number; margin: number } {
+  const d = parseCoopLevel(coop09, n).deadline!;
+  let worst = Infinity;
+  const r = runSolution(coop09, n, s, {
+    every: 1,
+    trace: (w) => {
+      const t = w.levelTick * DT;
+      if (t < from) return;
+      const front = w.props.deadlineX(w.levelTick)!;
+      w.bodies.forEach((b, i) => {
+        if (!w.inside[i]) worst = Math.min(worst, (b.x - front) / d.speed + Math.max(0, d.delay - t));
+      });
+    },
+  });
+  return { ok: r.ok, seconds: r.seconds, margin: worst };
+}
+
+function stats(partial: Partial<CoopStats>): CoopStats {
+  const z = [0, 0, 0];
+  return { caused: z, own: z, catches: z, carried: z, hung: z, plates: z, kamikaze: z, opener: -1, firstIn: -1, deadline: z, lastIn: -1, lastInMargin: 0, ...partial };
+}
+
+describe("Les Partiels: the deadline", () => {
+  it("waits 3 s, then moves at a speed set per team size", () => {
+    for (const n of [2, 3, 4, 5]) {
+      const d = parseCoopLevel(coop09, n).deadline!;
+      expect(d.delay).toBe(3);
+      expect(d.speed).toBeGreaterThan(1);
+    }
+    // Slower for bigger teams (more to haul, more to cross one by one).
+    const speeds = [2, 3, 4, 5].map((n) => parseCoopLevel(coop09, n).deadline!.speed);
+    expect([...speeds].sort((a, b) => b - a)).toEqual(speeds);
+  });
+
+  it("leaves the bots at least 8 s on the wall, at every team size", () => {
+    for (const n of [2, 3, 4, 5]) {
+      const m = margin(n);
+      expect(m.ok, `${n} players`).toBe(true);
+      expect(m.margin, `${n} players`).toBeGreaterThan(8);
+    }
+  });
+
+  it("lets a team at human pace through: 25 % slower with seconds to spare, 75 % slower still", () => {
+    for (const n of [2, 3, 4, 5]) {
+      const slow = margin(n, paced(coop09, n, solution, 1.25));
+      expect(slow.ok, `x1.25 at ${n} players`).toBe(true);
+      expect(slow.margin, `x1.25 at ${n} players`).toBeGreaterThan(6);
+      const slower = margin(n, paced(coop09, n, solution, 1.75));
+      expect(slower.ok, `x1.75 at ${n} players`).toBe(true);
+      expect(slower.margin, `x1.75 at ${n} players`).toBeGreaterThan(0.5);
+    }
+  }, 60_000);
+
+  it("catches a team that does nothing, Ruben (at the back) first, and counts it for « Le Redoublant »", () => {
+    for (const n of [2, 5]) {
+      const level = parseCoopLevel(coop09, n);
+      const w = new CoopWorld(level, Array.from({ length: n }, (_, i) => ({ name: `P${i}`, isRuben: i === n - 1 })));
+      let death: { victim: number; cause: string; at: number } | null = null;
+      for (let s = 0; s < 120 * 10 && !death; s++) {
+        w.step(new Array(n).fill(0));
+        const e = w.events.find((x) => x.kind === "death");
+        if (e && e.kind === "death") death = { victim: e.victim, cause: e.cause, at: w.levelTick * DT };
+      }
+      expect(death).not.toBeNull();
+      expect(death!.cause).toBe("deadline");
+      expect(death!.victim).toBe(n - 1);
+      // Ruben's left edge is 2.1 cells from the wall's start: caught a little after the 3 s wait.
+      expect(death!.at).toBeGreaterThan(3);
+      expect(death!.at).toBeLessThan(3 + 2.1 / level.deadline!.speed + 0.1);
+      expect(w.stats.deadline[n - 1]).toBe(1);
+      expect(redoublant(w.stats)).toMatchObject({ name: "Le Redoublant", holders: [n - 1], value: "rattrapé par la deadline" });
+    }
+  });
+});
+
+describe("Les Partiels: the route is shown while the wall waits", () => {
+  it("overview first, then a countdown, then « DEADLINE ! »; nothing without a wall", () => {
+    expect(deadlineCue(0, 3)).toEqual({ overview: true, text: "Deadline dans 3" });
+    expect(deadlineCue(1.5, 3)).toEqual({ overview: true, text: "Deadline dans 2" });
+    expect(deadlineCue(2.5, 3)).toEqual({ overview: false, text: "Deadline dans 1" });
+    expect(deadlineCue(3.5, 3)).toEqual({ overview: false, text: "DEADLINE !" });
+    expect(deadlineCue(5, 3)).toEqual({ overview: false, text: null });
+    expect(deadlineCue(0, null)).toEqual({ overview: false, text: null });
+  });
+
+  it("the overview frames the whole level, the group view does not", () => {
+    const cam = new GroupCamera(coop09.rows[0]!.length, coop09.rows.length);
+    const all = cam.target([overviewBox(coop09.rows[0]!.length, coop09.rows.length)], 0.2);
+    // 32 x 18 cells at zoom 1: the whole 88-wide level fits once zoomed out.
+    expect(32 / all.zoom).toBeGreaterThanOrEqual(coop09.rows[0]!.length);
+    const group = cam.target([{ x: 2, y: 18, w: 5, h: 0.9 }]);
+    expect(group.zoom).toBe(1);
+  });
+});
+
+describe("Les Partiels: « Le Redoublant »", () => {
+  it("goes to whoever the wall caught most (ties share), with the count", () => {
+    expect(redoublant(stats({ deadline: [0, 2, 2] }))).toMatchObject({ id: "redoublant", holders: [1, 2], value: "rattrapé 2 fois par la deadline" });
+    expect(redoublant(stats({ deadline: [1, 0, 0], lastIn: 2, lastInMargin: 1.24 }))).toMatchObject({ holders: [0], value: "rattrapé par la deadline" });
+  });
+
+  it("else to the last one through the door, with how close the wall was; never in a level without a wall", () => {
+    expect(redoublant(stats({ lastIn: 2, lastInMargin: 2.44 }))).toMatchObject({ holders: [2], value: "rendu 2,4 s avant la deadline" });
+    expect(redoublant(stats({}))).toBeNull();
+  });
+
+  it("comes on top of the four usual titles", () => {
+    const t = coopTitles(stats({ caused: [2, 0, 2], own: [0, 1, 0], carried: [0.4, 12.7, 0], plates: [0, 0, 20], opener: 1, firstIn: 0, lastIn: 2, lastInMargin: 3 }));
+    expect(t.map((x) => x.id)).toEqual(["hero", "traitor", "boulet", "porter", "redoublant"]);
+  });
+
+  it("is on the bots' end card: Ruben, the last one in", () => {
+    const r = runSolution(coop09, 2, solution);
+    expect(r.ok).toBe(true);
+    const title = coopTitles(r.world.stats).find((t) => t.id === "redoublant");
+    expect(title?.holders).toEqual([1]);
+    expect(title?.value).toMatch(/^rendu \d+,\d s avant la deadline$/);
+  });
+});
+
+describe("Les Partiels: the level", () => {
+  it("spawns Ruben at the back of the line (left), F0 in front, at every team size", () => {
+    for (const n of [2, 3, 4, 5]) {
+      const level = parseCoopLevel(coop09, n);
+      const xs = level.spawns.slice(0, n).map((s) => s.x);
+      // Body i at S + (n - 1 - i): F0 rightmost, Ruben (the last body) at S.
+      expect(xs).toEqual(Array.from({ length: n }, (_, i) => xs[n - 1]! + (n - 1 - i)));
+    }
+    // Every other level keeps Ruben on the right.
+    const other = parseCoopLevel(COOP_LEVELS.find((l) => l.id === "coop01")!, 3);
+    expect(other.spawns[2]!.x).toBeGreaterThan(other.spawns[0]!.x);
+  });
+
+  it("a 2-tower at the ledge falls short of it (2 players: the PC tower is the step)", () => {
+    for (const [name, s] of Object.entries(twoPlayerShortcuts)) {
+      const r = runSolution(coop09, 2, s);
+      expect(r.ok, name).toBe(false);
+      expect(r.failure ?? "", name).toMatch(/^ATTEMPT/);
+    }
+  });
+
+  it("the countdown forgives the others jumping 0.3 s before or 0.25 s after Ruben, not 0.5 s before or 0.35 s after", () => {
+    const tryAt = (n: number, d: number): boolean => {
+      let t0 = -1;
+      const jump: Phase = {
+        name: "jump",
+        do: { "*": () => (d >= 0 ? seq(wait(d), hop()) : hop()), R: d < 0 ? seq(wait(-d), hop()) : hop() },
+        until: (w) => {
+          if (t0 < 0) t0 = w.tick;
+          return w.tick - t0 > 240;
+        },
+        timeout: 3,
+      };
+      const r = runSolution({ ...coop09, deadline: undefined }, n, () => [...parts.relais(n), ...parts.marchepied(n), ...parts.catapulte(n), ...parts.toStaircase(n), jump, { name: "end", do: {}, until: () => true }]);
+      const w = r.world;
+      return w.props.active === "A" && w.bodies.every((b) => b.grounded && b.y + b.height <= 13.05);
+    };
+    for (const n of [2, 5]) {
+      for (const d of [-0.3, 0, 0.25]) expect(tryAt(n, d), `${n} players, others at ${d} s`).toBe(true);
+      for (const d of [-0.5, 0.35]) expect(tryAt(n, d), `${n} players, others at ${d} s`).toBe(false);
+    }
+  }, 30_000);
+});
