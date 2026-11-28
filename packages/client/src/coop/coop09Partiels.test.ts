@@ -14,7 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { COOP_LEVELS, CoopWorld, coopTitles, parseCoopLevel, redoublant, type CoopStats } from "@game/shared/coop";
 import { paced, runSolution, seq, wait, type Phase } from "@game/shared/coop/bots";
-import { hop, parts, solution, twoPlayerShortcuts } from "../../../shared/src/coop/levels/coop09.solution";
+import { hop, parts, smallTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop09.solution";
 import { deadlineCue, overviewBox } from "./deadlineCue";
 import { GroupCamera } from "./groupCamera";
 
@@ -155,11 +155,14 @@ describe("Les Partiels: the level", () => {
     expect(other.spawns[2]!.x).toBeGreaterThan(other.spawns[0]!.x);
   });
 
-  it("a 2-tower at the ledge falls short of it (2 players: the PC tower is the step)", () => {
-    for (const [name, s] of Object.entries(twoPlayerShortcuts)) {
-      const r = runSolution(coop09, 2, s);
-      expect(r.ok, name).toBe(false);
-      expect(r.failure ?? "", name).toMatch(/^ATTEMPT/);
+  it("a 2-tower at the ledge falls short of it, and a tower in the well short of the key's ledge (small teams)", () => {
+    const sizes: Record<string, number[]> = { "a 2-tower at the ledge instead of the PC tower": [2], "a tower in the well for the key": [2, 3] };
+    for (const [name, s] of Object.entries(smallTeamShortcuts)) {
+      for (const n of sizes[name] ?? [2]) {
+        const r = runSolution(coop09, n, s);
+        expect(r.ok, `${name} at ${n}`).toBe(false);
+        expect(r.failure ?? "", `${name} at ${n}`).toMatch(/^ATTEMPT/);
+      }
     }
   });
 
