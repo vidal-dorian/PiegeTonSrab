@@ -152,7 +152,7 @@ export function deathQuip(e: DeathEvent, names: readonly string[], attempt: numb
  * power (its plate was not held).
  */
 export function terminalQuip(prompt: string, inverted: boolean, waiting: boolean, seed: number, reply?: string, unpowered = false): string {
-  if (unpowered) return pick(["Je n'ai plus de courant. Quelqu'un sur la plaque ?", "Écran noir : il faut du poids sur la plaque."], seed);
+  if (unpowered) return pick(["Je n'ai plus de courant. Il manque quelqu'un sur la plaque ?", "Écran noir : il faut du poids sur la plaque."], seed);
   if (waiting) return "Il faut valider les deux terminaux en même temps. 3, 2, 1, Entrée !";
   if (!inverted) return pick(["C'est fait.", "Voilà. Autre chose ?", "Terminé, en 0,3 seconde."], seed);
   if (reply !== undefined) return reply;

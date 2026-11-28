@@ -3,15 +3,18 @@
  * - No tower reaches the ledge without the platform: the tallest stacks, leaning as far as a body
  *   can stand on a head, in the dip or at the corridor's end, top out short of it.
  * - The double terminal: Ruben's and his friend's presses may be up to a second apart, either first.
- * - The heavy plate (W-2) powers the terminals: from 4 players a friend jumping for the high
- *   terminal (off Ruben's head) leaves it without power.
+ * - The heavy plate needs the whole team (W): with one friend off it nothing answers, so no pair is
+ *   ever made with someone past a grille it shuts. A friend beside Ruben on the plate may hop into the
+ *   high terminal within the plate's 0.15 s hold (accepted: the stack on Ruben's head is the hint).
+ * - Controls: the plate at W-2 (the first version) lets Ruben shut the cage behind his friend for
+ *   good; without the twin terminals, a grille Ruben shuts behind the team stays shut.
  * - The platform sent back up under a rider drops him into the dip; it never lifts him into a corner.
  */
 import { describe, expect, it } from "vitest";
 import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel } from "@game/shared/coop";
-import { roleIndex, runSolution, type Phase } from "@game/shared/coop/bots";
+import { cond, jumpTo, roleIndex, runSolution, seq, walk, type Phase } from "@game/shared/coop/bots";
 import { coop08 } from "../../../shared/src/coop/levels/coop08";
-import { solution } from "../../../shared/src/coop/levels/coop08.solution";
+import { recoveries, shortcuts, solution } from "../../../shared/src/coop/levels/coop08.solution";
 
 const sec = (s: number) => Math.round(s / COOP_DT);
 const LEDGE_TOP = 7;
@@ -104,32 +107,99 @@ describe("Le Prompt (coop08)", () => {
     }
   });
 
-  it("the heavy plate (W-2) powers the terminals: from 4 players the friend on Ruben's head is part of the weight", () => {
+  it("the heavy plate needs the whole team: with one friend off it, nothing answers", () => {
     for (const n of [2, 3, 4, 5]) {
-      // Ruben alone on the plate, his neighbour beside it: he jumps for the high terminal instead of climbing.
-      const w = before(n, `3. F${n - 2} climbs onto Ruben's head`);
-      const nb = roleIndex(`F${n - 2}` as "F0", n);
+      // The pose of the right pair, then F0 (at 2 players the friend on Ruben's head) walks off the plate (x 32-37) to x 31.
+      const phases = solution(n);
+      const k = phases.findIndex((p: Phase) => p.name.startsWith("3. « 3, 2, 1, Entrée ! »"));
+      const r = runSolution(coop08, n, () => [
+        ...phases.slice(0, k),
+        { name: "F0 off the plate", do: { F0: walk(31.0, { jump: "never", tol: 0.1 }) }, until: cond.all(cond.near("F0", 31.0, 0.15), (w) => w.bodies[roleIndex("F0", n)]!.grounded), timeout: 6 },
+      ]);
+      const w = r.world;
       const ruben = roleIndex("R", n);
+      const nb = roleIndex(`F${n - 2}` as "F0", n);
       let unpowered = false;
-      let pressed = false;
-      for (let s = 0; s < sec(1.5); s++) {
+      // Past the plate's 0.15 s hold, both type what they touch (the rope may have pulled the
+      // neighbour off Ruben's head towards F0: one more reason nobody types from off the plate).
+      for (let s = 0; s < sec(0.8); s++) {
         const bits = new Array<number>(n).fill(0);
-        if (s === 0) bits[nb] = BIT_JUMP | BIT_JUMP_PRESS | BIT_RIGHT;
-        else if (s < 30) bits[nb] = BIT_JUMP | BIT_RIGHT;
-        const b = w.bodies[nb]!;
-        // ↓ the first step the jumper touches the high terminal's cell (x 36-37, row 5), Ruben with him.
-        if (b.y < 6 && b.x + b.width > 36 && s > 1 && !pressed) {
-          pressed = true;
-          bits[nb] = bits[nb]! | BIT_DOWN | BIT_DOWN_PRESS;
-          bits[ruben] = BIT_DOWN | BIT_DOWN_PRESS;
-        }
+        if (s === sec(0.3)) bits[ruben] = bits[nb] = BIT_DOWN | BIT_DOWN_PRESS;
         w.step(bits);
         if (w.events.some((e) => e.kind === "terminal" && e.unpowered)) unpowered = true;
       }
-      const open = w.props.gates.find((g) => g.thing.char === "c")!.open;
-      // W-2 is 1, 2, 3, 4: Ruben alone (2) powers it at 2-3 players, not at 4-5.
-      expect(open, `n=${n}`).toBe(n <= 3);
-      expect(unpowered, `n=${n}`).toBe(n >= 4);
+      const open = (c: string) => w.props.gates.find((g) => g.thing.char === c)!.open;
+      expect(unpowered, `n=${n}`).toBe(true);
+      expect([open("c"), open("e")], `n=${n}`).toEqual([false, false]);
+    }
+  });
+
+  it("accepted: a friend beside Ruben on the plate may hop into the high terminal within the plate's 0.15 s hold", () => {
+    for (const n of [2, 3, 4, 5]) {
+      // Everyone on the plate, Ruben under the terminals (x 36.5), his neighbour on the plate's right half (x 37.45), not on his head.
+      const phases = solution(n);
+      const k = phases.findIndex((p: Phase) => p.name.includes("climbs onto Ruben's head"));
+      const nbRole = `F${n - 2}` as "F0";
+      const r = runSolution(coop08, n, () => [
+        ...phases.slice(0, k),
+        {
+          name: "the neighbour beside Ruben",
+          do: { [nbRole]: seq(jumpTo(37.45), walk(37.45, { jump: "never", tol: 0.1 })) },
+          until: cond.all(cond.near(nbRole, 37.45, 0.15), (w) => w.bodies[roleIndex(nbRole, n)]!.grounded, (w) => w.props.plates[0]!.active),
+          timeout: 6,
+        },
+      ]);
+      const base = r.world;
+      const nb = roleIndex(nbRole, n);
+      const ruben = roleIndex("R", n);
+      for (const [press, opens] of [
+        [2, true],
+        [8, true],
+        [16, true],
+        [18, false],
+        [30, false],
+      ] as const) {
+        const w = new CoopWorld(base.level, base.bodies.map((_, i) => ({ name: `p${i}`, isRuben: i === ruben })));
+        w.load(base.save());
+        // He jumps straight up and types the high terminal `press` steps after take-off, Ruben the low one on the same step.
+        for (let s = 0; s < sec(1); s++) {
+          const bits = new Array<number>(n).fill(0);
+          if (s === 0) bits[nb] = BIT_JUMP | BIT_JUMP_PRESS;
+          else if (s < 50) bits[nb] = BIT_JUMP;
+          if (s === press) {
+            bits[nb] = bits[nb]! | BIT_DOWN | BIT_DOWN_PRESS;
+            bits[ruben] = BIT_DOWN | BIT_DOWN_PRESS;
+          }
+          w.step(bits);
+        }
+        const open = (c: string) => w.props.gates.find((g) => g.thing.char === c)!.open;
+        expect([open("c"), open("e")], `n=${n}, press ${press} steps after take-off`).toEqual([opens, opens]);
+      }
+    }
+  });
+
+  it("control: with the plate at W-2 (the first version), Ruben alone shuts the cage behind his friend for good", () => {
+    const old = { ...coop08, legend: { ...coop08.legend, q: { kind: "plate" as const, need: "W-2" as const, link: "courant" } } };
+    for (const n of [2, 3]) {
+      const r = runSolution(old, n, shortcuts["Ruben shuts the cage behind his friend"]!);
+      // The attempt succeeds (the cage shuts) and the team never gets through the door.
+      expect(r.failure ?? "", `n=${n}`).toMatch(/^3\. everyone through the door/);
+      expect(r.world.props.gates.find((g) => g.thing.char === "c")!.open, `n=${n}`).toBe(false);
+      // With the whole team needed, the same attempt shuts nothing.
+      const now = runSolution(coop08, n, shortcuts["Ruben shuts the cage behind his friend"]!);
+      expect(now.failure ?? "", `n=${n}`).toMatch(/^ATTEMPT/);
+    }
+  });
+
+  it("control: without the twin terminals, a grille Ruben shuts behind the team stays shut", () => {
+    const { "4": _t1, "5": _t2, ...legend } = coop08.legend!;
+    const old = { ...coop08, rows: coop08.rows.map((row) => row.replace(/[45]/g, ".")), legend };
+    for (const name of ["Ruben shuts g behind the team", "Ruben shuts h behind the team"]) {
+      for (const n of [2, 5]) {
+        const r = runSolution(old, n, recoveries[name]!);
+        expect(r.failure ?? "", `${name}, n=${n}`).toMatch(/^F0 types terminal [12]'s twin/);
+        expect(r.deaths).toBe(0);
+      }
     }
   });
 

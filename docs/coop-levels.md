@@ -117,7 +117,10 @@ A death restarts the whole level for everyone, things included.
 - Behind every lip the whole team must get over: at least 5.5 + 0.8 x (players - 2) flat free
   cells with no overhang (room to haul).
 - Each plate is at most one chain link from its gate, and the last one holding a plate always has
-  a way through. Pits are either catch pits (the kill line at least 6 cells below the rim; deeper
+  a way through. A grille that a terminal can shut while the team is on both sides of it has that
+  terminal on both sides (a twin with the same link), and a terminal that can shut a grille behind
+  someone answers only with the whole team where it can be typed (a power plate at need W): only
+  the R-hold restart must never be the way out (Le Prompt). Pits are either catch pits (the kill line at least 6 cells below the rim; deeper
   where several friends can hang) or deadly (`~` within 3 cells), never in between.
 - Variants by team size where needed ("2", "3+", "4-5"), like Pico Park.
 - Each thing family comes back in at least 2 levels. Ruben has an active moment in every level

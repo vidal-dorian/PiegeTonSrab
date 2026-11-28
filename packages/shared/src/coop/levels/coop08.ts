@@ -5,10 +5,12 @@
  * Terminals ("Claude"): ↓ in front of one does what its prompt says; when Ruben types it, Claude
  * does the opposite. Rows are y (top 0); "floor top 12" means feet at y 12.
  *
- * 1. La démo (x 1-16, the 4-high corridor, floor top 12): the grille g is shut; the terminal 1
+ * 1. La démo (x 1-17, the 4-high corridor, floor top 12): the grille g is shut; the terminal 1
  *    « Ouvre la grille » opens it, for a friend. The grille h is open; the terminal 2 says the same,
  *    and Ruben, first in line, gets it shut in front of him (« J'ai fermé la grille, comme
- *    demandé. Autre chose ? »): a friend's prompt opens it again. Nothing can hurt here.
+ *    demandé. Autre chose ? »): a friend's prompt opens it again. Each grille has a twin of its
+ *    terminal on its far side (4 for g, 5 for h): a grille Ruben shuts behind the team is reopened by
+ *    a friend from there. Nothing can hurt here.
  * 2. Le retournement (x 17-25): the platform P (x 18-20) is put away flush under the corridor's
  *    ceiling. The terminal 3 says « Monte la plateforme »: a friend's prompt changes nothing,
  *    Ruben's brings it down and out over the dip (x 23-25, top 9.5): « Ruben, vas-y, toi ! ». From
@@ -16,12 +18,13 @@
  *    jump onto the ledge (top 7). The corridor's ceiling (4 high) runs on over the dip's left part
  *    (x 21-24) and the dip is 2 deep and 5 wide: no tower, leaning however far, gets a head into the
  *    chimney high enough (the best top jumps to feet 7.4).
- * 3. Le double terminal (x 25-44, floor top 7): two terminals stacked over the heavy plate q (W-2),
- *    the same `together` group, both powered by q: the low one v « Verrouille la sortie », the high
- *    one u « Ouvre la cage ». Ruben on the plate types v (Claude opens the exit grille e), a friend
- *    on his head types u (the cage's grille c opens): « 3, 2, 1, Entrée ! », within a second. The
- *    key lies between the two grilles; the door is past them. W-2 is the friends' whole weight: at
- *    4 players Ruben and the friend on his head make it, at 5 one more stands on the plate.
+ * 3. Le double terminal (x 25-44, floor top 7): two terminals stacked over the right end of the
+ *    heavy plate q (x 32-37, need W: the whole team on it), the same `together` group, both powered
+ *    by q: the low one v « Verrouille la sortie », the high one u « Ouvre la cage ». Ruben on the
+ *    plate types v (Claude opens the exit grille e), a friend on his head types u (the cage's grille
+ *    c opens): « 3, 2, 1, Entrée ! », within a second. The key lies between the two grilles; the
+ *    door is past them. Since a pair needs everyone on the plate, nobody is ever past a grille that
+ *    a pair shuts (Ruben's own pair shuts the cage, a friend's the exit).
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -40,11 +43,11 @@ export const coop08: CoopLevelDef = {
     "#########################...............c.e..###",
     "#########################...........uu..c.e.D###",
     "#########################...........vv..cKe.D###",
-    "#########################.##########qq##########",
+    "#########################.######qqqqqq##########",
     "#........g.....h..PPP.....######################",
     "#........g.....h..........######################",
     "#........g.....h..........######################",
-    "#S....11.g..22.h...33.....######################",
+    "#S....11.g44.22h55.33.....######################",
     "#####################.....######################",
     "#####################.....######################",
     "################################################",
@@ -55,11 +58,17 @@ export const coop08: CoopLevelDef = {
     g: { kind: "gate", link: "demo" },
     "2": { kind: "terminal", prompt: "Ouvre la grille", link: "essai", set: "off", reply: SHUT },
     h: { kind: "gate", link: "essai", inverted: true },
+    // Their twins on the far side of each grille: whoever is on either side of a shut grille, a
+    // friend is on one of them with a terminal (nobody is ever shut out on his own side).
+    "4": { kind: "terminal", prompt: "Ouvre la grille", link: "demo", set: "on", reply: SHUT },
+    "5": { kind: "terminal", prompt: "Ouvre la grille", link: "essai", set: "off", reply: SHUT },
     // 2. Le retournement: the platform, put away under the ceiling ("up"); on, it comes down and out.
     "3": { kind: "terminal", prompt: "Monte la plateforme", link: "plateforme", set: "off", reply: "J'ai descendu la plateforme. C'était bien ça, l'idée ?" },
     P: { kind: "mover", dx: 5, dy: 1.5, speed: 3, link: "plateforme" },
     // 3. Le double terminal: the heavy plate q powers both terminals; u over v, used together.
-    q: { kind: "plate", need: "W-2", link: "courant" },
+    // The whole team's weight: a pair can only be made with everyone on the plate, so nobody is
+    // ever past a grille that a pair shuts.
+    q: { kind: "plate", need: "W", link: "courant" },
     u: { kind: "terminal", prompt: "Ouvre la cage", link: "cage", set: "on", together: "entree", power: "courant", reply: "J'ai fermé la cage à double tour. Vous me remercierez plus tard." },
     v: { kind: "terminal", prompt: "Verrouille la sortie", link: "sortie", set: "off", together: "entree", power: "courant", reply: "J'ai ouvert la sortie. C'est ce que vous vouliez vraiment, non ?" },
     c: { kind: "gate", link: "cage" },
@@ -68,13 +77,13 @@ export const coop08: CoopLevelDef = {
   signs: [
     // 1. La démo.
     { x: 4, y: 8.55, text: "↓ : demande à Claude" },
-    { x: 12.5, y: 8.55, text: "À toi, Ruben !" },
+    { x: 13.5, y: 8.55, text: "À toi, Ruben !" },
     // 2. Le retournement.
     { x: 18.5, y: 8.55, text: "Plateforme rangée" },
     { x: 18.5, y: 9.35, text: "Ruben, vas-y, toi !" },
     // 3. Le double terminal.
-    { x: 30.5, y: 2.6, text: "Ruben sur la plaque," },
-    { x: 30.5, y: 3.4, text: "un pote sur sa tête" },
-    { x: 30.5, y: 4.4, text: "« 3, 2, 1, Entrée ! »" },
+    { x: 29.5, y: 2.6, text: "Tout le monde sur la plaque," },
+    { x: 29.5, y: 3.4, text: "un pote sur la tête de Ruben" },
+    { x: 29.5, y: 4.4, text: "« 3, 2, 1, Entrée ! »" },
   ],
 };
