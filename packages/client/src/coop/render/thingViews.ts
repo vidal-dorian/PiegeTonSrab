@@ -46,6 +46,7 @@ import {
   PAN_BRIDLE,
   plateLabel,
   seesawPose,
+  terminalBelow,
   variantWallCells,
   wireCurve,
   type BalanceRig,
@@ -109,7 +110,7 @@ export class ThingViews {
   private movers: Array<{ img: Phaser.GameObjects.Image; label: Label | null }> = [];
   private switches: Array<{ img: Phaser.GameObjects.Image; bumpAt: number }> = [];
   private shelves: Phaser.GameObjects.Image[] = [];
-  private terminals: Array<{ flash: Phaser.GameObjects.Image; flashUntil: number; ring: Point }> = [];
+  private terminals: Array<{ flash: Phaser.GameObjects.Image; flashUntil: number; ring: Point; off: Phaser.GameObjects.Image | null }> = [];
   /** Built with the sprites, used when the images are made. */
   private rigs: BalanceRig[] = [];
   private rings: Point[] = [];
@@ -500,9 +501,11 @@ export class ThingViews {
     }
 
     // Terminals: a monitor showing the prompt, labelled Claude; its screen flashes when used.
+    // A terminal stacked on another (Le Prompt) stands on the lower one's monitor. A powered one
+    // (a plate feeds it) has a dark screen while its plate is not held.
     for (const t of thingsOf("terminal")) {
       if (t.def.kind !== "terminal") continue;
-      const geo = terminalGeometry(t, t.def.prompt);
+      const geo = stackedTerminalGeometry(level.things, t);
       const mark = this.marks.get(t.def.link);
       a.add(`terminal-${t.index}`, geo.x - 4, geo.y - 4, geo.w + 12, geo.floor - geo.y + 10, (ctx) => drawTerminal(ctx, geo, mark));
       a.add(`screen-${t.index}`, geo.sx, geo.sy, geo.sw, geo.sh, (ctx) => {
@@ -511,6 +514,25 @@ export class ThingViews {
         ctx.fillStyle = ORANGE_CSS;
         ctx.fill();
       });
+      if (t.def.power !== undefined) {
+        // A grey veil (the prompt still reads through it) and a power sign in the screen's corner.
+        a.add(`screen-off-${t.index}`, geo.sx, geo.sy, geo.sw, geo.sh, (ctx) => {
+          rr(ctx, geo.sx, geo.sy, geo.sw, geo.sh, 3);
+          ctx.globalAlpha = 0.6;
+          ctx.fillStyle = "#6b6b6b";
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          const px = geo.sx + geo.sw - 8;
+          const py = geo.sy + geo.sh - 8;
+          ctx.strokeStyle = ORANGE_CSS;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(px, py, 4, -Math.PI / 2 + 0.7, -Math.PI / 2 - 0.7 + Math.PI * 2);
+          ctx.moveTo(px, py - 5.5);
+          ctx.lineTo(px, py - 1);
+          ctx.stroke();
+        });
+      }
       this.rings.push({ x: geo.x + geo.w - 2, y: geo.y + 2 });
     }
 
@@ -642,7 +664,8 @@ export class ThingViews {
     thingsOf("terminal").forEach((t, k) => {
       this.img(`terminal-${t.index}`, 0, 0, DEPTH.under);
       const flash = this.img(`screen-${t.index}`, 0, 0, DEPTH.under + 0.02).setVisible(false);
-      this.terminals.push({ flash, flashUntil: 0, ring: this.rings[k]! });
+      const off = this.atlas.has(`screen-off-${t.index}`) ? this.img(`screen-off-${t.index}`, 0, 0, DEPTH.under + 0.01) : null;
+      this.terminals.push({ flash, flashUntil: 0, ring: this.rings[k]!, off });
     });
     for (const t of thingsOf("fragile")) {
       const name = `fragile-${t.w}x${t.h}-intact`;
@@ -822,6 +845,7 @@ export class ThingViews {
     // Terminals: a flash when used, a countdown while waiting for the other one.
     p.terminals.forEach((term, i) => {
       const v = this.terminals[i]!;
+      v.off?.setVisible(!p.terminalPowered(term));
       v.flash.setVisible(nowMs < v.flashUntil && Math.floor(nowMs / 90) % 2 === 0);
       if (term.def.together !== undefined && term.usedAt >= 0) {
         const left = 1 - (frame.levelTick - term.usedAt) / Math.round(PROPS.togetherWindow / COOP_DT);
@@ -1145,17 +1169,25 @@ interface TerminalGeo {
   lines: string[];
 }
 
-function terminalGeometry(t: CoopThing, prompt: string): TerminalGeo {
+/** A terminal's monitor on its stand: the stand's foot on `floor` (pixels; default its box's bottom), `neck` pixels of stand. */
+function terminalGeometry(t: CoopThing, prompt: string, floor = (t.y + t.h) * C, neck = 22): TerminalGeo {
   const font = monoFont(10);
   const lines = wrap(`> ${prompt}`, font, 92, 2);
   const textW = Math.max(...lines.map((l) => measure(l, font)));
   const w = Math.max(64, Math.min(112, Math.ceil(textW) + 16));
   const h = 30 + lines.length * 12;
   const cx = (t.x + t.w / 2) * C;
-  const floor = (t.y + t.h) * C;
-  const y = floor - h - 22;
+  const y = floor - h - neck;
   const x = cx - w / 2;
   return { x, y, w, h, sx: x + 5, sy: y + 14, sw: w - 10, sh: h - 19, floor, lines };
+}
+
+/** The same, a terminal stacked on another standing on the lower one's monitor with a short neck. */
+function stackedTerminalGeometry(things: readonly CoopThing[], t: CoopThing): TerminalGeo {
+  const prompt = t.def.kind === "terminal" ? t.def.prompt : "";
+  const below = terminalBelow(things, t);
+  if (!below) return terminalGeometry(t, prompt);
+  return terminalGeometry(t, prompt, stackedTerminalGeometry(things, below).y - 2, 10);
 }
 
 function drawTerminal(ctx: CanvasRenderingContext2D, g: TerminalGeo, mark: LinkMark | undefined): void {

@@ -635,7 +635,7 @@ export class CoopScene extends Phaser.Scene {
       case "terminal": {
         const t = thing(e.thing);
         if (!t || t.def.kind !== "terminal") break;
-        const text = terminalQuip(t.def.prompt, e.inverted, e.waiting, e.tick);
+        const text = terminalQuip(t.def.prompt, e.inverted, e.waiting, e.tick, t.def.reply, e.unpowered === true);
         const top = { x: (t.x + t.w / 2) * CELL_PX, y: (t.y + t.h) * CELL_PX - 92 };
         this.bubbles.sayAt(text, now, () => this.toPage(top.x, top.y));
         break;

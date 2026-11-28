@@ -146,10 +146,16 @@ export function deathQuip(e: DeathEvent, names: readonly string[], attempt: numb
   return pick([`${v} a rencontré quelque chose de pointu. Je le note pour la prochaine fois.`, `${v} a testé les pics. Résultat : ils piquent.`], seed);
 }
 
-/** Claude's answer at a terminal: `inverted` when Ruben typed the prompt (Claude did the opposite). */
-export function terminalQuip(prompt: string, inverted: boolean, waiting: boolean, seed: number): string {
+/**
+ * Claude's answer at a terminal: `inverted` when Ruben typed the prompt (Claude did the opposite);
+ * `reply` is the level's own answer to Ruben, when it has one; `unpowered` when the terminal had no
+ * power (its plate was not held).
+ */
+export function terminalQuip(prompt: string, inverted: boolean, waiting: boolean, seed: number, reply?: string, unpowered = false): string {
+  if (unpowered) return pick(["Je n'ai plus de courant. Quelqu'un sur la plaque ?", "Écran noir : il faut du poids sur la plaque."], seed);
   if (waiting) return "Il faut valider les deux terminaux en même temps. 3, 2, 1, Entrée !";
   if (!inverted) return pick(["C'est fait.", "Voilà. Autre chose ?", "Terminé, en 0,3 seconde."], seed);
+  if (reply !== undefined) return reply;
   return pick(
     [
       `J'ai fait l'inverse de « ${prompt} », comme demandé. Autre chose ?`,

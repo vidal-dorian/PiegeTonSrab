@@ -83,24 +83,53 @@ export function wireAnchor(level: CoopLevel, t: CoopThing): Point {
       return { x: cx, y: t.y + 0.85 };
     case "mover":
       return { x: cx, y: t.y + PROPS.moverThickness / 2 };
+    case "terminal": {
+      // A stacked terminal's wires leave from the stand of the stack (its monitor is drawn on the lower one's).
+      const below = terminalBelow(level.things, t);
+      if (below) return wireAnchor(level, below);
+      return solidUnder(level.terrain, t.x, t.w, t.y + t.h) ? { x: cx, y: t.y + t.h + 0.3 } : { x: cx, y: t.y + t.h - 0.25 };
+    }
     default:
       return solidUnder(level.terrain, t.x, t.w, t.y + t.h) ? { x: cx, y: t.y + t.h + 0.3 } : { x: cx, y: t.y + t.h - 0.25 };
   }
 }
 
-/** A wire from every plate or terminal to every gate or platform on its link, in reading order. */
+/**
+ * A wire from every plate or terminal to every gate or platform on its link, in reading order;
+ * and from every plate to every terminal it powers (a terminal's `power` link; one wire to the
+ * lowest of a stack of terminals on the same power).
+ */
 export function levelWires(level: CoopLevel): Wire[] {
   const wires: Wire[] = [];
   const sources = level.things.filter((t) => t.def.kind === "plate" || t.def.kind === "terminal");
   const targets = level.things.filter((t) => t.def.kind === "gate" || (t.def.kind === "mover" && t.def.link !== undefined));
+  const powered = level.things.filter((t) => t.def.kind === "terminal" && t.def.power !== undefined);
   for (const s of sources) {
     const link = thingLink(s.def);
     for (const t of targets) {
       if (thingLink(t.def) !== link || link === null) continue;
       wires.push({ link, source: s.index, target: t.index, from: wireAnchor(level, s), to: wireAnchor(level, t) });
     }
+    if (s.def.kind !== "plate" || link === null) continue;
+    for (const t of powered) {
+      if (t.def.kind !== "terminal" || t.def.power !== link) continue;
+      // A stack of terminals on the same power gets one wire, to its lowest one.
+      const below = terminalBelow(level.things, t);
+      if (below && below.def.kind === "terminal" && below.def.power === link) continue;
+      wires.push({ link, source: s.index, target: t.index, from: wireAnchor(level, s), to: wireAnchor(level, t) });
+    }
   }
   return wires;
+}
+
+/**
+ * The terminal right under a terminal (stacked: Le Prompt's high terminal over the low one), or
+ * null. Its monitor is drawn on top of the lower one's, not over its own cells.
+ */
+export function terminalBelow(things: readonly CoopThing[], t: CoopThing): CoopThing | null {
+  return (
+    things.find((o) => o !== t && o.def.kind === "terminal" && o.y === t.y + t.h && o.x < t.x + t.w && t.x < o.x + o.w) ?? null
+  );
 }
 
 /**

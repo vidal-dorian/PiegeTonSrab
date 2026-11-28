@@ -13,12 +13,14 @@ import {
   BIT_RIGHT,
   COOP_DT,
   CoopWorld,
+  coopLevelProblems,
   coopTitles,
   decodeWorld,
   deathQuip,
   encodeWorld,
   parseCoopLevel,
   PROPS,
+  terminalQuip,
   type CoopEvent,
   type CoopLevelDef,
   type CoopPlayer,
@@ -484,6 +486,85 @@ describe("the key, the door and the terminals", () => {
     expect(ev.find((e) => e.kind === "terminal")).toMatchObject({ body: 1, inverted: true });
     run(w, 1);
     expect(w.props.gates[0]!.open).toBe(false);
+  });
+
+  it("a terminal with power answers only while its plate holds; Claude's own reply to Ruben", () => {
+    // A 2-wide plate "p" (need 2) at x 10-11, the terminal over it at head height... of a standing body (row 9).
+    const rows2 = room(32, 12, (set) => {
+      set(10, 10, "p");
+      set(11, 10, "p");
+      set(10, 9, "t");
+      set(11, 9, "t");
+      for (let y = 6; y < 10; y++) set(18, y, "g");
+    });
+    const legend: Record<string, ThingDef> = {
+      p: { kind: "plate", need: 2, link: "P" },
+      t: { kind: "terminal", prompt: "Ouvre la grille", link: "L", set: "on", power: "P", reply: "Non." },
+      g: { kind: "gate", link: "L" },
+    };
+    const w = world(def(rows2, legend), 2, 1);
+    stand(w, 0, 10.1, 10);
+    stand(w, 1, 5, 10);
+    run(w, 2);
+    expect(w.props.terminalPowered(w.props.terminals[0]!)).toBe(false);
+    // One friend (weight 1) on the plate: no power, the press does nothing.
+    let ev = run(w, 1, () => [BIT_DOWN | BIT_DOWN_PRESS, 0]);
+    expect(ev.find((e) => e.kind === "terminal")).toMatchObject({ body: 0, unpowered: true });
+    run(w, 2);
+    expect(w.props.gates[0]!.open).toBe(false);
+    expect(w.props.terminals[0]!.usedAt).toBe(-1);
+    // Ruben joins him on the plate (1 + 2): the terminal answers.
+    stand(w, 1, 11.1, 10);
+    run(w, 2);
+    expect(w.props.terminalPowered(w.props.terminals[0]!)).toBe(true);
+    ev = run(w, 1, () => [BIT_DOWN | BIT_DOWN_PRESS, 0]);
+    expect(ev.find((e) => e.kind === "terminal")).toMatchObject({ body: 0, inverted: false });
+    expect(ev.find((e) => e.kind === "terminal")).not.toHaveProperty("unpowered", true);
+    run(w, 2);
+    expect(w.props.gates[0]!.open).toBe(true);
+    // Ruben's prompt, powered: the opposite, and the level's own reply.
+    ev = run(w, 1, () => [0, BIT_DOWN | BIT_DOWN_PRESS]);
+    expect(ev.find((e) => e.kind === "terminal")).toMatchObject({ body: 1, inverted: true });
+    run(w, 2);
+    expect(w.props.gates[0]!.open).toBe(false);
+    expect(terminalQuip("Ouvre la grille", true, false, 3, "Non.")).toBe("Non.");
+    expect(terminalQuip("Ouvre la grille", false, false, 3, "Non.")).not.toBe("Non.");
+    expect(terminalQuip("Ouvre la grille", true, false, 3, "Non.", true)).toMatch(/plaque/);
+    // The level checker wants a plate on a power link.
+    const bad = def(rows2, { ...legend, p: { kind: "plate", need: 2, link: "Q" } });
+    expect(coopLevelProblems(bad, 2).some((p) => p.includes('power link "P"'))).toBe(true);
+    expect(coopLevelProblems(def(rows2, legend), 2).filter((p) => p.includes("power"))).toEqual([]);
+  });
+
+  it("terminals used together: both effects within the window, each as its typist makes it", () => {
+    // a (x 8) and b (x 14): a « Ouvre » on link A, b « Ferme » on link B; gates on A and B.
+    const rows2 = room(32, 12, (set) => {
+      set(8, 9, "a");
+      set(14, 9, "b");
+      for (let y = 6; y < 10; y++) set(20, y, "x");
+      for (let y = 6; y < 10; y++) set(24, y, "y");
+    });
+    const legend: Record<string, ThingDef> = {
+      a: { kind: "terminal", prompt: "Ouvre A", link: "A", set: "on", together: "T" },
+      b: { kind: "terminal", prompt: "Ferme B", link: "B", set: "off", together: "T" },
+      x: { kind: "gate", link: "A" },
+      y: { kind: "gate", link: "B" },
+    };
+    for (const [late, opens] of [
+      [0.95, true],
+      [1.05, false],
+    ] as const) {
+      const w = world(def(rows2, legend), 2, 1);
+      stand(w, 0, 8.1, 10);
+      stand(w, 1, 14.1, 10);
+      run(w, 2);
+      const ev = run(w, sec(late) + 1, (s) => [s === 0 ? BIT_DOWN | BIT_DOWN_PRESS : 0, s === sec(late) ? BIT_DOWN | BIT_DOWN_PRESS : 0]);
+      run(w, 2);
+      // The friend's « Ouvre A » opens A; Ruben's « Ferme B » opens B.
+      expect(w.props.gates[0]!.open, `late ${late}`).toBe(opens);
+      expect(w.props.gates[1]!.open, `late ${late}`).toBe(opens);
+      expect(ev.filter((e) => e.kind === "terminal").map((e) => (e as { waiting: boolean }).waiting)).toEqual([true, !opens]);
+    }
   });
 });
 

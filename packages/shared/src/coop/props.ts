@@ -307,7 +307,8 @@ export type PropEvent =
   | { kind: "doorOpen"; body: number }
   | { kind: "enter"; body: number }
   | { kind: "exit"; body: number }
-  | { kind: "terminal"; thing: number; body: number; inverted: boolean; waiting: boolean }
+  /** `unpowered`: pressed while its power link was off (nothing happened). */
+  | { kind: "terminal"; thing: number; body: number; inverted: boolean; waiting: boolean; unpowered?: boolean }
   | { kind: "switch"; body: number; active: "A" | "B" }
   | { kind: "crack"; thing: number }
   | { kind: "catapult"; thing: number; by: number; height: number }
@@ -914,7 +915,8 @@ export class CoopProps {
       }
       const term = this.terminals.find((t) => boxesTouch(b.x, b.y, b.width, b.height, t.thing.x, t.thing.y, t.thing.w, t.thing.h));
       if (term) {
-        this.useTerminal(host, term, i, tick);
+        if (this.terminalPowered(term)) this.useTerminal(host, term, i, tick);
+        else host.emit({ kind: "terminal", thing: term.thing.index, body: i, inverted: b.isRuben, waiting: false, unpowered: true });
         continue;
       }
       const c = this.keyCarrier;
@@ -958,6 +960,19 @@ export class CoopProps {
     // Who switched the latch, for the blame of a gate it opens.
     if (on !== this.latches[k]) (on ? this.pressedBy : this.releasedBy).set(term.def.link, body);
     this.latches[k] = on;
+  }
+
+  /**
+   * Whether a terminal answers now: always, unless it has a `power` link, which must be on (an
+   * active plate of that link, or a terminal that set it). Read from the plates' state of this
+   * step (they are updated before the terminals), so the drawing shows what a press would do.
+   */
+  terminalPowered(term: TerminalState): boolean {
+    const link = term.def.power;
+    if (link === undefined) return true;
+    if (this.plates.some((p) => p.link === link && p.active)) return true;
+    const k = this.latchLinks.indexOf(link);
+    return k >= 0 && this.latches[k] === true;
   }
 
   /** Links on: any active plate, or a terminal that set it. */

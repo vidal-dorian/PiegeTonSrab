@@ -15,6 +15,7 @@ import {
   linkMarks,
   plateLabel,
   seesawPose,
+  terminalBelow,
   variantWallCells,
   wireCurve,
 } from "./thingLayout";
@@ -145,5 +146,25 @@ describe("cells", () => {
       expect(q.y).toBeLessThan(15);
     }
     expect(p[2]!.y).toBeLessThan(p[0]!.y);
+  });
+});
+
+describe("powered and stacked terminals (Le Prompt)", () => {
+  it("a wire from the heavy plate to the stack of terminals it powers; the high terminal stands on the low one", () => {
+    const prompt = parseCoopLevel(COOP_LEVELS.find((l) => l.id === "coop08")!, 2);
+    const ch = (c: string) => prompt.things.find((t) => t.char === c)!;
+    const pairs = levelWires(prompt).map((w) => `${prompt.things[w.source]!.char}>${prompt.things[w.target]!.char}`);
+    // One wire, to the lowest terminal of the stack.
+    expect(pairs).toContain("q>v");
+    expect(pairs).not.toContain("q>u");
+    expect(terminalBelow(prompt.things, ch("u"))).toBe(ch("v"));
+    expect(terminalBelow(prompt.things, ch("v"))).toBeNull();
+    expect(terminalBelow(prompt.things, ch("1"))).toBeNull();
+    // The high terminal's wire (to the cage) leaves from the stack's stand, not from inside the low one's monitor.
+    const uc = levelWires(prompt).find((w) => prompt.things[w.source]!.char === "u")!;
+    const ve = levelWires(prompt).find((w) => prompt.things[w.source]!.char === "v")!;
+    expect(uc.from).toEqual(ve.from);
+    // The plate's link has a symbol of its own (it drives the terminals' power).
+    expect(linkMarks(prompt.things).has("courant")).toBe(true);
   });
 });

@@ -104,8 +104,11 @@ export type ThingDef =
   /**
    * A "Claude" terminal: ↓ in front of it sets `link` on (or off). Ruben's prompts do the
    * opposite. Terminals with the same `together` act only if all are used within a second.
+   * `power`: the terminal only answers while that link is on (a plate under it: Le Prompt's heavy
+   * plate); a press without power does nothing. `reply`: Claude's answer when Ruben used it (the
+   * effect inverted), instead of the generic lines.
    */
-  | { kind: "terminal"; prompt: string; link: string; set: "on" | "off"; together?: string; players?: PlayersSpec }
+  | { kind: "terminal"; prompt: string; link: string; set: "on" | "off"; together?: string; power?: string; reply?: string; players?: PlayersSpec }
   /** A fragile floor: breaks under a weight of 2 or more (Ruben), back at the restart. */
   | { kind: "fragile"; players?: PlayersSpec }
   /** Spikes pointing `dir` (the race's "^" are floor spikes): touching them kills. */
@@ -407,6 +410,9 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
     }
     if (d.kind === "gate" && !level.things.some((o) => (o.def.kind === "plate" || o.def.kind === "terminal") && o.def.link === d.link)) {
       problems.push(`gate "${t.char}" has no plate or terminal on link "${d.link}"`);
+    }
+    if (d.kind === "terminal" && d.power !== undefined && !level.things.some((o) => o.def.kind === "plate" && o.def.link === d.power)) {
+      problems.push(`terminal "${t.char}" has no plate on its power link "${d.power}"`);
     }
     if (d.kind === "plate" && t.h !== 1) problems.push(`plate "${t.char}" must be one row high`);
     if (d.kind === "mover" && d.arc && (d.arc.period <= 0 || d.arc.degrees <= 0)) problems.push(`mover "${t.char}" has a bad arc`);

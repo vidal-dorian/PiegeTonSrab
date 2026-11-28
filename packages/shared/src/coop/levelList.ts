@@ -10,5 +10,6 @@ import { coop04 } from "./levels/coop04";
 import { coop05 } from "./levels/coop05";
 import { coop06 } from "./levels/coop06";
 import { coop07 } from "./levels/coop07";
+import { coop08 } from "./levels/coop08";
 
-export const COOP_LEVELS: readonly CoopLevelDef[] = [coop01, coop02, coop03, coop04, coop05, coop06, coop07];
+export const COOP_LEVELS: readonly CoopLevelDef[] = [coop01, coop02, coop03, coop04, coop05, coop06, coop07, coop08];
