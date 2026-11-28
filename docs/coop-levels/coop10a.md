@@ -85,7 +85,7 @@ up the shaft), not of danger.
 
 Signs (French, handwritten): « Salle du jury : dernier étage » and « Courte échelle ! » (hall),
 « Tire ! » (on the muret), « Saute, je te remonte ! » (over the flight), « Passerelle en travaux :
-un à la fois » (at the corridor's mouth), « Monte-charge : poids lourds uniquement » and « Tout le
+un à la fois » (over the flight, by the corridor's mouth), « Monte-charge : poids lourds uniquement » and « Tout le
 monde dedans ! » (on the wall over the corridor, either side of the shaft), « On te hisse, Ruben ! »
 (in the room, over the lip), « Salle du jury » (printed, by the door).
 
@@ -206,6 +206,13 @@ them):
   forced by the rules, not by the map: nobody can carry him.
 - **Breaking the hatch needs Ruben wholly on it.** With a foot on the floor beside it he does not
   break it (he would stay up and leave the hole open behind him); he takes one more step.
+- **The lift can start a little early.** The last friend jumping over the hole is counted for an
+  instant (a friend in the air under a rider's rope weighs on the lift); the lift then waits part
+  way up until he is on the column (see "Probes"). Not a shortcut: nobody gets up without him.
+- **Friends left behind in the pit, Ruben hauled back out.** If the team hauls Ruben back out of the
+  pit after he broke the hatch, a friend can then drop in before him, and Ruben dropping onto a
+  friend in the 2-wide pit slides off into the free column only if there is one. Not seen in random
+  play; a restart (R held) clears it if two friends fill both columns.
 
 ## Deadly moments
 
@@ -246,9 +253,17 @@ Scratch probes (not committed) are in the session scratchpad, `waveD/coop10a/p/`
 - **Idle tails** (`idle.ts`): the bot solution cut every 0.2 s, then everyone idle for 90 s: 143 / 167
   / 184 / 211 tails at 2 / 3 / 4 / 5 players, 0 deaths, 0 bodies still moving in the last 3 s, no link
   at rest past 5.5, longest link 5.400.
-- **Random play** (`random.ts`): from the start of each beat, 12 s of random keys then 60 s idle, 60
-  seeds per beat and size: 0 deaths (none possible), 0 endless motion, 0 links at rest past 5.5, no
-  run past 5.5 longer than 0.1 s; longest link 5.513 (4 players, from the corridor beat).
+- **Random play** (`random.ts`): from the start of each of 8 phases (the hall, the stairwell's tower,
+  the corridor, Ruben on the footbridge, the walk over the hatch, Ruben on the hatch, the lift, the
+  jury's room), 12 s of random keys then 60 s idle, 60 seeds per phase and size; and 25 s of random
+  keys then 60 s idle, 25 seeds: 0 deaths (none possible), 0 endless motion, 0 links at rest past
+  5.5, no run past 5.5 longer than 0.1 s; longest link 5.513 (4 players, from the corridor).
+- **The lift with one friend still out** (`liftdrag.ts`, 2-5 players, 10 s of hops, leans or slow
+  steps by the last friend at the hatch's edge, then 30 s idle): standing beside the hole he never
+  starts it. Crossing the hole in the air, he counts for an instant as hanging from the column (the
+  lift's load counts friends hanging from its riders) and the lift starts, then waits where it is
+  once he lands on the far side (up to 0.41 of its way, 5.3 cells): the column rests, the longest
+  link 5.40, and it goes on as soon as he drops onto the column. Never a freeze past the stop.
 - **Train jams** (`trainjam.ts`): each walker of a haul starts after a random delay of 0-1.5 s, 60
   seeds per size: every haul (muret, stairwell, dip, jury) is up within 30 s at 2-5 players. The
   first map had the gap's floor 3 under the rim (a copy of La Rentrée's trench); there the stairwell
