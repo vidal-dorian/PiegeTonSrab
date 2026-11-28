@@ -76,6 +76,12 @@ export type ThingDef =
       link?: string;
       need?: WeightSpec;
       speed?: number;
+      /**
+       * With `link` or `need`: while off but still carrying something (a team getting off one by
+       * one), or with a body just above it (hopping off it), it waits where it is instead of going
+       * back; it goes back once nobody is on it or right above it.
+       */
+      waits?: boolean;
       arc?: { px: number; py: number; degrees: number; period: number; phase?: number };
       players?: PlayersSpec;
     }

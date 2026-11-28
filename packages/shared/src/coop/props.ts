@@ -51,6 +51,8 @@ export const PROPS = {
   panSpeed: 2.5,
   /** Linked moving platform speed, cells/s. */
   moverSpeed: 2.5,
+  /** A platform that `waits` does not go back while a body is this close above it (a hop off it), cells. */
+  moverWaitReach: 4,
   /** A switch block cannot be hit again within this long, seconds. */
   switchCooldown: 0.3,
   /**
@@ -538,9 +540,23 @@ export class CoopProps {
       const on = (d.link !== undefined && this.signals.get(d.link) === true) || (m.need !== null && m.load >= m.need);
       const len = Math.sqrt((d.dx ?? 0) * (d.dx ?? 0) + (d.dy ?? 0) * (d.dy ?? 0));
       const rate = len > 0 ? ((d.speed ?? PROPS.moverSpeed) / len) * COOP_DT : 1;
-      m.p = approach(m.p, on ? 1 : 0, rate);
+      // `waits`: off but still carrying something, or with someone right above it (a hop off it), it
+      // stays where it is; it goes back once empty.
+      const target = on ? 1 : d.waits === true && (m.load > 0 || this.someoneAbove(host, m.collider)) ? m.p : 0;
+      m.p = approach(m.p, target, rate);
     }
     this.placeKinematic(host.levelTick);
+  }
+
+  /** A body (not inside the door) over the collider's span, its feet at most `moverWaitReach` above its top. */
+  private someoneAbove(host: PropsHost, c: BoxCollider): boolean {
+    for (let i = 0; i < host.bodies.length; i++) {
+      const b = host.bodies[i]!;
+      if (host.isInside(i) || b.x >= c.x + c.w || b.x + b.width <= c.x) continue;
+      const feet = b.y + b.height;
+      if (feet <= c.y + EPS && feet >= c.y - PROPS.moverWaitReach) return true;
+    }
+    return false;
   }
 
   /** Put every kinematic collider where its state says, recording the move in dx/dy. */

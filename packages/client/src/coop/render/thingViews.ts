@@ -1310,8 +1310,10 @@ function drawVoid(ctx: CanvasRenderingContext2D, cells: readonly number[], width
     ctx.fill();
     ctx.stroke();
   }
+  // "TUE" on the dark bottom, under the red edge: a platform riding just above the pit (Le RU's
+  // tray over the fryer) never covers it.
   const tx = (g.x + g.w / 2) * C;
-  const ty = g.y * C - 9;
+  const ty = g.y * C + 12 + (g.h * C - 12) / 2;
   panel(ctx, tx - 19, ty - 9, 38, 18, 9, { fill: RED_CSS, line: 2 });
   text(ctx, "TUE", tx, ty + 0.5, titleFont(11), WHITE_CSS);
 }
