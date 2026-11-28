@@ -82,6 +82,12 @@ export type ThingDef =
        * back; it goes back once nobody is on it or right above it.
        */
       waits?: boolean;
+      /**
+       * With `need`: only the heaviest single body standing right on it counts (its own weight, a
+       * friend 1, Ruben 2), not what stands on it, hangs from it or stands beside it: `need: 2` is
+       * Ruben, and no tower or crowd of friends.
+       */
+      alone?: boolean;
       arc?: { px: number; py: number; degrees: number; period: number; phase?: number };
       players?: PlayersSpec;
     }

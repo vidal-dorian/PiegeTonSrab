@@ -766,7 +766,7 @@ export class CoopProps {
       b.loadL = host.loadOn(b.left.collider.id);
       b.loadR = host.loadOn(b.right.collider.id);
     }
-    for (const m of this.movers) m.load = host.loadOn(m.collider.id);
+    for (const m of this.movers) m.load = m.def.alone === true ? heaviestOn(host, m.collider.id) : host.loadOn(m.collider.id);
 
     // Terminals (↓ in front of one), the key (↓ next to its carrier) and the door (↓ in it).
     this.useDoorAndTerminals(host, tick);
@@ -1194,4 +1194,18 @@ function approach(v: number, target: number, step: number): number {
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
+}
+
+/**
+ * A mover with `alone`: the own weight of the heaviest body standing right on it (a friend 1,
+ * Ruben COOP.rubenMass), not counting what stands on that body or hangs from it, nor the others
+ * beside it. A need of 2 is then Ruben, never two friends.
+ */
+function heaviestOn(host: PropsHost, id: number): number {
+  let w = 0;
+  for (const node of host.standersOn(id)) {
+    const b = node < host.bodies.length ? host.bodies[node]! : null;
+    if (b && !host.isInside(node)) w = Math.max(w, b.isRuben ? COOP.rubenMass : 1);
+  }
+  return w;
 }

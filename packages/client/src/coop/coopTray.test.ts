@@ -2,6 +2,8 @@
  * The meal tray of Le RU (coop06): a platform that moves while it carries the whole team ("need"),
  * carries a stack of five, and with `waits` stays where it is while the team gets off one by one,
  * going back only once empty. Without `waits` it goes back as soon as its load drops below `need`.
+ * With `alone` (Le RU's dishwasher hatch) only the heaviest single body right on it counts: a need
+ * of 2 is Ruben, never a tower of friends or two friends side by side.
  */
 import { describe, expect, it } from "vitest";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
@@ -98,3 +100,48 @@ describe("the meal tray (a mover with need W)", () => {
     expect(m.p).toBeLessThan(1);
   });
 });
+
+describe("a mover with alone (the dishwasher hatch: need 2, only Ruben)", () => {
+  /** The same room, the mover "m" 2 wide at (10-11, 12), with need 2 and `alone`. */
+  function hatch(alone: boolean): CoopLevelDef {
+    const d = tray({ kind: "mover", need: 2, dx: 3, alone });
+    const rows = d.rows.slice();
+    rows[12] = rows[12]!.slice(0, 10) + "mm" + rows[12]!.slice(12);
+    return { ...d, rows };
+  }
+  const world = (d: CoopLevelDef, n: number) => new CoopWorld(parseCoopLevel(d, n), Array.from({ length: n }, (_, i) => ({ name: `P${i}`, isRuben: i === n - 1 })));
+
+  it("moves under Ruben", () => {
+    const w = world(hatch(true), 2);
+    w.placeBody(0, 7, 12 - H);
+    w.placeBody(1, 10.6, 12 - H);
+    for (let s = 0; s < sec(2); s++) w.step([0, 0]);
+    expect(w.props.movers[0]!.p).toBe(1);
+  });
+
+  it("does not move under a friend on a friend, nor two friends side by side", () => {
+    // A tower of two friends on it (Ruben away on the floor).
+    const tower = world(hatch(true), 3);
+    tower.placeBody(0, 10.6, 12 - 2 * H);
+    tower.placeBody(1, 10.6, 12 - H);
+    tower.placeBody(2, 7, 12 - H);
+    for (let s = 0; s < sec(2); s++) tower.step([0, 0, 0]);
+    expect(tower.bodies[0]!.y + H).toBeCloseTo(12 - H, 2);
+    expect(tower.props.movers[0]!.p).toBe(0);
+    // Two friends side by side on it.
+    const pair = world(hatch(true), 3);
+    pair.placeBody(0, 10.05, 12 - H);
+    pair.placeBody(1, 11.0, 12 - H);
+    pair.placeBody(2, 7, 12 - H);
+    for (let s = 0; s < sec(2); s++) pair.step([0, 0, 0]);
+    expect(pair.props.movers[0]!.p).toBe(0);
+    // Without alone, the same tower weighs 2 and sets it off.
+    const plain = world(hatch(false), 3);
+    plain.placeBody(0, 10.6, 12 - 2 * H);
+    plain.placeBody(1, 10.6, 12 - H);
+    plain.placeBody(2, 7, 12 - H);
+    for (let s = 0; s < sec(2); s++) plain.step([0, 0, 0]);
+    expect(plain.props.movers[0]!.p).toBeGreaterThan(0);
+  });
+});
+
