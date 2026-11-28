@@ -1103,6 +1103,94 @@ Wave A (2026-11-28; two lanes from `5bfc5e9`, each through a skeptic, then integ
   kill at 0.45 of the cell, so a body sinks into the teeth before it dies (cosmetic); the 1 random-play step
   past 5.5 in coop02 (pre-existing).
 
+M5 wave C (2026-11-28; three lanes from `bc2eacf`, each designed, criticised, fixed and put through
+a skeptic, then integrated on `worktree-wf_dc380978-85a-15`):
+
+- coop06 « Le RU »: **in** (`3b54bdc`, `afb535e`, `5121b01`, `6548039`, `9f23b79`, `5f6f0ff` from
+  `worktree-wf_fd3dd6f5-ae8-1`, cherry-picked as is). Heat lamps over a fryer, the meal tray that
+  waits while its team gets off, a hatch only Ruben opens, the plonge's dumbwaiter lift only Ruben
+  rides alone (« Monte-plats : un seul à la fois »), the friends hauled up the shaft after him.
+  62 x 23. Plays 6th. Sheet: `docs/coop-levels/coop06.md`; the lintel-lock fix and the second
+  skeptic round are in the entry below and in `docs/coop-levels.md`, part 2.
+- coop08 « Le Prompt »: **in** (`0ab9436`, `f2f78aa` from `worktree-wf_dc380978-85a-2`; one
+  conflict, the `COOP_LEVELS` line in `levelList.ts`). Claude terminals that Ruben inverts (his
+  prompts do the opposite, with the level's own replies), each grille's terminal twinned on its far
+  side, a stowed platform only Ruben's inverted prompt brings down, and a stacked double terminal on a whole-team
+  plate: Ruben types the low one, a friend on his head the high one (« 3, 2, 1, Entrée ! »), which
+  opens the cage and the exit. 48 x 15. Plays 8th. No hazards: no death is possible. Sheet:
+  `docs/coop-levels/coop08.md`.
+- Campaign order (`levelList.ts`, `solutions.ts`): coop01-05, coop06, coop07, coop08.
+- Engine (all only act when a level sets them; rope.ts, coopController.ts and coopTuning.ts
+  untouched; only Math.abs/min/max/round/sqrt added in shared code):
+  - movers `waits` and `alone`, the rope give of need movers (`PROPS.moverRopeGive`,
+    `moverRopeSlack`, world.ts `moverRope`), `alone` ignoring a body more than 0.25 past the
+    mover's side (coop06; see the entry below);
+  - terminal `power` (answers only while that link is on; `CoopProps.terminalPowered`; an
+    unpowered press emits `terminal` with `unpowered: true`) and `reply` (Claude's own answer to
+    Ruben), checked by `coopLevelProblems` (coop08).
+- Titles and text: `terminalQuip(prompt, inverted, waiting, seed, reply?, unpowered?)`; the
+  unpowered bubbles « Je n'ai plus de courant. Il manque quelqu'un sur la plaque ? » / « Écran
+  noir : il faut du poids sur la plaque. ». No new title.
+- Render: a terminal right over another stands on the lower one's monitor (`terminalBelow`,
+  `thingLayout.ts`), a powered terminal's screen is veiled grey with an orange power sign while
+  unpowered, a wire runs from the plate to the lowest terminal it powers; CoopScene passes `reply`
+  and `unpowered` to the bubble (coop08). A deadly pit's « TUE » panel moved from above the rim
+  onto the pit's dark bottom, so a platform riding just over it (Le RU's tray over the fryer)
+  never hides it; it moves in every co-op level with a `~` pit (coop06). Both merged in
+  thingViews.ts without conflict.
+- `COOP_PROTOCOL_VERSION` 9 -> 10 (two levels and three rules were added: an older tab is refused).
+- Accepted shortcuts (sheets, "Accepted"): coop06 keeps the lift stuck mid-shaft at the rope's
+  stop when the neighbour cannot follow (the friends free it: « Lâche, il t'attend ! »; 1 in 2400
+  random runs); coop08's stack is not forced (a friend beside Ruben who hops and types u 2-16
+  steps after take-off completes the pair; the plate's hold is 18 steps), beat 3 opens the exit
+  only on Ruben's inverted v and the cage only on a friend's direct u, and the plate needs the
+  whole team (W) instead of the planned W-2.
+- Skeptic points left open (both not refuted, severity low):
+  - coop06: 17 of 2400 random runs rest with a friend in the air at the well's lip above Ruben
+    (freed by a friend stepping; not in the natural-pose probes); the lamp pit's lip rests (pre-
+    existing); one rest under the grille (3 players, seed 341; the base had one too); the
+    ridesweep jump-left variant 4-5 of 2730 per size; 2 rests at the mouth in 2400 (multi-friend
+    jams freed by single key presses).
+  - coop08: after a friend sends the platform back up mid-climb, an idle team with someone
+    hanging in the chimney can be dragged off the ledge into the dip within 30-190 s (25 of 118
+    send-up runs at 4-5 players, 13 of 1000 random runs; they come to rest, nobody dies, they can
+    climb again); one random run in 1000 bobs forever at amplitude 0.06 (F1 hanging off the
+    corridor's end: the wall-bob class, not fixed here); beat 1's inversion demo is optional
+    (grille h starts open; only the sign « À toi, Ruben ! » asks for it); the « Plateforme
+    rangée » sign is half covered by the stowed platform's strip and the "!" of « À toi, Ruben ! »
+    touches grille h's dashed outline (cosmetic).
+- coop09 « Les Partiels »: **left out.** Its commits stay on `worktree-wf_dc380978-85a-3`
+  (`ec71b20` .. `9fd97fd`, 8 commits: La Salle catapult, Le Redoublant bonus title, the deadline's
+  route preview and HUD countdown, the barbell released by two together terminals). Its last
+  skeptic refuted it (medium): the single-use barbell still costs a full restart under ordinary
+  hurried play. The losing band (anchor centre 37.6-38.4) is still there; only standing in it at
+  the press was removed. An anchor who keeps → for 0.025-0.1 s after pressing (or steps → while
+  waiting for the partner) drops it on his own head from most spots at 2 and 5 players, and at 2
+  players Ruben has nowhere safer to press from. The loss is final (stepping back, jumping or
+  pressing again never gives the key). The repair added two traps: a teammate pressing while
+  the anchor stands at the corridor's end (4-5 of 5 placements at 3-5 players), and the flyer
+  pressing from the cap (barbell onto an empty pad at 2-5). Next try: make the barbell
+  re-armable (back on its rack after a miss) or let the release wait until the pad under it is
+  clear, so a hurried press costs a retry, not a restart. Probes: `waveC/coop09/rk/` in the
+  session scratchpad.
+- Checks on the integrated tree: `npm test` 837 passed (59 files), typecheck and build pass,
+  `check-coop-level --all` all good (coop01-05 and coop07 blocks identical to `bc2eacf` apart
+  from ms timings; coop06 and coop08 match their lanes' totals), `check-level --all` identical
+  to `bc2eacf` apart from timings (race mode unchanged). Browser (server 2655, Vite 5655):
+  coop06 and coop08 by the dev route at 2 and 5 players; an online game with 3 contexts (lobby,
+  join by link and by lower-case code, intro skipped), level 1 cleared by replaying the bot's
+  recorded inputs through each player's own link (first try), then the host picked « Niveau 6 ·
+  Le RU » and « Niveau 8 · Le Prompt » from the end-of-level list: the 3 screens showed the same
+  level, names and seats, and both levels were also cleared online by the same replay (33 s and
+  13 s, first try; the 3 screens' authority traces agree at every shared tick). No console
+  errors. Harness: `waveC/integ/h/` in the session scratchpad.
+- Bot times (2 / 3 / 4 / 5 players): coop01 25.4 / 26.0 / 27.2 / 28.4 s, coop02 14.5 / 25.6 /
+  30.7 / 35.9 s, coop03 16.2 / 17.9 / 19.2 / 21.9 s, coop04 20.9 / 22.8 / 24.1 / 26.8 s, coop05
+  15.7 / 17.5 / 20.2 / 23.5 s, coop06 22.6 / 33.0 / 38.1 / 47.4 s, coop07 12.9 / 16.2 / 19.0 /
+  22.2 s, coop08 10.9 / 12.7 / 14.2 / 15.7 s.
+- Open: coop09 (above); the wall bob (still open, not touched); coop08 is now the shortest level
+  at every size and coop06 the longest at 3-5 players.
+
 M5 wave C, coop06 « Le RU » lintel-lock fix (2026-11-28; branch `worktree-wf_fd3dd6f5-ae8-1`,
 rebased onto `bc2eacf`: coop06 registered before coop07 in `levelList.ts` and `solutions.ts`,
 campaign order Le RU 6th, La BU 7th):

@@ -92,7 +92,7 @@ Units are cells and seconds. A body is 0.8 wide and 0.9 high.
 | `pan` | Two pans with the same `balance` id: the heavier drops `step` (1) cell per unit of weight difference, at most `travel` (2), at 2.5 cells/s. Weight counters are drawn on them. The rising pad or pan of a seesaw or balance never goes through anyone: it stops (and the other side with it) where what stands on it meets a ceiling, or under a body or crate landing on it. |
 | `mover` | A one-way platform (jump through from below) moving between its cells and +(dx, dy): on the clock (`period` s for a return trip, `phase`), or while `link` is on, or while it carries `need` (at `speed`, 2.5 cells/s). `arc: { px, py, degrees, period }` swings it like a lamp from a pivot cell. `waits` (with a link or a need): off but still carrying something, or with a body just above it (feet at most 4 above its top, over its span), it stays where it is and goes back once empty (Le RU's tray). `alone` (with a need): it counts the own weight of the heaviest body standing right on it (a friend 1, Ruben 2), and only while that body is there by itself: nothing when another body stands inside it, stands on its head, or is over the mover 0.5 to 4 above its top (on a lip over it, or in the air); a toe beside it does not count, and that body only counts with at most a corner correction (0.25) of it past a side (a Ruben half over the floor beside it is not riding it). So `need: 2` is Ruben by himself, never a tower or a crowd of friends (Le RU's dumbwaiter lift). A mover with a link nothing sets stays put: a one-way floor (Le RU's grille). A mover with a `need` never drags a rider's rope past its stop: it takes the link of a body standing on it (directly or not) at most `PROPS.moverRopeGive` (0.05) past the stop, so the stop then hauls the friend at the other end, waits there while he follows, and goes back while the link is further past it (something else stretched it). Movers without a need are unchanged (Le RU's lift). |
 | `switch` + `shelf` | Hitting the switch from below swaps the active shelf group (A at the start). A shelf cell turns solid only once nobody is in it (`spareHeads`: nor within 0.5 over a head, so it never appears on a head and a climber whose own shelf went a moment before his jump, within the coyote time, still goes up through it and lands on it; La BU's staircase). |
-| `terminal` | ↓ in front of it sets `link` on (or off). When Ruben uses it, it does the opposite and Claude answers something absurd. Terminals with the same `together` act only if all are used within 1 s. |
+| `terminal` | ↓ in front of it sets `link` on (or off). When Ruben uses it, it does the opposite and Claude answers something absurd (`reply`: the level's own answer to Ruben). Terminals with the same `together` act only if all are used within 1 s. `power`: it answers only while that link is on (a plate of that link held, or a terminal that set it); a press without power does nothing and Claude says so (Le Prompt's heavy plate). ↓ works in the air, and a body touching two stacked terminals types the upper one; a terminal right over another is drawn standing on its monitor. |
 | `fragile` | Breaks under a weight of 2 or more (Ruben, or two friends), back at the restart. |
 | `spikes` | `dir` up/down/left/right: a deadly strip 0.45 deep at the base of their cell. |
 | `wall` | Terrain present only for some team sizes (with `players`). |
@@ -220,6 +220,66 @@ closed and accepted, deadly moments, Ruben's moment, communication moment.
 | 5 | La Salle | [coop05.md](coop-levels/coop05.md) |
 | 6 | Le RU | [coop06.md](coop-levels/coop06.md) |
 | 7 | La BU | [coop07.md](coop-levels/coop07.md) |
+| 8 | Le Prompt | [coop08.md](coop-levels/coop08.md) |
+
+### What the designers of Le RU and Le Prompt returned (M5 wave C, 2026-11-28)
+
+**Le RU (coop06), second skeptic round.** All three points of the wave C skeptic were reproduced
+on the previous map with his own probes; two are fixed, one is kept on purpose.
+
+- **Friend frozen in mid-air at the shaft's mouth: fixed** by making the plonge corridor 3 high
+  instead of 2 (row 11, x 24-29 opened). Cause: the rope wrapped the corridor ceiling's corner at
+  (30,12); a neighbour pulled up against that ceiling had his centre 0.45 under the corner, below
+  the 0.5 that counts as hanging, so the air brake (0.5 cells/s per step) beat the rope's sideways
+  pull at a link of 4.9-5.0 (about 0.42 per step). With the ceiling at 11 he hangs 1.3 under the
+  corner as a pendulum, swings in, the rope lets the corner go and he hangs in the shaft under
+  Ruben. Not 4 high: there a tower of five leaning into the shaft gets its top up; at 3 high the
+  tallest buildable tower is four and its top reaches feet 8.34 at best, 0.34 short of the upper
+  floor (tested at 4 and 5 players). Rejected first: a never-opened gate as the ceiling cell (the
+  friend crept for about 50 s).
+- **Lift stuck mid-shaft, Ruben can do nothing: kept by design, now rarer.** The lift waits at the
+  rope's stop (5.45) while the neighbour cannot follow; making it drag him is what caused the
+  lintel lock. The friends free it (the « Lâche, il t'attend ! » communication moment). Random
+  play: 0/0/1 (queue) and 0/0/0 (ride) cases in 400 seeds at 3/4/5 players. The one left (5
+  players, two friends standing on the hanging neighbour) is freed when a friend on him or
+  behind him walks back.
+- **Ruben pinned between the lift and the corridor ceiling: fixed in props.ts.** The `alone` rule
+  now ignores a body more than a corner correction (0.25) past the mover's side: with only a toe
+  on the lift, Ruben walks off, the lift goes down and he lands on the corridor floor. Rejected
+  first: stopping the lift when its rider cannot rise (it stalled on small overhangs the corner
+  correction would have fixed, 20 of 1365 runs at 3 players).
+
+Last skeptic (not refuted, low): 2400 random runs gave 2 rests at the mouth (multi-friend jams
+freed by single key presses), 1 lift stuck mid-shaft, 17 friends at rest in the air at the well's
+lip above Ruben (freed by a friend stepping), every death in the fryer, no link resting past 5.5.
+
+**Le Prompt (coop08), critic fixes.**
+
+- **A grille shut behind the team (high): fixed with twin terminals.** Ruben going back to a
+  grille's terminal shut it with the friends on the far side and nobody able to reopen it. Each
+  grille now has a twin of its terminal on its far side (same link, prompt and reply: terminal 4
+  for 1, terminal 5 for 2). Whatever the sides, a friend is next to a terminal, and a friend's
+  prompt always opens. Two recoveries play it to the end; a control test without the twins stalls.
+  This is now a rule above.
+- **The cage shut on a pair (medium): fixed with a whole-team plate.** The heavy plate `q` needs W
+  and is 6 wide (x 32-37), so a pair can only type the double terminal with everyone on the plate,
+  and the plate's 0.15 s hold cannot carry a press to the cage 3 cells away. Signs « Tout le monde
+  sur la plaque, » / « un pote sur la tête de Ruben »; Claude's unpowered bubble « Je n'ai plus de
+  courant. Il manque quelqu'un sur la plaque ? ». The test keeps a control with need W-2.
+- **The stack is not forced (low): accepted.** A friend beside Ruben on the plate's right half who
+  hops straight up completes the pair: typing u 2-16 steps after take-off opens, 18 or more finds
+  the plate unpowered (the hold is 18 steps). The terminals are 2 wide, so a friend against
+  Ruben's side already overlaps them. A test pins the window.
+
+Last skeptic (not refuted, low): no death is possible; the together window is ±1 s at 2-5
+players; random play (1000 runs) left no link above 5.5 at rest. Left open: an idle team with
+someone hanging in the chimney can be dragged off the ledge into the dip within 30-190 s after a
+friend sends the platform back up mid-climb (they come to rest and can climb again); one random
+run of 1000 bobs forever at amplitude 0.06 (the wall-bob class); beat 1's inversion demo is
+optional (grille h starts open, only the sign « À toi, Ruben ! » asks for it).
+
+**Left out: the third wave C level (coop09)** was refuted twice (see HANDOFF "M5 wave C"): its
+single-use barbell still costs a full restart under ordinary hurried play.
 
 ### What the designer of La BU returned (critic fixes, M5 wave B, 2026-11-28)
 
