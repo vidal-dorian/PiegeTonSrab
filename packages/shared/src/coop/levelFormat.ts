@@ -83,9 +83,10 @@ export type ThingDef =
        */
       waits?: boolean;
       /**
-       * With `need`: only the heaviest single body standing right on it counts (its own weight, a
-       * friend 1, Ruben 2), not what stands on it, hangs from it or stands beside it: `need: 2` is
-       * Ruben, and no tower or crowd of friends.
+       * With `need`: it counts the own weight of the heaviest body standing right on it (a friend
+       * 1, Ruben 2), and only while that body is there by itself: nothing when another body stands
+       * inside it, stands on it, or is over the mover 0.5 to 4 above its top (on a lip, in the
+       * air). `need: 2` is Ruben by himself, and no tower or crowd of friends.
        */
       alone?: boolean;
       arc?: { px: number; py: number; degrees: number; period: number; phase?: number };

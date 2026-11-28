@@ -2,8 +2,9 @@
  * The meal tray of Le RU (coop06): a platform that moves while it carries the whole team ("need"),
  * carries a stack of five, and with `waits` stays where it is while the team gets off one by one,
  * going back only once empty. Without `waits` it goes back as soon as its load drops below `need`.
- * With `alone` (Le RU's dishwasher hatch) only the heaviest single body right on it counts: a need
- * of 2 is Ruben, never a tower of friends or two friends side by side.
+ * With `alone` (Le RU's dumbwaiter lift) it counts the heaviest body standing right on it, and only
+ * when that body is there by itself: nobody on its head, inside it, or over it (in the air or on a
+ * lip above): a need of 2 is Ruben by himself, never a tower of friends or two friends side by side.
  */
 import { describe, expect, it } from "vitest";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
@@ -101,7 +102,7 @@ describe("the meal tray (a mover with need W)", () => {
   });
 });
 
-describe("a mover with alone (the dishwasher hatch: need 2, only Ruben)", () => {
+describe("a mover with alone (the dumbwaiter lift: need 2, Ruben by himself)", () => {
   /** The same room, the mover "m" 2 wide at (10-11, 12), with need 2 and `alone`. */
   function hatch(alone: boolean): CoopLevelDef {
     const d = tray({ kind: "mover", need: 2, dx: 3, alone });
@@ -142,6 +143,41 @@ describe("a mover with alone (the dishwasher hatch: need 2, only Ruben)", () => 
     plain.placeBody(2, 7, 12 - H);
     for (let s = 0; s < sec(2); s++) plain.step([0, 0, 0]);
     expect(plain.props.movers[0]!.p).toBeGreaterThan(0);
+  });
+
+  it("does not move under Ruben with a friend on his head, in the air over him, or inside him", () => {
+    // A friend standing on Ruben's head.
+    const rider = world(hatch(true), 2);
+    rider.placeBody(0, 10.6, 12 - 2 * H);
+    rider.placeBody(1, 10.6, 12 - H);
+    for (let s = 0; s < sec(2); s++) rider.step([0, 0]);
+    expect(rider.bodies[0]!.y + H).toBeCloseTo(12 - H, 2);
+    expect(rider.props.movers[0]!.p).toBe(0);
+    // A friend dropping onto him from 2.5 above: it never moves, in the air or once he lands.
+    const drop = world(hatch(true), 2);
+    drop.placeBody(0, 10.6, 12 - 2 * H - 2.5);
+    drop.placeBody(1, 10.6, 12 - H);
+    for (let s = 0; s < sec(2); s++) {
+      drop.step([0, 0]);
+      expect(drop.props.movers[0]!.p).toBe(0);
+    }
+    // Ruben inside a friend (he landed on him): it does not move while they overlap.
+    const inside = world(hatch(true), 2);
+    inside.placeBody(0, 10.5, 12 - H);
+    inside.placeBody(1, 10.7, 12 - H);
+    for (let s = 0; s < sec(1); s++) {
+      inside.step([0, 0]);
+      const [f, r] = inside.bodies;
+      if (Math.min(f!.x + f!.width, r!.x + r!.width) - Math.max(f!.x, r!.x) > 0.05) expect(inside.props.movers[0]!.p).toBe(0);
+    }
+  });
+
+  it("moves under Ruben with a friend beside him, a toe on it", () => {
+    const w = world(hatch(true), 2);
+    w.placeBody(0, 9.25, 12 - H); // 0.05 of him over the mover, the rest over the floor
+    w.placeBody(1, 10.6, 12 - H);
+    for (let s = 0; s < sec(2); s++) w.step([0, 0]);
+    expect(w.props.movers[0]!.p).toBe(1);
   });
 });
 

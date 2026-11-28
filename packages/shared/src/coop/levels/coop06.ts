@@ -7,13 +7,14 @@
  *    (centres). The team hops across in a chain, two on a lamp at most, each one waiting for the
  *    one behind (« Attends-moi ! »). The pit has a floor 7 under its lips and stairs back up to the
  *    start floor: a miss leaves you hanging, or the whole team on the pit floor, never dead.
- * 2. La plonge (x 24-31): a corridor 2 high (1 high under the lintel at x 29) ends on the
- *    dishwasher's hatch h, over its spring T, under a 1-wide shaft up to the upper floor, 4 above.
- *    The hatch gives way only under one body of weight 2 (`alone`: Ruben, never a friend, two friends
- *    side by side or a friend on a friend): it slides into the wall, Ruben drops onto the spring and
- *    is thrown up the shaft onto the grille l at its top, where he picks up the key; the hatch is
- *    back before anyone can follow. The friends stand on it in vain: Ruben hauls them up the shaft
- *    one by one, and each one up hauls the next.
+ * 2. La plonge (x 24-30): a corridor 2 high (1 high under the lintel at x 29) ends on the
+ *    dumbwaiter's well, 3 deep and 1 wide, its lift h at the bottom, under a shaft up to the upper
+ *    floor, 6 above the corridor. The lift goes up only with Ruben on it by himself (`alone`: nobody
+ *    else on it or inside him, nobody on his head, nobody over the well on its lip or in the air):
+ *    he rides it to the upper floor, the grille l over the shaft and the key, and walks off; the
+ *    lift goes back down. A friend in the well cannot move it, and the well is too deep for any
+ *    tower of friends to jump out of the shaft's top. Ruben hauls the friends up the shaft one by
+ *    one, and each one up hauls the next.
  * 3. Le plateau (x 30-59): the meal tray p, 1 wide, waits in a notch one below the upper floor at
  *    the fryer's lip. It leaves only with the whole team's weight on it (need W): Ruben first,
  *    the friends on each other's heads (a tower of five at 5 players, its top mounted from the
@@ -30,21 +31,21 @@ export const coop06: CoopLevelDef = {
     "##############################################################",
     "##############################################################",
     "##############################################################",
-    "##############################################################",
-    "##############################################################",
     "##############################..............................##",
     "##############################..............................##",
     "##############################..............................##",
     "##############################........................D.....##",
-    "#.......................######K.......................D.....##",
-    "#.......................######l##########...........##########",
+    "##############################K.......................D.....##",
+    "##############################l##########...........##########",
     "#.......................######.##########p..........##########",
-    "#............................#.##########~~~~~~~~~~~##########",
+    "#.......................######.##########~~~~~~~~~~~##########",
+    "#.......................######.###############################",
+    "#............................#.###############################",
     "#.S............................###############################",
-    "########g..aa.bb.cc.g#########h.##############################",
-    "###########.........##########T###############################",
-    "###########.........##########################################",
-    "#############.......##########################################",
+    "########g..aa.bb.cc.g#########.###############################",
+    "###########.........##########.###############################",
+    "###########.........##########.###############################",
+    "#############.......##########h###############################",
     "#############.......##########################################",
     "###############.....##########################################",
     "###############.....##########################################",
@@ -58,19 +59,19 @@ export const coop06: CoopLevelDef = {
     c: { kind: "mover", arc: { px: 17, py: 8, degrees: 12.6, period: 2.8, phase: 0.2 } },
     // Non-slip lips of the lamp pit.
     g: { kind: "grip" },
-    // 2. The dishwasher's hatch: under one body of weight 2 (Ruben alone) it slides into the wall
-    // and drops him onto the spring; back at once. The grille at the shaft's top catches the thrown.
-    h: { kind: "mover", need: 2, alone: true, dx: 1, speed: 20, waits: true },
+    // 2. The dumbwaiter's lift, at the bottom of its well: up the shaft to the upper floor with Ruben
+    // by himself on it (weight 2, nobody else on it, on him or over it), back down once he is off.
+    h: { kind: "mover", need: 2, alone: true, dy: -9, speed: 5 },
     l: { kind: "mover", link: "grille" }, // still (nothing sets "grille"): a one-way floor over the shaft
     // 3. The meal tray: goes with the whole team on it, waits while they get off, back once empty.
     p: { kind: "mover", need: "W", dx: 10, waits: true },
   },
   signs: [
     { x: 14.5, y: 11, text: "Les lampes chauffantes" },
-    { x: 26, y: 15, text: "La plonge" },
-    { x: 33.5, y: 12.4, text: "Trappe : poids 2" },
-    { x: 48, y: 6.3, text: "Tout le monde dessus, il part !" },
-    { x: 48, y: 7.6, text: "Ruben en bas !" },
-    { x: 46, y: 13.5, text: "La friteuse" },
+    { x: 26.4, y: 12.45, text: "La plonge" },
+    { x: 34.5, y: 6.4, text: "Monte-plats : Ruben seul" },
+    { x: 48, y: 4.3, text: "Tout le monde dessus, il part !" },
+    { x: 48, y: 5.6, text: "Ruben en bas !" },
+    { x: 46.5, y: 9.45, text: "La friteuse" },
   ],
 };

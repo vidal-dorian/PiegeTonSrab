@@ -53,6 +53,10 @@ export const PROPS = {
   moverSpeed: 2.5,
   /** A platform that `waits` does not go back while a body is this close above it (a hop off it), cells. */
   moverWaitReach: 4,
+  /** Two bodies standing on an `alone` mover overlapping by more than this (one inside the other) are not alone, cells. */
+  aloneOverlap: 0.05,
+  /** An `alone` mover is not alone with a body over its span at least this far above its top (not beside its stander), cells. */
+  aloneClear: 0.5,
   /** A switch block cannot be hit again within this long, seconds. */
   switchCooldown: 0.3,
   /**
@@ -766,7 +770,7 @@ export class CoopProps {
       b.loadL = host.loadOn(b.left.collider.id);
       b.loadR = host.loadOn(b.right.collider.id);
     }
-    for (const m of this.movers) m.load = m.def.alone === true ? heaviestOn(host, m.collider.id) : host.loadOn(m.collider.id);
+    for (const m of this.movers) m.load = m.def.alone === true ? loneWeightOn(host, m.collider) : host.loadOn(m.collider.id);
 
     // Terminals (↓ in front of one), the key (↓ next to its carrier) and the door (↓ in it).
     this.useDoorAndTerminals(host, tick);
@@ -1197,15 +1201,29 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /**
- * A mover with `alone`: the own weight of the heaviest body standing right on it (a friend 1,
- * Ruben COOP.rubenMass), not counting what stands on that body or hangs from it, nor the others
- * beside it. A need of 2 is then Ruben, never two friends.
+ * A mover with `alone`: the own weight of the heaviest body standing right on it (a friend 1, Ruben
+ * COOP.rubenMass), and nothing when that body is not there by itself: another body stands inside it
+ * (Ruben landed on a friend), stands on it, or is over the mover's span with its feet between
+ * PROPS.aloneClear and PROPS.moverWaitReach above its top, standing or in the air (on the lip of
+ * the well over the lift, jumping off that body's head, about to land on it). Bodies beside it (a
+ * toe on the mover, at its level) do not count. A need of 2 is then Ruben by himself, with nobody
+ * over him.
  */
-function heaviestOn(host: PropsHost, id: number): number {
-  let w = 0;
-  for (const node of host.standersOn(id)) {
-    const b = node < host.bodies.length ? host.bodies[node]! : null;
-    if (b && !host.isInside(node)) w = Math.max(w, b.isRuben ? COOP.rubenMass : 1);
+function loneWeightOn(host: PropsHost, c: BoxCollider): number {
+  const n = host.bodies.length;
+  const on = host.standersOn(c.id).filter((node) => node < n && !host.isInside(node));
+  if (on.length === 0) return 0;
+  let lone = on[0]!;
+  for (const node of on) if (host.bodies[node]!.isRuben && !host.bodies[lone]!.isRuben) lone = node;
+  const a = host.bodies[lone]!;
+  for (let i = 0; i < n; i++) {
+    if (i === lone || host.isInside(i)) continue;
+    const b = host.bodies[i]!;
+    if (on.includes(i) && Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > PROPS.aloneOverlap) return 0;
+    if (host.ridesOn(i, lone)) return 0;
+    if (b.x >= c.x + c.w || b.x + b.width <= c.x) continue;
+    const above = c.y - (b.y + b.height);
+    if (above >= PROPS.aloneClear && above <= PROPS.moverWaitReach) return 0;
   }
-  return w;
+  return a.isRuben ? COOP.rubenMass : 1;
 }
