@@ -423,6 +423,63 @@ describe("platforms, switch blocks, fragile floors", () => {
     w.restart();
     expect(w.props.fragiles[0]!.broken).toBe(false);
   });
+
+  it("a heavy fragile floor holds any number of friends and breaks only under Ruben standing wholly on it", () => {
+    // A raised floor (top 10) with a heavy fragile "h" at x 12-13 over a 2-deep pit (floor top 12),
+    // and a plain fragile "f" at x 16-17 over another, for the control.
+    const rows = room(32, 14, (set) => {
+      for (let x = 1; x < 31; x++) for (const y of [10, 11]) set(x, y, "#");
+      set(2, 9, "S");
+      for (const x of [12, 13]) {
+        set(x, 10, "h");
+        set(x, 11, ".");
+      }
+      for (const x of [16, 17]) {
+        set(x, 10, "f");
+        set(x, 11, ".");
+      }
+    });
+    const w = world(def(rows, { h: { kind: "fragile", heavy: true }, f: { kind: "fragile" } }), 3, 2);
+    const heavy = w.props.fragiles.find((f) => f.thing.char === "h")!;
+    const plain = w.props.fragiles.find((f) => f.thing.char === "f")!;
+    // Two friends side by side on each: the plain one gives, the heavy one holds.
+    stand(w, 0, 12.05, 10);
+    stand(w, 1, 13.1, 10);
+    stand(w, 2, 9, 10);
+    run(w, sec(0.5));
+    expect(heavy.broken).toBe(false);
+    expect(heavy.load).toBe(1);
+    stand(w, 0, 16.05, 10);
+    stand(w, 1, 17.1, 10);
+    stand(w, 2, 14.1, 10);
+    run(w, sec(0.5));
+    expect(plain.broken).toBe(true);
+    // A friend on a friend's head on it: still 1, it holds.
+    stand(w, 0, 12.6, 10);
+    stand(w, 1, 12.6, 10 - H);
+    stand(w, 2, 9, 10);
+    run(w, sec(0.5));
+    expect(w.bodies[1]!.support?.kind).toBe("collider");
+    expect(heavy.broken).toBe(false);
+    expect(heavy.load).toBe(1);
+    // Ruben with a foot on the floor beside it (0.3 over x 11): it holds, and he stays up.
+    stand(w, 0, 8, 10);
+    stand(w, 1, 9.5, 10);
+    stand(w, 2, 11.7, 10);
+    run(w, sec(0.5));
+    expect(heavy.broken).toBe(false);
+    expect(heavy.load).toBe(0);
+    expect(w.bodies[2]!.y + H).toBeCloseTo(10, 3);
+    // Ruben wholly on it, a friend on his head: it gives, they fall into the pit.
+    stand(w, 2, 12.6, 10);
+    stand(w, 1, 12.6, 10 - H);
+    const ev = run(w, sec(1));
+    expect(heavy.broken).toBe(true);
+    expect(ev.some((e) => e.kind === "crack")).toBe(true);
+    expect(w.bodies[2]!.y + H).toBeCloseTo(12, 3);
+    w.restart();
+    expect(heavy.broken).toBe(false);
+  });
 });
 
 describe("the key, the door and the terminals", () => {

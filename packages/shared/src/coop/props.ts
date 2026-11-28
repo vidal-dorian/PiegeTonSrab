@@ -868,7 +868,7 @@ export class CoopProps {
     // Fragile floors.
     for (const f of this.fragiles) {
       if (f.broken) continue;
-      f.load = host.loadOn(f.collider.id);
+      f.load = f.thing.def.kind === "fragile" && f.thing.def.heavy === true ? heaviestOn(host, f.collider) : host.loadOn(f.collider.id);
       if (f.load >= PROPS.fragileWeight) {
         f.broken = true;
         f.collider.off = true;
@@ -1276,6 +1276,24 @@ function clamp(v: number, lo: number, hi: number): number {
  * toe on the mover, at its level) do not count. A need of 2 is then Ruben by himself, with nobody
  * over him.
  */
+/**
+ * A `heavy` fragile floor's load: the own weight of the heaviest body standing right on it (a
+ * friend 1, Ruben 2), whatever it carries or holds on the rope, and only a body standing wholly
+ * on it: one with a foot on the floor beside it would stay up when it gives, and the hole would
+ * wait open for the next one.
+ */
+function heaviestOn(host: PropsHost, c: BoxCollider): number {
+  const n = host.bodies.length;
+  let most = 0;
+  for (const node of host.standersOn(c.id)) {
+    if (node >= n || host.isInside(node)) continue;
+    const b = host.bodies[node]!;
+    if (b.x < c.x - EPS || b.x + b.width > c.x + c.w + EPS) continue;
+    most = Math.max(most, host.bodies[node]!.isRuben ? COOP.rubenMass : 1);
+  }
+  return most;
+}
+
 function loneWeightOn(host: PropsHost, c: BoxCollider): number {
   const n = host.bodies.length;
   const on = host.standersOn(c.id).filter((node) => node < n && !host.isInside(node));
