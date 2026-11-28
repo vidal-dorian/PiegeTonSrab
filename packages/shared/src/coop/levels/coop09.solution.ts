@@ -3,7 +3,7 @@
  */
 import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT } from "../coopTuning";
-import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
+import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RESTART, BIT_RIGHT } from "../inputBits";
 import type { CoopWorld } from "../world";
 
 const body = (w: CoopWorld, r: Role) => w.bodies[roleIndex(r, w.bodies.length)]!;
@@ -29,6 +29,11 @@ export function hop(holdSteps = 50): Goal {
 }
 
 const feetOf = (w: CoopWorld, r: Role) => body(w, r).y + body(w, r).height;
+
+/** Hold R (restart the level), standing still. */
+function holdRestart(): Goal {
+  return { label: "hold R", step: () => BIT_RESTART };
+}
 
 /** Run towards x and jump once the centre passes xJump, steering to x; done once landed again. */
 function runJump(xJump: number, x: number): Goal {
@@ -393,6 +398,24 @@ export const twoPlayerShortcuts: Record<string, CoopSolution> = {
 // --- Recoveries (a mistake, then the way back; must finish) ---------------------------------
 
 export const recoveries: Record<string, CoopSolution> = {
+  /**
+   * F0 jumps down into the well from under the switch k: the barbell drops onto the empty seesaw
+   * and is spent (a single barbell). The team restarts (R held: one player at 2, half the team from
+   * 3) and plays the level again; the wall restarts with it.
+   */
+  "the barbell dropped too early": (n) => [
+    ...relais(n),
+    ...marchepied(n),
+    {
+      name: "3. F0 runs to the corridor's end and jumps under the switch: the barbell drops for nothing",
+      do: { F0: seq(walk(36.5, never), hop()), ...Object.fromEntries(queue(line(n).slice(1), 35.5).map(([r, x]) => [r, inCorridor(x)])) },
+      until: (w) => w.props.active === "B",
+      timeout: 10,
+    },
+    { name: "3. « Une seule barre ! »: everyone holds R, the level restarts", do: { "*": () => holdRestart() }, until: (w) => w.attempt === 2, timeout: 4 },
+    ...solution(n),
+  ],
+
   /**
    * The countdown with F0 late (0.6 s after the others): S1 goes from under him and he drops to the
    * floor while the others land on S2. Ruben, on S2h right under the switch, jumps again: S2 goes,
