@@ -81,7 +81,7 @@ export const coop10a: CoopLevelDef = {
     { x: 61, y: 21.2, text: "Courte échelle !" },
     { x: 52, y: 19.4, text: "Tire !" },
     { x: 40, y: 14.6, text: "Saute, je te remonte !" },
-    { x: 36.5, y: 16.2, text: "Passerelle en travaux : un à la fois" },
+    { x: 38.6, y: 16.2, text: "Passerelle en travaux : un à la fois" },
     { x: 24, y: 16.3, text: "Monte-charge : poids lourds uniquement" },
     { x: 12.6, y: 16.3, text: "Tout le monde dedans !" },
     { x: 11, y: 2.6, text: "On te hisse, Ruben !" },
