@@ -1316,6 +1316,29 @@ a skeptic, fixed again; not integrated yet, its commits are on its worktree's br
   falling barbell; the flyer pressing from the cap drops it for nothing; the terminals, moved signs
   and door are unchecked on screen (no port that wave).
 
+M5 wave D, coop09 « Les Partiels » re-arm (2026-11-28; rebased on `8c98006`, after coop06 and coop08;
+not integrated yet, its commits are on `worktree-wf_dc380978-85a-3`):
+
+- The second skeptic's refutation (medium): the single-use barbell was lost for good by a hurried
+  anchor (→ kept 0.025-0.1 s after his press), a teammate pressing for an anchor at the corridor's
+  edge, or the flyer pressing from the cap; a restart each time. Fixed at the cause: the barbell is
+  a guided bar (crate `rack: { link: "barre", after: 1.5 }`): 1.5 s after it left its rack it is
+  back on it and the gate shut, so any miss is a retry. The rack moved one row up so the shut gate
+  never walls the flyer in on the key's ledge. Sign « Raté ? La barre remonte. », Claude's line on
+  the `rack` event. Every skeptic fumble (and random fumbling, the press window swept ±3 s, the
+  flyer's steer) played through the miss, the retry and the level with the wall on: the key every
+  time, 2-6 s lost (10 s for 5 s of random fumbling), the wall's least margin at x1.25 6.5 s for the
+  scripted cases. Wall unchanged (1.1: the clean beat's time moved 0.1 s). Sheet: "Why the rack",
+  "Probes"; probes: `waveD/coop09/fix/probes/` in the session scratchpad.
+- Engine (coop only): `levelFormat.ts` crate `rack`, `props.ts` `CoopCrate.away` (saved for rack
+  crates only, so every other level's snapshot is unchanged) and `rackCrates` after the gates, event
+  `rack`; client `CoopScene` draws it. Tests: `coopProps.test.ts` "a guided bar",
+  `coop09Partiels.test.ts` (the re-arm at 2-5 players, the lid after the key). Recoveries: "the
+  barbell dropped from the cap" (now a retry, 26.7-34.3 s instead of a restart) and "the anchor runs
+  on under the barbell". rope.ts and coopController.ts untouched; race mode unchanged.
+- Bot times (2 / 3 / 4 / 5 players): 23.8 / 26.4 / 29.2 / 31.4 s. At integration: bump
+  `COOP_PROTOCOL_VERSION` (a level and a crate field are added; still 10 here).
+
 Status at the end of M4 (2026-11-26):
 
 - Done: step B is wired into the online screen (opt-in, `?predict=1`; step A stays the default because the

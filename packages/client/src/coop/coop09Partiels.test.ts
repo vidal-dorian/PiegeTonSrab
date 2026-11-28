@@ -11,15 +11,17 @@
  *   by the wall counts for it alone, never also as « Le Boulet » (one death, one title).
  * - The catapult: F0 on the far pad and the anchor in the corridor press ↓ at their terminals
  *   « ensemble » (within 0.9 s either way; 1.1 s apart nothing drops, they press again). Only a body
- *   clear of the barbell's column reaches the corridor's terminal. Once F0 has the key, the lid over
- *   the spent barbell keeps a re-fired seesaw harmless.
+ *   clear of the barbell's column reaches the corridor's terminal. The barbell is a guided bar
+ *   (crate `rack`): 1.5 s after it dropped it is back on its rack, so a miss (on the anchor's head
+ *   after a hurried press, on the empty pad) costs seconds, never a restart. Once F0 has the key the
+ *   bar is back up and the lid shut: a re-fired seesaw throws nothing.
  * - Ruben spawns at the back (`rubenSpawnsLeft`), the rope order mirrored.
  * - The countdown of the A/B staircase forgives the others jumping up to 0.3 s before or 0.25 s after
  *   Ruben (whose head hits the switch); much earlier or later fails.
  */
 import { describe, expect, it } from "vitest";
-import { COOP_LEVELS, CoopWorld, coopTitles, parseCoopLevel, redoublant, type CoopStats } from "@game/shared/coop";
-import { jumpTo, paced, runSolution, seq, use, wait, walk, type Phase } from "@game/shared/coop/bots";
+import { BIT_DOWN, BIT_DOWN_PRESS, BIT_RIGHT, COOP_LEVELS, CoopWorld, coopTitles, parseCoopLevel, redoublant, type CoopStats } from "@game/shared/coop";
+import { jumpTo, paced, runSolution, seq, use, wait, walk, type BotCtx, type Phase } from "@game/shared/coop/bots";
 import { hop, parts, pressAndSteer, smallTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop09.solution";
 import { deadlineCue, overviewBox } from "./deadlineCue";
 import { GroupCamera } from "./groupCamera";
@@ -239,35 +241,75 @@ describe("Les Partiels: the level", () => {
     }
   }, 90_000);
 
-  it("once F0 has the key the lid shuts over the spent barbell: a drop onto the raised far pad leaves it there", () => {
+  it("once F0 has the key the barbell is back on its rack and the lid shut: a drop onto the far pad throws nothing", () => {
     for (const n of [2, 4]) {
       const cat = parts.catapulte(n);
-      let maxRise = 0;
+      let moved = 0;
       let fired = 0;
-      let y0 = 0;
       let t0 = -1;
       const drop: Phase = {
         name: "F0 jumps off the ledge onto the far pad",
         do: { F0: seq(walk(36.6, { tol: 0.15 }), jumpTo(40.5)) },
         until: (w) => {
           const b = w.props.crates.find((c) => c.thing.char === "b")!;
-          if (t0 < 0) {
-            t0 = w.tick;
-            y0 = b.y;
-          }
-          maxRise = Math.max(maxRise, y0 - b.y);
+          if (t0 < 0) t0 = w.tick;
+          if (w.tick - t0 > 240) moved = Math.max(moved, Math.abs(b.y - 7) + Math.abs(b.x - 38));
           fired += w.events.filter((e) => e.kind === "catapult").length;
-          return w.tick - t0 > 360;
+          return w.tick - t0 > 480;
         },
-        timeout: 4,
+        timeout: 5,
       };
       const r = runSolution({ ...coop09, deadline: undefined }, n, () => [...parts.relais(n), ...parts.marchepied(n), ...cat.slice(0, 3), drop, { name: "end", do: {}, until: () => true }]);
       expect(r.world.props.signals.get("copie"), `${n} players`).toBe(true);
-      expect(fired, `${n} players: the landing fires the seesaw`).toBeGreaterThan(0);
-      // The near pad may rise under it, but the lid (0.6 above it) stops the barbell: no throw.
-      expect(maxRise, `${n} players`).toBeLessThanOrEqual(0.61);
+      expect(moved, `${n} players: the bar stays on its rack`).toBe(0);
+      expect(fired, `${n} players: nobody is thrown`).toBe(0);
     }
   }, 30_000);
+
+  it("a miss re-arms: the anchor keeping → after his press (0 to 0.2 s) gets the bar on his head at worst, it is back on its rack 1.5 s after it dropped, and the next « ensemble » takes the key", () => {
+    for (const n of [2, 3, 4, 5]) {
+      const anchor = n === 2 ? "R" : "F1";
+      const outcomes = new Set<string>();
+      for (const keep of [0, 0.025, 0.05, 0.1, 0.2]) {
+        const cat = parts.catapulte(n);
+        const steps = Math.round(keep / DT);
+        let away = 0;
+        let away0 = -1;
+        let head = false;
+        let pressAt = -1;
+        let keyAt = -1;
+        const keyed = (w: CoopWorld) => w.props.keyCarrier >= 0;
+        const go: Phase = {
+          name: "both press, the anchor keeps → after his",
+          do: { [anchor]: { label: "↓ and →", step: (c: BotCtx) => (c.t === 0 ? BIT_DOWN | BIT_DOWN_PRESS : 0) | (c.t < steps ? BIT_RIGHT : 0) }, F0: pressAndSteer() },
+          until: (w) => {
+            if (pressAt < 0) pressAt = w.tick;
+            const s = w.props.crates.find((c) => c.thing.char === "b")!.support;
+            return keyed(w) || (s !== null && s.kind === "collider" && s.body >= 0 && s.body < n) || w.tick - pressAt > 240;
+          },
+          timeout: 3,
+        };
+        const retry = [...parts.again(n), cat[1]!].map((p) => ({ ...p, until: (w: CoopWorld) => keyed(w) || (p.until ? p.until(w) : false) }));
+        runSolution({ ...coop09, deadline: undefined }, n, () => [...parts.relais(n), ...parts.marchepied(n), cat[0]!, go, ...retry, { name: "end", do: {}, until: () => true }], {
+          every: 1,
+          trace: (w) => {
+            const b = w.props.crates.find((c) => c.thing.char === "b")!;
+            const s = b.support;
+            if (pressAt >= 0 && s && s.kind === "collider" && s.body >= 0 && s.body < n) head = true;
+            if (!b.atHome && away0 < 0) away0 = w.tick;
+            if (b.atHome && away0 >= 0 && away === 0 && keyAt < 0) away = w.tick - away0;
+            if (keyAt < 0 && w.props.keyCarrier >= 0) keyAt = w.tick;
+          },
+        });
+        outcomes.add(head ? "head" : "key");
+        expect(keyAt, `${n} players, → kept ${keep} s: the key`).toBeGreaterThan(0);
+        expect((keyAt - pressAt) * DT, `${n} players, → kept ${keep} s: the key within 5 s of the first press`).toBeLessThan(5);
+        if (head) expect(away * DT, `${n} players, → kept ${keep} s: back on the rack`).toBeCloseTo(1.5, 1);
+      }
+      // The hurried presses do put the bar on the anchor's head (the case re-arming is for).
+      expect(outcomes.has("head"), `${n} players`).toBe(true);
+    }
+  }, 90_000);
 
   it("the countdown forgives the others jumping 0.3 s before or 0.25 s after Ruben, not 0.5 s before or 0.35 s after", () => {
     const tryAt = (n: number, d: number): boolean => {

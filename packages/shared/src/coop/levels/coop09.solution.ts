@@ -4,9 +4,9 @@
  * front and Ruben at the back (the level's `rubenSpawnsLeft`). Map, beats, the wall's margins and
  * the windows: docs/coop-levels/coop09.md.
  */
-import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, use, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, use, wait, walk, when, type BotCtx, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT } from "../coopTuning";
-import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RESTART, BIT_RIGHT } from "../inputBits";
+import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import type { CoopWorld } from "../world";
 
 const body = (w: CoopWorld, r: Role) => w.bodies[roleIndex(r, w.bodies.length)]!;
@@ -33,10 +33,6 @@ export function hop(holdSteps = 50): Goal {
 
 const feetOf = (w: CoopWorld, r: Role) => body(w, r).y + body(w, r).height;
 
-/** Hold R (restart the level), standing still. */
-function holdRestart(): Goal {
-  return { label: "hold R", step: () => BIT_RESTART };
-}
 
 /** Run towards x and jump once the centre passes xJump, steering to x; done once landed again. */
 function runJump(xJump: number, x: number): Goal {
@@ -286,7 +282,7 @@ function pont(n: number): Phase[] {
 export const solution: CoopSolution = (n) => [...relais(n), ...marchepied(n), ...catapulte(n), ...escalier(n), ...pont(n)];
 
 /** The solution's pieces, for probes and tests (timing sweeps, idle poses). */
-export const parts = { relais, marchepied, catapulte, toStaircase, countdown, toBridge, crossBridge, haulAndDoor };
+export const parts = { relais, marchepied, catapulte, again: (n: number) => again(n), toStaircase, countdown, toBridge, crossBridge, haulAndDoor };
 
 /** The barbell. */
 const barbell = (w: CoopWorld) => w.props.crates.find((c) => c.thing.char === "b")!;
@@ -319,6 +315,36 @@ function timer(s: number): (w: CoopWorld) => boolean {
     if (t0 < 0) t0 = w.tick;
     return w.tick - t0 >= Math.round(s / COOP_DT);
   };
+}
+
+/**
+ * After a miss at the catapult: the barbell back on its rack (a guided bar, 1.5 s after it left),
+ * F0 back into the pad's slot (a low hop from the cap or the near pad), the anchor back at the
+ * corridor's terminal, the others behind him.
+ */
+function again(n: number): Phase[] {
+  const l = line(n);
+  const anchor = l[1]!;
+  const wait3: Array<[Role, number]> = queue(l.slice(1), ANCHOR);
+  const toPad: Goal = {
+    label: "back into the pad's slot",
+    step: (c) => {
+      const b = c.w.bodies[c.i]!;
+      if (Math.abs(b.cx - FAR_PAD) <= 0.15) return 0;
+      // From the cap or the near pad, a low hop (the far pad may be raised); then a walk.
+      if (b.grounded && b.cx < 40.1 && c.t % 30 === 0) return BIT_RIGHT | BIT_JUMP | BIT_JUMP_PRESS;
+      return (b.cx < FAR_PAD ? BIT_RIGHT : BIT_LEFT) | (!b.grounded && c.t % 30 < 7 ? BIT_JUMP : 0);
+    },
+  };
+  return [
+    { name: "3. the barbell goes back up its rack", do: {}, until: (w) => barbell(w).atHome && w.props.signals.get("barre") !== true, timeout: 4 },
+    {
+      name: "3. F0 back into the pad's slot, the anchor back at the terminal",
+      do: { F0: toPad, ...Object.fromEntries(wait3.map(([r, x]) => [r, walk(x, { ...never, tol: 0.1 })])) },
+      until: cond.all(cond.near("F0", FAR_PAD, 0.2), (w) => feetOf(w, "F0") > 16.3 && body(w, "F0").grounded, cond.near(anchor, ANCHOR, 0.15), (w) => body(w, anchor).grounded && Math.abs(body(w, anchor).vx) < 0.05),
+      timeout: 8,
+    },
+  ];
 }
 
 /** Climb onto `base` (a tower), the others idle. */
@@ -410,10 +436,10 @@ export const smallTeamShortcuts: Record<string, CoopSolution> = {
   /**
    * Beat 3 without the catapult: the barbell dropped on purpose onto the empty seesaw (F0 presses
    * the pad's terminal from the cap, his neighbour the corridor's), then the best tower over the
-   * well: on the spent barbell (its top 15.6, the highest thing to stand on there before the key; a
-   * tower on a pad weighs it down). A 2-tower's top jumps to feet 11.7, a 3-tower's to 10.8: the
-   * ledge is at 10. (A 4-tower, from 4 players, would top at 9.9: computed, not built; the sheet's
-   * accepted list.)
+   * well on it. It was the highest stand there before the key (top 15.6: a 2-tower's top jumped to
+   * feet 11.7, a 3-tower's to 10.8, a 4-tower's to 9.9 by arithmetic, the ledge at 10). The barbell
+   * is a guided bar now: 1.5 s after the drop it is back on its rack, before Ruben is even on it, and
+   * the tower stands on the near pad, which Ruben sinks (16.6): feet 12.7 (2-tower), 11.8 (3-tower).
    */
   "the barbell dropped on purpose, then a tower on it": (n) => {
     const l = line(n);
@@ -519,9 +545,9 @@ export const recoveries: Record<string, CoopSolution> = {
 
   /**
    * F0 presses the pad's terminal from the cap (his feet on the cap, not on the pad), together with
-   * his neighbour: the barbell drops onto the empty seesaw and is spent (a single barbell). The team
-   * restarts (R held: one player at 2, half the team from 3) and plays the level again; the wall
-   * restarts with it.
+   * his neighbour: the barbell drops onto the empty seesaw. It is a guided bar (`rack`): 1.5 s after
+   * it left, it is back on its rack, the gate under it shut. F0 hops back into the pad's slot (the
+   * far pad was left raised) and they press again.
    */
   "the barbell dropped from the cap": (n) => {
     const ps = catapulte(n);
@@ -531,8 +557,38 @@ export const recoveries: Record<string, CoopSolution> = {
       ps[0]!,
       { name: "3. F0 steps back onto the cap", do: { F0: jumpTo(ON_CAP, { holdFor: 0.06 }) }, until: cond.all(cond.near("F0", ON_CAP, 0.1), (w) => body(w, "F0").grounded), timeout: 3 },
       { name: "3. both press ↓, F0 on the cap: the barbell drops for nothing", do: { F0: use(), [line(n)[1]!]: use() }, until: cond.all((w) => barbell(w).y > 15, (w) => w.bodies.every((b) => b.grounded)), timeout: 4 },
-      { name: "3. « Une seule barre ! »: everyone holds R, the level restarts", do: { "*": () => holdRestart() }, until: (w) => w.attempt === 2, timeout: 4 },
-      ...solution(n),
+      ...again(n),
+      ...catapulte(n).slice(1),
+      ...escalier(n),
+      ...pont(n),
+    ];
+  },
+
+  /**
+   * The anchor presses first and keeps → (0.2 s) while F0 presses 0.25 s later: he walks under the
+   * falling barbell, which lands on his head. 1.5 s after it left it is back on its rack; he steps
+   * back to the terminal and they press again.
+   */
+  "the anchor runs on under the barbell": (n) => {
+    const ps = catapulte(n);
+    const anchor = line(n)[1]!;
+    const on = Math.round(0.2 / COOP_DT);
+    const late = Math.round(0.25 / COOP_DT);
+    return [
+      ...relais(n),
+      ...marchepied(n),
+      ps[0]!,
+      { name: "3. the anchor to 37.0", do: { [anchor]: walk(37.0, { ...never, tol: 0.03 }) }, until: cond.all(cond.near(anchor, 37.0, 0.05), (w) => body(w, anchor).grounded && Math.abs(body(w, anchor).vx) < 0.02), timeout: 3 },
+      {
+        name: "3. the anchor presses and runs on, F0 presses 0.25 s later: the barbell on the anchor's head",
+        do: { [anchor]: { label: "↓ then →", step: (c: BotCtx) => (c.t === 0 ? BIT_DOWN | BIT_DOWN_PRESS : 0) | (c.t < on ? BIT_RIGHT : 0) }, F0: { label: "↓ late", step: (c: BotCtx) => BIT_LEFT | (c.t === late ? BIT_DOWN | BIT_DOWN_PRESS : 0) } },
+        until: (w) => { const s = barbell(w).support; return s !== null && s.kind === "collider" && s.body === roleIndex(anchor, n); },
+        timeout: 3,
+      },
+      ...again(n),
+      ...catapulte(n).slice(1),
+      ...escalier(n),
+      ...pont(n),
     ];
   },
 

@@ -633,6 +633,14 @@ export class CoopScene extends Phaser.Scene {
         if (t) this.effects.pof(t.x + t.w / 2, t.y - 0.4, "BOING !");
         break;
       }
+      case "rack": {
+        // A guided bar back on its rack (Les Partiels' barbell): a miss costs seconds, not a restart.
+        const t = thing(e.thing);
+        if (t) this.effects.pof(t.x + t.w / 2, t.y - 0.2, "CLONK !");
+        // Before the key it was a miss; once the key is out it simply went back up.
+        if (this.driver.authority.props.keyCarrier === -1) this.bubbles.say("La barre est remontée : on réessaie, ensemble !", now);
+        break;
+      }
       case "terminal": {
         const t = thing(e.thing);
         if (!t || t.def.kind !== "terminal") break;

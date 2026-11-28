@@ -568,6 +568,67 @@ describe("the key, the door and the terminals", () => {
   });
 });
 
+describe("a guided bar (crate `rack`)", () => {
+  // The bar b (20, 4) on the gate g (20, 5), opened by the terminal t (x 8); the floor's top at 10.
+  const rows = room(32, 12, (set) => {
+    set(8, 9, "t");
+    set(20, 4, "b");
+    set(20, 5, "g");
+  });
+  const legend: Record<string, ThingDef> = {
+    t: { kind: "terminal", prompt: "Lâche", link: "L", set: "on" },
+    g: { kind: "gate", link: "L" },
+    b: { kind: "crate", need: 2, weight: 2, rack: { link: "L", after: 1 } },
+  };
+  const press = (w: CoopWorld) => run(w, 2, (s) => [s === 0 ? BIT_DOWN | BIT_DOWN_PRESS : 0, 0]);
+
+  it("drops when its gate opens, and `after` s later is back home on its shut gate, the link off: it can drop again", () => {
+    const w = world(def(rows, legend), 2, 1);
+    stand(w, 0, 8.1, 10);
+    stand(w, 1, 3, 10);
+    run(w, 2);
+    const bar = w.crates[0]!;
+    for (let round = 0; round < 2; round++) {
+      press(w);
+      run(w, sec(0.9));
+      expect(bar.y, `round ${round}: fallen`).toBeCloseTo(9, 5);
+      expect(w.props.signals.get("L"), `round ${round}`).toBe(true);
+      const ev = run(w, sec(0.2));
+      expect(ev.filter((e) => e.kind === "rack")).toHaveLength(1);
+      expect([bar.x, bar.y], `round ${round}: home`).toEqual([20, 4]);
+      expect(w.props.signals.get("L")).toBeUndefined();
+      expect(w.props.gates[0]!.open).toBe(false);
+      run(w, sec(1));
+      expect(bar.y, `round ${round}: it rests on its gate`).toBe(4);
+    }
+  });
+
+  it("waits while its home is taken, and its timer is in the snapshot", () => {
+    const w = world(def(rows, legend), 2, 1);
+    stand(w, 0, 8.1, 10);
+    stand(w, 1, 3, 10);
+    run(w, 2);
+    press(w);
+    run(w, sec(0.5));
+    const copy = world(def(rows, legend), 2, 1);
+    copy.load(decodeWorld(encodeWorld(w.save())));
+    expect(copy.hash()).toBe(w.hash());
+    run(w, sec(0.3));
+    run(copy, sec(0.3));
+    expect(copy.crates[0]!.away).toBe(w.crates[0]!.away);
+    expect(copy.hash()).toBe(w.hash());
+    // Ruben held in the bar's home (in its gate's way too): it stays down while he is there.
+    for (let s = 0; s < sec(1); s++) {
+      w.placeBody(1, 20.1, 4.05);
+      w.step([0, 0]);
+    }
+    expect(w.crates[0]!.y).toBeCloseTo(9, 5);
+    w.placeBody(1, 3, 10 - H);
+    run(w, 3);
+    expect([w.crates[0]!.x, w.crates[0]!.y]).toEqual([20, 4]);
+  });
+});
+
 describe("deaths and their blame", () => {
   it("whoever steps off the plate that held a trapdoor shut is blamed for the friend who falls through", () => {
     // Plate at x 11; an inverted gate as a trapdoor in the floor at x 14-15, a deadly pit under it.

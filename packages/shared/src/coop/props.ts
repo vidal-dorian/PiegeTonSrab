@@ -105,6 +105,8 @@ export class CoopCrate {
   landed = false;
   /** Pushed this step: -1, 0 or 1 (drawing). */
   pushDir = 0;
+  /** A `rack` crate: steps spent away from home (0 at home). */
+  away = 0;
 
   constructor(
     readonly thing: CoopThing,
@@ -113,6 +115,8 @@ export class CoopCrate {
     readonly collider: BoxCollider,
     readonly need: number,
     readonly weight: number,
+    /** A guided bar: back home `after` seconds after it left (ThingDef crate `rack`). */
+    readonly rack: { link: string; after: number } | null = null,
   ) {
     this.x = thing.x;
     this.y = thing.y;
@@ -134,7 +138,13 @@ export class CoopCrate {
     this.impactVy = 0;
     this.landed = false;
     this.pushDir = 0;
+    this.away = 0;
     this.sync();
+  }
+
+  /** At its home spot (where the level puts it). */
+  get atHome(): boolean {
+    return this.x === this.thing.x && this.y === this.thing.y;
   }
 
   sync(): void {
@@ -312,6 +322,8 @@ export type PropEvent =
   | { kind: "switch"; body: number; active: "A" | "B" }
   | { kind: "crack"; thing: number }
   | { kind: "catapult"; thing: number; by: number; height: number }
+  /** A guided bar (crate `rack`) went back home. */
+  | { kind: "rack"; thing: number }
   | { kind: "plate"; thing: number; active: boolean; body: number };
 
 export class CoopProps {
@@ -385,7 +397,7 @@ export class CoopProps {
           const node = bodyCount + this.crates.length;
           const need = resolveWeight(d.need, players);
           const c = make(t.x, t.y, t.w, t.h, "solid", node);
-          this.crates.push(new CoopCrate(t, node, c, need, d.weight === undefined ? need : resolveWeight(d.weight, players)));
+          this.crates.push(new CoopCrate(t, node, c, need, d.weight === undefined ? need : resolveWeight(d.weight, players), d.rack ?? null));
           break;
         }
         case "seesaw": {
@@ -698,6 +710,7 @@ export class CoopProps {
     }
     // Out of the level or into a deadly pit: back home.
     if (crate.y > this.level.killY || this.touchesVoid(crate.x, crate.y, crate.w, crate.h)) crate.home();
+    if (crate.rack) crate.away = crate.atHome ? 0 : crate.away + 1;
   }
 
   /**
@@ -841,6 +854,7 @@ export class CoopProps {
       g.collider.off = g.open;
       g.anim = approach(g.anim, g.open ? 1 : 0, PROPS.gateAnim * COOP_DT);
     }
+    this.rackCrates(host);
 
     // Switch blocks: a head hit swaps the shelves.
     this.switchCooldown = Math.max(0, this.switchCooldown - COOP_DT);
@@ -952,6 +966,41 @@ export class CoopProps {
       }
     }
     host.emit({ kind: "terminal", thing: term.thing.index, body, inverted, waiting: !ready });
+  }
+
+  /**
+   * Guided bars (crate `rack`): `after` seconds away from home, their link's terminal latch goes
+   * off (from the next step the gate under the home shuts, unless someone is in it); once every gate
+   * of that link is shut and the home is free, the bar is back home, resting on its gate. Run after
+   * the gates, so a bar never comes home over an open gate.
+   */
+  private rackCrates(host: PropsHost): void {
+    for (const c of this.crates) {
+      const r = c.rack;
+      if (!r || c.away < Math.round(r.after / COOP_DT)) continue;
+      const k = this.latchLinks.indexOf(r.link);
+      if (k >= 0 && this.latches[k]) {
+        this.latches[k] = false;
+        this.computeSignals();
+      }
+      if (this.gates.some((g) => g.link === r.link && g.open)) continue;
+      const t = c.thing;
+      if (this.homeTaken(host, c)) continue;
+      c.home();
+      host.emit({ kind: "rack", thing: t.index });
+    }
+  }
+
+  /** Whether a body or another crate overlaps a crate's home box. */
+  private homeTaken(host: PropsHost, crate: CoopCrate): boolean {
+    const t = crate.thing;
+    for (let i = 0; i < host.bodies.length; i++) {
+      if (host.isInside(i)) continue;
+      const b = host.bodies[i]!;
+      if (spansOverlap(b.x, b.width, t.x, t.w) && spansOverlap(b.y, b.height, t.y, t.h)) return true;
+    }
+    for (const o of this.crates) if (o !== crate && spansOverlap(o.x, o.w, t.x, t.w) && spansOverlap(o.y, o.h, t.y, t.h)) return true;
+    return false;
   }
 
   private applyTerminal(term: TerminalState, inverted: boolean, body: number): void {
@@ -1070,6 +1119,7 @@ export class CoopProps {
     for (const c of this.crates) {
       const s = c.support;
       out.push(c.x, c.y, c.vy, s === null ? -2 : s.kind === "terrain" ? -1 : s.id, c.impactVy, c.pushDir);
+      if (c.rack) out.push(c.away);
     }
     for (const p of this.plates) out.push(p.hold, p.active ? 1 : 0, p.load);
     for (const g of this.gates) out.push(g.open ? 1 : 0, g.blocked ? 1 : 0, g.anim);
@@ -1095,6 +1145,7 @@ export class CoopProps {
       c.support = s === -2 ? null : s === -1 ? TERRAIN_SUPPORT : { kind: "collider", id: s, body: s < OBJECT_COLLIDER_BASE ? s : NO_BODY };
       c.impactVy = next();
       c.pushDir = next();
+      if (c.rack) c.away = next();
       c.landed = false;
       c.sync();
     }

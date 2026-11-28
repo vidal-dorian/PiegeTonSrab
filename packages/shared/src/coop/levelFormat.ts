@@ -48,8 +48,12 @@ export type ThingDef =
   /**
    * A crate: needs pushers of total strength `need` in a row (a friend pushes 1, Ruben 2); weighs
    * `weight` (default: its need). Falls, can be stood on, comes back home when it leaves the level.
+   * `rack`: a guided bar (a gym's cable machine). `after` seconds after it left home, wherever it is
+   * (on a pad, on a head, in the air), the terminals' latch of `link` goes off (the gate under its
+   * home shuts) and, once that link's gates are all shut and its home is free, it is back home: a
+   * dropped bar re-arms instead of being spent.
    */
-  | { kind: "crate"; need: WeightSpec; weight?: WeightSpec; label?: string; players?: PlayersSpec }
+  | { kind: "crate"; need: WeightSpec; weight?: WeightSpec; label?: string; rack?: { link: string; after: number }; players?: PlayersSpec }
   /**
    * A seesaw: its cells are the plank at rest (one row, odd width >= 3, the middle cell is the
    * pivot). The heavier side goes down; a fall of COOP_PROPS.catapultFall or more onto the raised
