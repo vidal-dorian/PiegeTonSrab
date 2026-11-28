@@ -208,6 +208,9 @@ export interface BalanceState {
   offset: number;
   loadL: number;
   loadR: number;
+  /** Pans whose balance holds still while a body is in the air just above them (ThingDef pan `waits`). */
+  waitsL: boolean;
+  waitsR: boolean;
 }
 
 export interface MoverState {
@@ -474,6 +477,8 @@ export class CoopProps {
         offset: 0,
         loadL: 0,
         loadR: 0,
+        waitsL: l.def.waits === true,
+        waitsR: r.def.waits === true,
       });
     }
     this.latches = this.latchLinks.map(() => false);
@@ -567,6 +572,9 @@ export class CoopProps {
       if (s.snap !== 0 && s.t === s.snap) s.snap = 0;
     }
     for (const b of this.balances) {
+      // `waits`: a body in the air just over such a pan (a rider hopping on it, one hauled off it)
+      // weighs nothing yet; the balance holds still until he lands or is gone.
+      if ((b.waitsL && this.airborneAbove(host, b.left.collider)) || (b.waitsR && this.airborneAbove(host, b.right.collider))) continue;
       const target = clamp(b.step * (b.loadL - b.loadR), -b.travel, b.travel);
       let offset = approach(b.offset, target, PROPS.panSpeed * COOP_DT);
       // Offset up: the right pan rises; down: the left one does.
@@ -621,6 +629,17 @@ export class CoopProps {
     for (let i = 0; i < host.bodies.length; i++) {
       const b = host.bodies[i]!;
       if (host.isInside(i) || b.x >= c.x + c.w || b.x + b.width <= c.x) continue;
+      const feet = b.y + b.height;
+      if (feet <= c.y + EPS && feet >= c.y - PROPS.moverWaitReach) return true;
+    }
+    return false;
+  }
+
+  /** A body in the air (not inside the door) over the collider's span, its feet at most `moverWaitReach` above its top. */
+  private airborneAbove(host: PropsHost, c: BoxCollider): boolean {
+    for (let i = 0; i < host.bodies.length; i++) {
+      const b = host.bodies[i]!;
+      if (host.isInside(i) || host.isGrounded(i) || b.x >= c.x + c.w || b.x + b.width <= c.x) continue;
       const feet = b.y + b.height;
       if (feet <= c.y + EPS && feet >= c.y - PROPS.moverWaitReach) return true;
     }

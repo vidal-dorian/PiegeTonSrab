@@ -62,9 +62,12 @@ export type ThingDef =
   | { kind: "seesaw"; travel?: number; players?: PlayersSpec }
   /**
    * One pan of a balance (two pans share a `balance` id, left and right by position): the heavier
-   * pan goes down, `step` cells per unit of weight difference, at most `travel`.
+   * pan goes down, `step` cells per unit of weight difference, at most `travel`. `waits` (on either
+   * pan): the balance holds still while a body in the air is over that pan, its feet at most
+   * PROPS.moverWaitReach above it. Without it a pan rises under a rider who jumps (he weighs nothing
+   * in the air), so a rider tied with the other pan climbs out by hopping on the spot.
    */
-  | { kind: "pan"; balance: string; travel?: number; step?: number; players?: PlayersSpec }
+  | { kind: "pan"; balance: string; travel?: number; step?: number; waits?: boolean; players?: PlayersSpec }
   /**
    * A moving platform (one-way: jump through it from below). Moves between its cells and its cells
    * + (dx, dy): on the clock (`period` seconds for a return trip), or while `link` is on / while it
