@@ -9,16 +9,18 @@
  * - « Le Redoublant », the level's bonus title: whoever the wall caught most often, or else the
  *   last one through the door, with how long the wall would still have taken to reach him. A catch
  *   by the wall counts for it alone, never also as « Le Boulet » (one death, one title).
- * - The catapult: F0 on the far pad calls « vas-y ! »; the hitter may jump any time after (no
- *   window). Once F0 has the key, the lid over the spent barbell keeps a re-fired seesaw harmless.
+ * - The catapult: F0 on the far pad and the anchor in the corridor press ↓ at their terminals
+ *   « ensemble » (within 0.9 s either way; 1.1 s apart nothing drops, they press again). Only a body
+ *   clear of the barbell's column reaches the corridor's terminal. Once F0 has the key, the lid over
+ *   the spent barbell keeps a re-fired seesaw harmless.
  * - Ruben spawns at the back (`rubenSpawnsLeft`), the rope order mirrored.
  * - The countdown of the A/B staircase forgives the others jumping up to 0.3 s before or 0.25 s after
  *   Ruben (whose head hits the switch); much earlier or later fails.
  */
 import { describe, expect, it } from "vitest";
 import { COOP_LEVELS, CoopWorld, coopTitles, parseCoopLevel, redoublant, type CoopStats } from "@game/shared/coop";
-import { jumpTo, paced, runSolution, seq, wait, walk, type Phase } from "@game/shared/coop/bots";
-import { hop, parts, smallTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop09.solution";
+import { jumpTo, paced, runSolution, seq, use, wait, walk, type Phase } from "@game/shared/coop/bots";
+import { hop, parts, pressAndSteer, smallTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop09.solution";
 import { deadlineCue, overviewBox } from "./deadlineCue";
 import { GroupCamera } from "./groupCamera";
 
@@ -167,7 +169,7 @@ describe("Les Partiels: the level", () => {
     const sizes: Record<string, number[]> = {
       "a 2-tower at the ledge instead of the PC tower": [2],
       "a tower in the well for the key": [2, 3],
-      "an early hit, then a tower on the barbell": [2, 3],
+      "the barbell dropped on purpose, then a tower on it": [2, 3],
       "Ruben jumps onto the seesaw instead of the barbell": [2],
     };
     for (const [name, s] of Object.entries(smallTeamShortcuts)) {
@@ -179,17 +181,63 @@ describe("Les Partiels: the level", () => {
     }
   });
 
-  it("the catapult has no window for the hitter: F0 calls, the hitter jumps 0, 0.5 or 2 s later, F0 takes the key", () => {
+  it("the catapult's two terminals forgive 0.9 s either way: F0 or the anchor first, F0 takes the key; 1.1 s apart, nothing drops", () => {
     for (const n of [2, 5]) {
-      for (const d of [0, 0.5, 2]) {
+      const anchor = n === 2 ? "R" : "F1";
+      for (const d of [-0.9, -0.3, 0, 0.3, 0.9, 1.1]) {
         const cat = parts.catapulte(n);
-        const anchor = n === 2 ? "R" : "F1";
-        const go: Phase = { ...cat[1]!, do: { ...cat[1]!.do, [anchor]: seq(wait(d), hop()) }, timeout: 5 };
+        // d > 0: the anchor presses d s after F0; d < 0: F0 presses -d s after the anchor.
+        let t0 = -1;
+        const go: Phase = {
+          name: "both press",
+          do: { [anchor]: d > 0 ? seq(wait(d), use()) : use(), F0: pressAndSteer(Math.max(0, -d)) },
+          until: (w) => {
+            if (t0 < 0) t0 = w.tick;
+            return w.props.keyCarrier === 0 || w.tick - t0 > 480;
+          },
+          timeout: 5,
+        };
         const r = runSolution({ ...coop09, deadline: undefined }, n, () => [...parts.relais(n), ...parts.marchepied(n), cat[0]!, go, { name: "end", do: {}, until: () => true }]);
-        expect(r.world.props.keyCarrier, `${n} players, hit ${d} s after`).toBe(0);
+        const barbell = r.world.props.crates.find((c) => c.thing.char === "b")!;
+        if (Math.abs(d) <= 0.9) expect(r.world.props.keyCarrier, `${n} players, ${d} s apart`).toBe(0);
+        else expect(barbell.y, `${n} players, ${d} s apart: the barbell stays on the gate`).toBeLessThan(8.5);
       }
     }
-  }, 30_000);
+  }, 60_000);
+
+  it("only a body clear of the barbell's column reaches the corridor's terminal: from any spot, the key or nothing", () => {
+    for (const n of [2, 3, 4, 5]) {
+      const anchor = n === 2 ? "R" : "F1";
+      for (const x of [36.6, 37.0, 37.3, 37.5, 37.8, 38.2]) {
+        const cat = parts.catapulte(n);
+        // F0 on the far pad, the anchor (body 1) standing still at x.
+        const setup: Phase = {
+          ...cat[0]!,
+          do: { ...cat[0]!.do, [anchor]: walk(x, { jump: "never", tol: 0.03 }) },
+          until: (w) => {
+            const f = w.bodies[0]!;
+            const a = w.bodies[1]!;
+            return f.cx > 40.2 && f.y + f.height > 16.3 && Math.abs(a.cx - x) < 0.05 && a.grounded && Math.abs(a.vx) < 0.02;
+          },
+          timeout: 12,
+        };
+        let t0 = -1;
+        const go: Phase = {
+          name: "both press",
+          do: { [anchor]: use(), F0: pressAndSteer() },
+          until: (w) => {
+            if (t0 < 0) t0 = w.tick;
+            return w.props.keyCarrier === 0 || w.tick - t0 > 480;
+          },
+          timeout: 5,
+        };
+        const r = runSolution({ ...coop09, deadline: undefined }, n, () => [...parts.relais(n), ...parts.marchepied(n), setup, go, { name: "end", do: {}, until: () => true }]);
+        const barbell = r.world.props.crates.find((c) => c.thing.char === "b")!;
+        if (x <= 37.3) expect(r.world.props.keyCarrier, `${n} players, anchor at ${x}`).toBe(0);
+        else expect(barbell.y, `${n} players, anchor at ${x}: nobody reaches the terminal, the barbell stays`).toBeLessThan(8.5);
+      }
+    }
+  }, 90_000);
 
   it("once F0 has the key the lid shuts over the spent barbell: a drop onto the raised far pad leaves it there", () => {
     for (const n of [2, 4]) {
@@ -235,7 +283,7 @@ describe("Les Partiels: the level", () => {
       };
       const r = runSolution({ ...coop09, deadline: undefined }, n, () => [...parts.relais(n), ...parts.marchepied(n), ...parts.catapulte(n), ...parts.toStaircase(n), jump, { name: "end", do: {}, until: () => true }]);
       const w = r.world;
-      return w.props.active === "A" && w.bodies.every((b) => b.grounded && b.y + b.height <= 13.05);
+      return w.props.active === "B" && w.bodies.every((b) => b.grounded && b.y + b.height <= 13.05);
     };
     for (const n of [2, 5]) {
       for (const d of [-0.3, 0, 0.25]) expect(tryAt(n, d), `${n} players, others at ${d} s`).toBe(true);

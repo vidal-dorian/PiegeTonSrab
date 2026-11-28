@@ -4,9 +4,9 @@
  * front and Ruben at the back (the level's `rubenSpawnsLeft`). Map, beats, the wall's margins and
  * the windows: docs/coop-levels/coop09.md.
  */
-import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, use, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT } from "../coopTuning";
-import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RESTART, BIT_RIGHT } from "../inputBits";
+import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RESTART, BIT_RIGHT } from "../inputBits";
 import type { CoopWorld } from "../world";
 
 const body = (w: CoopWorld, r: Role) => w.bodies[roleIndex(r, w.bodies.length)]!;
@@ -135,9 +135,21 @@ function marchepied(n: number): Phase[] {
 }
 
 // --- Beat 3: la catapulte -------------------------------------------------------------------
-/** The corridor's end under the switch k (x 37), the seesaw's far pad (x 40), its cap (x 39); the seesaw is on row 16. */
-const ANCHOR = 37.3;
+/**
+ * The anchor at the corridor's terminal (x 36, row 13: his centre at most 37.4; an idle anchor rests
+ * at 36.8, held there by F0's rope), the seesaw's far pad (x 40) under its terminal, its cap (x 39);
+ * the seesaw is on row 16.
+ */
+const ANCHOR = 36.9;
 const FAR_PAD = 40.5;
+/** On the cap, still touching the pad's terminal (x 40): the press that drops the barbell for nothing. */
+const ON_CAP = 39.8;
+
+/** F0 on the far pad: ↓ at its terminal after `delay` s, holding ← all along (the steer for the swing). */
+export function pressAndSteer(delay = 0): Goal {
+  const at = Math.round(delay / COOP_DT);
+  return { label: "↓ at the pad's terminal, holding ←", step: (c) => BIT_LEFT | (c.t === at ? BIT_DOWN | BIT_DOWN_PRESS : c.t > at && c.t < at + 3 ? BIT_DOWN : 0) };
+}
 
 
 /** Walk to x in the catapult's corridor: hop the step at its mouth (x 31), never jump inside it. */
@@ -177,14 +189,14 @@ function catapulte(n: number): Phase[] {
   const wait3: Array<[Role, number]> = queue(l.slice(1), ANCHOR);
   return [
     {
-      name: `3. F0 down into the well, onto the seesaw's far pad; ${anchor} under the switch, the others behind`,
+      name: `3. F0 down into the well, onto the seesaw's far pad; ${anchor} at the corridor's terminal, the others behind`,
       do: { F0: ontoFarPad(), ...Object.fromEntries(wait3.map(([r, x]) => [r, inCorridor(x)])) },
-      until: cond.all(cond.near("F0", FAR_PAD, 0.2), (w) => feetOf(w, "F0") > 16.3, allNear(wait3, 0.2), cond.near(anchor, ANCHOR, 0.1), (w) => body(w, anchor).grounded && Math.abs(body(w, anchor).vx) < 0.05),
+      until: cond.all(cond.near("F0", FAR_PAD, 0.2), (w) => feetOf(w, "F0") > 16.3, allNear(wait3, 0.2), cond.near(anchor, ANCHOR, 0.15), (w) => body(w, anchor).grounded && Math.abs(body(w, anchor).vx) < 0.05),
       timeout: 10,
     },
     {
-      name: `3. F0 calls « vas-y ! » (and does not jump): ${anchor} hits k, the barbell drops, F0 flies to the key`,
-      do: { [anchor]: hop(), F0: hold(-1) },
+      name: `3. « Ensemble ! »: F0 and ${anchor} press ↓ at their terminals, the barbell drops, F0 flies to the key`,
+      do: { [anchor]: use(), F0: pressAndSteer() },
       until: cond.keyTaken,
       timeout: 4,
     },
@@ -226,7 +238,7 @@ function countdown(): Phase[] {
     {
       name: "4. « 3, 2, 1, saute ! »: everyone jumps, Ruben's head hits the switch: S1 goes, S2 appears under them",
       do: { "*": () => hop() },
-      until: cond.all((w) => w.props.active === "A", cond.allAbove(13)),
+      until: cond.all((w) => w.props.active === "B", cond.allAbove(13)),
       timeout: 4,
     },
   ];
@@ -259,7 +271,7 @@ function crossBridge(n: number): Phase[] {
 
 /** Ruben breaks the bridge, the friends haul him up the far side, everyone through the door. */
 function haulAndDoor(n: number): Phase[] {
-  const haul = queue(friends(n), 83.5, 1.0);
+  const haul = queue(friends(n), 83.2, 1.0);
   return [
     { name: "5. Ruben steps on: the bridge gives, he drops into the pit", do: { R: walk(70, never) }, until: (w) => feetOf(w, "R") > 14.9, timeout: 4 },
     { name: "5. « Remonte-le, vite ! »: the friends walk on, Ruben is hauled up", do: goTo(haul), until: cond.all(cond.standsAbove("R", 12), (w) => body(w, "R").cx > 72), timeout: 12 },
@@ -396,24 +408,28 @@ export const smallTeamShortcuts: Record<string, CoopSolution> = {
   },
 
   /**
-   * Beat 3 without the catapult: the barbell dropped on purpose onto the empty seesaw (F0 hops under
-   * k), then the best tower over the well: on the spent barbell (its top 15.6, the highest thing to
-   * stand on there before the key; a tower on a pad weighs it down). A 2-tower's top jumps to feet
-   * 11.7, a 3-tower's to 10.8: the ledge is at 10. (A 4-tower, from 4 players, would top at 9.9:
-   * computed, not built; the sheet's accepted list.)
+   * Beat 3 without the catapult: the barbell dropped on purpose onto the empty seesaw (F0 presses
+   * the pad's terminal from the cap, his neighbour the corridor's), then the best tower over the
+   * well: on the spent barbell (its top 15.6, the highest thing to stand on there before the key; a
+   * tower on a pad weighs it down). A 2-tower's top jumps to feet 11.7, a 3-tower's to 10.8: the
+   * ledge is at 10. (A 4-tower, from 4 players, would top at 9.9: computed, not built; the sheet's
+   * accepted list.)
    */
-  "an early hit, then a tower on the barbell": (n) => {
+  "the barbell dropped on purpose, then a tower on it": (n) => {
     const l = line(n);
     const fs = friends(n);
+    const anchor = l[1]!;
     // Ruben is the base; the friends climb from the cap, the nearest first.
     const tower: Role[] = ["R", ...[...fs].reverse()].slice(0, Math.min(n, 3)) as Role[];
     const top = tower[tower.length - 1]!;
     const floor = (k: number) => 42.3 + 0.9 * (n - 2 - k);
+    const ps = catapulte(n);
     const phases: Phase[] = [
       ...relais(n),
       ...marchepied(n),
-      { name: "F0 to the corridor's end, the others behind", do: Object.fromEntries(l.map((r, k) => [r, inCorridor(ANCHOR - 0.9 * k)])), until: cond.near("F0", ANCHOR, 0.15), timeout: 10 },
-      { name: "F0 hops under k: the barbell drops onto the empty seesaw", do: { F0: hop() }, until: (w) => w.props.active === "B", timeout: 3 },
+      ps[0]!,
+      { name: "F0 back onto the cap", do: { F0: jumpTo(ON_CAP, { holdFor: 0.06 }) }, until: cond.all(cond.near("F0", ON_CAP, 0.1), (w) => body(w, "F0").grounded), timeout: 3 },
+      { name: "both terminals, F0 on the cap: the barbell drops onto the empty seesaw", do: { F0: use(), [anchor]: use() }, until: (w) => w.props.signals.get("barre") === true, timeout: 3 },
       { name: "the barbell lands", do: {}, until: cond.all((w) => barbell(w).y > 15, (w) => w.bodies.every((b) => b.grounded)), timeout: 3 },
       {
         name: "the friends through the well to the staircase floor, Ruben onto the barbell",
@@ -502,22 +518,23 @@ export const recoveries: Record<string, CoopSolution> = {
   },
 
   /**
-   * F0 jumps down into the well from under the switch k: the barbell drops onto the empty seesaw
-   * and is spent (a single barbell). The team restarts (R held: one player at 2, half the team from
-   * 3) and plays the level again; the wall restarts with it.
+   * F0 presses the pad's terminal from the cap (his feet on the cap, not on the pad), together with
+   * his neighbour: the barbell drops onto the empty seesaw and is spent (a single barbell). The team
+   * restarts (R held: one player at 2, half the team from 3) and plays the level again; the wall
+   * restarts with it.
    */
-  "the barbell dropped too early": (n) => [
-    ...relais(n),
-    ...marchepied(n),
-    {
-      name: "3. F0 runs to the corridor's end and jumps under the switch: the barbell drops for nothing",
-      do: { F0: seq(walk(37.4, never), hop()), ...Object.fromEntries(queue(line(n).slice(1), 35.5).map(([r, x]) => [r, inCorridor(x)])) },
-      until: (w) => w.props.active === "B",
-      timeout: 10,
-    },
-    { name: "3. « Une seule barre ! »: everyone holds R, the level restarts", do: { "*": () => holdRestart() }, until: (w) => w.attempt === 2, timeout: 4 },
-    ...solution(n),
-  ],
+  "the barbell dropped from the cap": (n) => {
+    const ps = catapulte(n);
+    return [
+      ...relais(n),
+      ...marchepied(n),
+      ps[0]!,
+      { name: "3. F0 steps back onto the cap", do: { F0: jumpTo(ON_CAP, { holdFor: 0.06 }) }, until: cond.all(cond.near("F0", ON_CAP, 0.1), (w) => body(w, "F0").grounded), timeout: 3 },
+      { name: "3. both press ↓, F0 on the cap: the barbell drops for nothing", do: { F0: use(), [line(n)[1]!]: use() }, until: cond.all((w) => barbell(w).y > 15, (w) => w.bodies.every((b) => b.grounded)), timeout: 4 },
+      { name: "3. « Une seule barre ! »: everyone holds R, the level restarts", do: { "*": () => holdRestart() }, until: (w) => w.attempt === 2, timeout: 4 },
+      ...solution(n),
+    ];
+  },
 
   /**
    * The countdown with F0 late (0.6 s after the others): S1 goes from under him and he drops to the
@@ -529,11 +546,11 @@ export const recoveries: Record<string, CoopSolution> = {
     ...marchepied(n),
     ...catapulte(n),
     ...toStaircase(n),
-    { name: "4. the countdown, F0 0.6 s late", do: { "*": () => hop(), F0: seq(wait(0.6), hop()) }, until: cond.all((w) => w.props.active === "A", (w) => w.bodies.every((b) => b.grounded), timer(1.5)), timeout: 4 },
+    { name: "4. the countdown, F0 0.6 s late", do: { "*": () => hop(), F0: seq(wait(0.6), hop()) }, until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded), timer(1.5)), timeout: 4 },
     {
       name: "4. Ruben jumps again on S2h, under the switch: S2 goes, the others drop back onto S1",
       do: { R: hop() },
-      until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded), (w) => w.bodies.every((b) => b.y + b.height > 13.5)),
+      until: cond.all((w) => w.props.active === "A", (w) => w.bodies.every((b) => b.grounded), (w) => w.bodies.every((b) => b.y + b.height > 13.5)),
       timeout: 4,
     },
     ...rejoinS1(n),

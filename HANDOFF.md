@@ -1288,6 +1288,34 @@ through a skeptic, then integrated):
 - Open: coop06 (above); the wall bob (still open, not touched); coop07 is the shortest level of the
   campaign so far at 2 players.
 
+M5 wave C, coop09 « Les Partiels » (2026-11-28; designed on `bc2eacf`, criticised, fixed, put through
+a skeptic, fixed again; not integrated yet, its commits are on its worktree's branch):
+
+- The level: five known sequences chased by a DEADLINE wall from the left (it waits 3 s while the
+  camera shows the route, then 1.1 cells/s at every size, as fast as a 60 s replay allows): the relay
+  (plates), the PC tower, the catapult (La Salle's barbell and seesaw, released from two `together`
+  terminals), the A/B staircase on one « 3, 2, 1, saute ! », the fragile bridge with Ruben hauled
+  out of its pit. Ruben spawns at the back (`rubenSpawnsLeft`). 88 x 21. Sheet:
+  `docs/coop-levels/coop09.md`; tests: `coop09Partiels.test.ts`.
+- Engine and client (earlier commits of this lane; only act in a level with a deadline or
+  `rubenSpawnsLeft`): `levelFormat.ts` `rubenSpawnsLeft` and the `deadline` field, `world.ts`
+  deadline stats (`CoopStats.deadline`, `lastIn`, `lastInMargin`; bookkeeping, not hashed), titles
+  « Le Redoublant », `bots.ts` `paced()`, client `deadlineCue.ts`, the camera's zoom floor, the HUD
+  countdown. rope.ts and coopController.ts untouched. At integration: bump `COOP_PROTOCOL_VERSION`
+  (a level is added).
+- The skeptic's refutation (medium) and what came of it: the hitter's jump into a switch over the
+  corridor's end put the single barbell on his own head from half the cell the sign sent him to, on
+  the move, with a tap of →, or pulled by the rope (a restart each time), and a jump before the
+  flyer was set dropped it for nothing. The switch went: the barbell's gate opens when the anchor and
+  the flyer press ↓ at their terminals within 1 s; only a body clear of the barbell's column reaches
+  the anchor's terminal. Every standing spot gives the key or nothing, either partner may press up to
+  0.9 s early or late (2-5 players, pinned). Also: beat 5 under 10 s at 5 players (door 3 cells
+  nearer), two signs moved, the wall's per-size derivation written down (unchanged 1.1).
+- Bot times (2 / 3 / 4 / 5 players): 23.8 / 26.3 / 29.1 / 31.4 s. 8 shortcuts and 3 recoveries.
+- Open (sheet, "Open"): an anchor who runs on past his terminal after pressing walks under the
+  falling barbell; the flyer pressing from the cap drops it for nothing; the terminals, moved signs
+  and door are unchecked on screen (no port that wave).
+
 Status at the end of M4 (2026-11-26):
 
 - Done: step B is wired into the online screen (opt-in, `?predict=1`; step A stays the default because the
