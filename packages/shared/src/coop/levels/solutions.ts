@@ -17,6 +17,7 @@ import { shortcuts as coop02Shortcuts, solution as coop02Solution } from "./coop
 import { shortcuts as coop03Shortcuts, solution as coop03Solution } from "./coop03.solution";
 import { recoveries as coop04Recoveries, shortcuts as coop04Shortcuts, solution as coop04Solution } from "./coop04.solution";
 import { shortcuts as coop05Shortcuts, solution as coop05Solution } from "./coop05.solution";
+import { recoveries as coop06Recoveries, shortcuts as coop06Shortcuts, solution as coop06Solution } from "./coop06.solution";
 import { recoveries as coop07Recoveries, shortcuts as coop07Shortcuts, solution as coop07Solution } from "./coop07.solution";
 
 export interface LevelSolutions {
@@ -31,5 +32,6 @@ export const COOP_SOLUTIONS: Record<string, LevelSolutions> = {
   coop03: { solution: coop03Solution, shortcuts: coop03Shortcuts },
   coop04: { solution: coop04Solution, shortcuts: coop04Shortcuts, recoveries: coop04Recoveries },
   coop05: { solution: coop05Solution, shortcuts: coop05Shortcuts },
+  coop06: { solution: coop06Solution, shortcuts: coop06Shortcuts, recoveries: coop06Recoveries },
   coop07: { solution: coop07Solution, shortcuts: coop07Shortcuts, recoveries: coop07Recoveries },
 };
