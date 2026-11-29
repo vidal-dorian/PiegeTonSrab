@@ -1,0 +1,408 @@
+/**
+ * Bot solution of "Soutenance 3/3 · La démo" (coop10c.ts), the ways round it that must fail, and the
+ * mistakes the team comes back from. Roles: R is Ruben, F0..F3 the friends in seat order; F0 walks in
+ * front (on the right) and Ruben at the back (the level's `rubenSpawnsLeft`). Map, beats and windows:
+ * docs/coop-levels/coop10c.md.
+ */
+import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, use, wait, walk, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { COOP_DT } from "../coopTuning";
+import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
+import type { CoopWorld } from "../world";
+
+const body = (w: CoopWorld, r: Role) => w.bodies[roleIndex(r, w.bodies.length)]!;
+const never = { jump: "never" as const };
+/** Front to back: F0 leads, Ruben last. */
+const line = (n: number): Role[] => [...friends(n), "R"];
+const allNear = (spots: Array<[Role, number]>, tol = 0.3) => cond.all(...spots.map(([r, x]) => cond.near(r, x, tol)));
+const goTo = (spots: Array<[Role, number]>, o: Parameters<typeof walk>[1] = never): Phase["do"] => Object.fromEntries(spots.map(([r, x]) => [r, walk(x, o)]));
+/** Front to back from x (the front on the right), spaced by gap. */
+const queue = (roles: Role[], x: number, gap = 1.0): Array<[Role, number]> => roles.map((r, k) => [r, x - gap * k]);
+export const feetOf = (w: CoopWorld, r: Role) => body(w, r).y + body(w, r).height;
+
+/** A full jump straight up; done once landed again. */
+export function hop(holdSteps = 50): Goal {
+  let air = 0;
+  return {
+    label: "hop",
+    step(c) {
+      if (!c.w.bodies[c.i]!.grounded) air++;
+      if (c.t === 0) return BIT_JUMP | BIT_JUMP_PRESS;
+      return c.t < holdSteps ? BIT_JUMP : 0;
+    },
+    done: (c) => air > 2 && c.w.bodies[c.i]!.grounded,
+  };
+}
+
+// --- Beat 1: le sas ----------------------------------------------------------------------------
+/** The airlock: the B wall z at x 8, the switch w over x 10, the A wall a at x 15. F0 against a, Ruben under w. */
+const SAS_FRONT = 14.55;
+const UNDER_W = 10.5;
+
+function sas(n: number): Phase[] {
+  const spots: Array<[Role, number]> = [...queue(friends(n), SAS_FRONT), ["R", UNDER_W]];
+  return [
+    { name: "1. everyone into the airlock, Ruben at its back under the switch", do: goTo(spots), until: allNear(spots, 0.25), timeout: 10 },
+    {
+      name: "1. Ruben jumps into the switch (A to B): the wall a goes, z shuts behind",
+      do: { R: hop() },
+      until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded)),
+      timeout: 3,
+    },
+  ];
+}
+
+// --- Beat 2: l'escalier -----------------------------------------------------------------------
+/** The approach (floor top 16, x 27-32), S1 (B, x 33-38, top 14), the switch s over x 33, S2h (A, x 33-34, top 13), S2 (A, x 35-38, top 12), the bridge (A, x 39-45, top 12). */
+const UNDER_S = 33.5;
+const CLIMB_FROM = 32.4;
+/** Seat order on S1, left to right: Ruben under the switch, then his neighbour... F0 at the right. */
+const s1Spots = (n: number) => queue([...line(n)].reverse(), UNDER_S, -1.0).reverse() as Array<[Role, number]>;
+
+/** Through the airlock and along the corridor to the staircase, then up onto S1 one by one (Ruben last, under the switch). */
+function toStaircase(n: number): Phase[] {
+  const l = line(n);
+  const approach = queue(l, 31.6);
+  const spots = s1Spots(n);
+  const phases: Phase[] = [{ name: "2. through the airlock and along the corridor to the staircase", do: goTo(approach), until: allNear(approach, 0.3), timeout: 12 }];
+  // S1 fills from its left end: each one hops up at x 33.5 and the ones already up shuffle right
+  // (a friend already far right would hold the next climber back by the rope).
+  l.forEach((r, k) => {
+    const up: Array<[Role, number]> = spots.slice(0, k + 1).map(([q, x]) => [q, x - 1.0 * (n - 1 - k)]);
+    const behind: Phase["do"] = goTo(queue(l.slice(k + 1), CLIMB_FROM - 0.9));
+    phases.push({
+      name: `2. ${r} up onto S1`,
+      do: { ...behind, ...goTo(up.slice(0, k)), [r]: seq(walk(CLIMB_FROM, { ...never, tol: 0.15 }), jumpTo(UNDER_S, { rise: 0.15 }), walk(UNDER_S, { ...never, tol: 0.1 })) },
+      until: cond.all(cond.standsAbove(r, 14), allNear(up, 0.15)),
+      timeout: 6,
+    });
+  });
+  return phases;
+}
+
+/** « 3, 2, 1, saute ! »: everyone on S1 jumps at once; Ruben's head (under the switch) hits it. */
+function countdown(): Phase[] {
+  return [
+    {
+      name: "2. « 3, 2, 1, saute ! »: everyone jumps, Ruben's head hits the switch: S1 goes, S2 appears under them",
+      do: { "*": () => hop() },
+      until: cond.all((w) => w.props.active === "A", cond.allAbove(13)),
+      timeout: 4,
+    },
+  ];
+}
+
+function escalier(n: number): Phase[] {
+  return [...toStaircase(n), ...countdown()];
+}
+
+// --- Beat 3: la démo -------------------------------------------------------------------------
+/** The trap question's grille g (x 58) and its terminal q (x 53-54): F0 against g, the back of the line on q. */
+const AT_GRILLE = 57.55;
+/** The furthest right Ruben's centre touches q from (its box ends at 55). */
+const ON_Q = 54.4;
+/** The jury's terminal j (x 64-65) and the projector plate p (x 69-72). */
+const AT_JURY = 65.6;
+const plateSpots = (n: number): Array<[Role, number]> => queue(friends(n), 69.5 + (n - 2));
+
+function toQuestion(n: number): Phase[] {
+  const spots = queue(line(n), AT_GRILLE, 0.95).map(([r, x]): [Role, number] => [r, r === "R" ? Math.min(x, ON_Q) : x]);
+  return [{ name: "3. off the staircase, over the bridge, along the tunnel to the trap question", do: goTo(spots, {}), until: allNear(spots, 0.3), timeout: 12 }];
+}
+
+function question(): Phase[] {
+  return [{ name: "3. Ruben prompts « Garde la grille fermée »: Claude does the opposite, the grille opens", do: { R: use() }, until: cond.gateOpen("g"), timeout: 2 }];
+}
+
+function toJury(n: number): Phase[] {
+  const spots: Array<[Role, number]> = [...plateSpots(n), ["R", AT_JURY]];
+  return [
+    {
+      name: "3. into the jury room: Ruben stops at the jury's terminal, the friends walk on onto the projector plate",
+      do: goTo(spots),
+      until: cond.all(allNear(spots, 0.3), cond.plateActive("p")),
+      timeout: 10,
+    },
+  ];
+}
+
+function demo(): Phase[] {
+  return [
+    { name: "3. Ruben prompts « Lance la démo »: for once it works, the grille e opens", do: { R: use() }, until: cond.gateOpen("e"), timeout: 2 },
+    { name: "3. F0 takes the key, opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
+  ];
+}
+
+function laDemo(n: number): Phase[] {
+  return [...toQuestion(n), ...question(), ...toJury(n), ...demo()];
+}
+
+export const solution: CoopSolution = (n) => [...sas(n), ...escalier(n), ...laDemo(n)];
+
+/** The solution's pieces, for probes and tests (timing sweeps, idle poses). */
+export const parts = { sas, toStaircase, countdown, toQuestion, question, toJury, demo };
+
+// --- Shortcuts that must fail -----------------------------------------------------------------
+
+// Each one plays the solution up to the beat it tries to skip, then the attempt (the phase named
+// "ATTEMPT", which must fail), then what would finish the level had the attempt worked.
+
+/** True once the phase has run for `s` seconds (a fresh timer per call). */
+function timer(s: number): (w: CoopWorld) => boolean {
+  let t0 = -1;
+  return (w) => {
+    if (t0 < 0) t0 = w.tick;
+    return w.tick - t0 >= Math.round(s / COOP_DT);
+  };
+}
+
+/** Run towards x and jump once the centre passes xJump, steering to x; done once landed again. */
+function runJump(xJump: number, x: number): Goal {
+  let air = 0;
+  let pressed = -1;
+  return {
+    label: `run and jump at ${xJump} to ${x}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (pressed >= 0 && !b.grounded) air++;
+      const dir = Math.abs(x - b.cx) > 0.1 ? (x > b.cx ? BIT_RIGHT : BIT_LEFT) : 0;
+      if (pressed < 0 && (x > b.cx ? b.cx >= xJump : b.cx <= xJump)) {
+        pressed = c.t;
+        return dir | BIT_JUMP | BIT_JUMP_PRESS;
+      }
+      return dir | (pressed >= 0 && c.t - pressed < 50 ? BIT_JUMP : 0);
+    },
+    done: (c) => air > 3 && c.w.bodies[c.i]!.grounded,
+  };
+}
+
+/** Climb onto `base` (a tower), the others idle. */
+function climb(r: Role, base: Role, side?: -1 | 1): Phase {
+  return { name: `${r} climbs onto ${base}`, do: { [r]: mount(base, side ? { side } : {}) }, until: cond.on(r, base), timeout: 10 };
+}
+
+/** Walk towards x pressing ↓ at every step it touches a terminal (a press as early as it can be). */
+function dashAndPress(x: number): Goal {
+  const w0 = walk(x, { ...never, tol: 0.1 });
+  return {
+    label: `dash to ${x} pressing ↓`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      const onTerminal = c.w.props.terminals.some((t) => b.x < t.thing.x + t.thing.w && t.thing.x < b.x + b.width);
+      return w0.step(c) | (onTerminal && c.t % 2 === 0 ? BIT_DOWN | BIT_DOWN_PRESS : 0);
+    },
+  };
+}
+
+/**
+ * The friends in the gap between the jury's terminal and the plate (up to its left edge, 69); from
+ * 5 players the front one stands on the plate's left end, alone (1 of W-2 = 4).
+ */
+const shortOfPlate = (n: number): Array<[Role, number]> => queue(friends(n), 68.4 + (n >= 5 ? 0.9 : 0), 0.9);
+/** The friends just onto the bridge (x 39-45), within rope of Ruben on S2h (x 34.6). */
+const onBridge = (n: number): Array<[Role, number]> => queue(friends(n), 39.4 + 0.95 * (n - 2), 0.95);
+
+/** The level after the trap question, as the solution plays it. */
+const fromJury = (n: number): Phase[] => [...toJury(n), ...demo()];
+/** Everything up to the trap question's grille, opened. */
+const upToJury = (n: number): Phase[] => [...sas(n), ...escalier(n), ...toQuestion(n), ...question()];
+
+export const shortcuts: Record<string, CoopSolution> = {
+  /** Beat 2 without the countdown: from S1 (B) the best running jump for the tunnel (2 higher, 7 cells on). */
+  "a jump from S1 straight to the tunnel": (n) => [
+    ...sas(n),
+    ...toStaircase(n),
+    { name: "ATTEMPT: F0 runs along S1 and leaps for the tunnel", do: { F0: seq(walk(37, never), runJump(38.4, 47)) }, until: cond.all(cond.standsAbove("F0", 12), (w) => body(w, "F0").cx > 46), timeout: 4 },
+  ],
+
+  /** The same from a friend's head on S1 (a 2-tower: the roof over S1 caps the top's jump). */
+  "a 2-tower on S1 to the tunnel": (n) => {
+    // F0 (S1's right end) is the base, his neighbour the top; at 2 players (Ruben, who nobody
+    // stands on, is behind him) F0 leaps alone, as in the shortcut above.
+    const top: Role = n === 2 ? "F0" : "F1";
+    const tower: Phase[] = n === 2 ? [] : [{ name: "F0 to S1's right end", do: { F0: walk(38.5, never) }, until: cond.near("F0", 38.5, 0.15), timeout: 6 }, climb("F1", "F0")];
+    return [
+      ...sas(n),
+      ...toStaircase(n),
+      ...tower,
+      { name: `ATTEMPT: ${top} leaps from S1's end (on F0's head from 3 players) for the tunnel`, do: { [top]: n === 2 ? seq(walk(37, never), runJump(38.4, 47)) : jumpTo(47) }, until: cond.all(cond.standsAbove(top, 12), (w) => body(w, top).cx > 46), timeout: 4 },
+    ];
+  },
+
+  /**
+   * Beat 2 without the countdown, from the pit under the bridge: everyone walks under S1 and drops
+   * in (floor top 18, 6 under the tunnel), Ruben is the base of the tallest tower the team has (4
+   * from 4 players: Ruben, then his neighbours in rope order), and its top jumps for the tunnel.
+   * A 4-tower's top stands at 15.3 and jumps to 12.3: 0.3 short.
+   */
+  "a tower in the pit to the tunnel": (n) => {
+    const l = line(n);
+    const inPit = queue(l, 45.5, 0.95);
+    // Ruben, then up to three friends from his neighbour on, each on the one before.
+    const tower = l.slice().reverse().slice(0, Math.min(n, 4));
+    const climbs = tower.slice(1).map((r, k) => climb(r, tower[k]!, 1));
+    const top = tower[tower.length - 1]!;
+    return [
+      ...sas(n),
+      { name: "everyone under S1 and down into the pit", do: goTo(inPit, { jump: "never", drop: true }), until: allNear(inPit, 0.3), timeout: 12 },
+      ...climbs,
+      { name: `ATTEMPT: ${top}, on top of a ${tower.length}-tower on Ruben, jumps for the tunnel`, do: { [top]: jumpTo(48) }, until: cond.all(cond.standsAbove(top, 12), (w) => body(w, top).cx > 46), timeout: 4 },
+    ];
+  },
+
+  /** Beat 3: the friends prompt the trap question themselves: « Garde la grille fermée » keeps it shut. */
+  "a friend prompts the trap question": (n) => {
+    const l = line(n);
+    const presser = l[n - 2]!;
+    // The line at the grille, Ruben's neighbour on q and Ruben behind him.
+    const spots = queue(l, AT_GRILLE, 0.95).map(([r, x]): [Role, number] => [r, r === presser ? Math.min(x, ON_Q) : r === "R" ? Math.min(x, ON_Q - 0.95) : x]);
+    const walker: Phase["do"] = presser === "F0" ? { F0: seq(use(), walk(61, never)) } : { [presser]: use(), F0: walk(61, never) };
+    return [
+      ...sas(n),
+      ...escalier(n),
+      { name: `the line at the trap question, ${presser} on q, Ruben behind him`, do: goTo(spots, {}), until: allNear(spots, 0.3), timeout: 12 },
+      { name: `ATTEMPT: ${presser} prompts « Garde la grille fermée », F0 walks on through the grille`, do: walker, until: (w) => body(w, "F0").cx > 59, timeout: 3 },
+      ...fromJury(n),
+    ];
+  },
+
+  /** Beat 3: Ruben prompts the demo with nobody on the projector plate (the friends wait in front of it): no power. */
+  "Ruben prompts the demo with the plate empty": (n) => {
+    const gap = shortOfPlate(n);
+    return [
+      ...upToJury(n),
+      { name: "Ruben at the jury's terminal, the friends short of the plate", do: { ...goTo(gap), R: walk(AT_JURY, never) }, until: cond.all(allNear([...gap, ["R", AT_JURY]], 0.3), (w) => !cond.plateActive("p")(w)), timeout: 10 },
+      { name: "ATTEMPT: Ruben prompts « Lance la démo » with the plate empty", do: { R: use() }, until: cond.gateOpen("e"), timeout: 2 },
+      ...fromJury(n),
+    ];
+  },
+
+};
+
+/**
+ * Shortcuts the bots can only set up from 3 players (coop10cDemo.test.ts plays them at 3-5): at 2
+ * players Ruben at the jury's terminal drags the only friend onto the plate by the rope (3 cells
+ * from it, he cannot stand further than 5.4), which is the solution itself.
+ */
+export const bigTeamShortcuts: Record<string, CoopSolution> = {
+  /**
+   * Beat 3: Ruben weighs on the plate himself (2), with the friends but two (W-2 with him), then
+   * dashes to the jury's terminal pressing ↓ from the first step he touches it. The plate holds
+   * 0.15 s after he leaves it; its left edge is 3 cells from the terminal (2.2 cells of running).
+   */
+  "Ruben holds the plate and dashes to the terminal": (n) => {
+    const fs = friends(n);
+    // F0 off the plate against e (its right end is 73, e is at 74); his followers on the plate's
+    // right part; Ruben on its left end.
+    const onPlate = queue(fs.slice(1), 72.2, 0.9);
+    const offPlate = (w: CoopWorld) => body(w, "F0").x >= 73.02;
+    return [
+      ...upToJury(n),
+      {
+        name: "into the jury room: Ruben on the plate's left end, F0 off it against e, the others on it",
+        do: { ...goTo(onPlate), F0: walk(73.56, { ...never, tol: 0.06 }), R: walk(69.5, never) },
+        until: cond.all(allNear([...onPlate, ["R", 69.5]], 0.25), offPlate, (w) => body(w, "F0").grounded, cond.plateActive("p")),
+        timeout: 10,
+      },
+      {
+        name: "ATTEMPT: Ruben dashes left to the jury's terminal, pressing ↓ as soon as he touches it (F0 braces against e)",
+        do: { R: dashAndPress(65.2), F0: hold(1) },
+        until: cond.gateOpen("e"),
+        timeout: 2,
+      },
+      ...fromJury(n),
+    ];
+  },
+};
+
+// --- Recoveries: mistakes the team comes back from --------------------------------------------
+
+export const recoveries: Record<string, CoopSolution> = {
+  /**
+   * The airlock hit with Ruben still outside it: his neighbour hits w; a goes and z shuts between
+   * them (the rope passes through it). He hits again (A: z goes, a is back), Ruben walks in under w
+   * and hits it himself.
+   */
+  "the airlock hit with Ruben outside": (n) => {
+    const nb = line(n)[n - 2]!;
+    const inSas: Array<[Role, number]> = [...queue(friends(n), SAS_FRONT).slice(0, n - 2), [nb, UNDER_W]];
+    return [
+      { name: "the friends into the airlock, Ruben stays outside", do: { ...goTo(inSas), R: walk(6.8, never) }, until: allNear([...inSas, ["R", 6.8]], 0.25), timeout: 10 },
+      { name: `${nb} jumps into the switch: a goes, z shuts with Ruben outside`, do: { [nb]: hop() }, until: cond.all((w) => w.props.active === "B", (w) => w.props.shelves.some((s) => s.thing.char === "z" && s.solid), timer(0.6)), timeout: 3 },
+      { name: `${nb} jumps into the switch again: z opens`, do: { [nb]: hop() }, until: cond.all((w) => w.props.active === "A", timer(0.6)), timeout: 3 },
+      { name: `${nb} makes room, Ruben walks in under the switch`, do: { [nb]: walk(UNDER_W + 1.0, never), R: walk(UNDER_W, never) }, until: allNear([[nb, UNDER_W + 1.0], ["R", UNDER_W]], 0.25), timeout: 6 },
+      ...sas(n),
+      ...escalier(n),
+      ...laDemo(n),
+    ];
+  },
+
+  /**
+   * The countdown with F0 late (0.6 s after the others): S1 goes from under him and he drops to the
+   * floor while the others land on S2. Ruben, on S2h right under the switch, jumps again: S2 goes,
+   * everyone drops back (onto S1 or the floor), and the countdown starts again.
+   */
+  "a late jumper at the countdown": (n) => [
+    ...sas(n),
+    ...toStaircase(n),
+    { name: "2. the countdown, F0 0.6 s late", do: { "*": () => hop(), F0: seq(wait(0.6), hop()) }, until: cond.all((w) => w.props.active === "A", (w) => w.bodies.every((b) => b.grounded), timer(1.5)), timeout: 4 },
+    {
+      name: "2. Ruben jumps again on S2h, under the switch: S2 goes, the others drop back onto S1",
+      do: { R: hop() },
+      until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded), (w) => w.bodies.every((b) => b.y + b.height > 13.5)),
+      timeout: 4,
+    },
+    ...rejoinS1(n),
+    ...countdown(),
+    ...laDemo(n),
+  ],
+
+  /**
+   * Ruben hops on S2h (to step up onto S2, say) once the friends are on the bridge: his head hits the
+   * switch (A to B), the bridge goes and the friends drop into the pit (floor top 18). They climb out
+   * onto the staircase's floor (2 up) and the staircase starts again.
+   */
+  "Ruben hops under the switch with the friends on the bridge": (n) => [
+    ...sas(n),
+    ...escalier(n),
+    { name: "2. the friends along S2 onto the bridge, Ruben stays on S2h", do: goTo(onBridge(n), {}), until: allNear(onBridge(n), 0.3), timeout: 8 },
+    { name: "2. Ruben hops on S2h right under the switch: B, the bridge goes, the friends drop into the pit", do: { R: seq(walk(33.6, { ...never, tol: 0.1 }), hop()) }, until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded), timer(1.0)), timeout: 4 },
+    ...rejoinS1(n),
+    ...countdown(),
+    ...laDemo(n),
+  ],
+
+  /** A friend shuts the trap question's grille again from its twin r, with Ruben still behind it: Ruben opens it from q. */
+  "a friend shuts the grille on Ruben": (n) => {
+    // The friends just through, Ruben's neighbour on r; Ruben against the grille's near side.
+    const nb = line(n)[n - 2]!;
+    const through = queue(friends(n), 59.65 + 0.95 * (n - 2), 0.95);
+    return [
+      ...upToJury(n),
+      { name: "the friends through the grille, Ruben stays at its near side", do: { ...goTo(through), R: walk(57.4, never) }, until: allNear([...through, ["R", 57.4]], 0.3), timeout: 8 },
+      { name: `${nb} prompts « Garde la grille fermée » at r: it shuts with Ruben behind it`, do: { [nb]: use() }, until: cond.all((w) => !cond.gateOpen("g")(w), timer(0.3)), timeout: 4 },
+      { name: "Ruben walks back to q", do: { R: walk(ON_Q - 0.2, never) }, until: cond.near("R", ON_Q - 0.2, 0.2), timeout: 4 },
+      ...question(),
+      ...fromJury(n),
+    ];
+  },
+
+  /** Ruben prompts the demo before every friend is on the projector plate (no power), then again once they are. */
+  "Ruben prompts the demo too early": (n) => {
+    const short = shortOfPlate(n);
+    return [
+      ...upToJury(n),
+      { name: "Ruben at the jury's terminal, the friends still short of the plate", do: { ...goTo(short), R: walk(AT_JURY, never) }, until: cond.all(allNear([...short, ["R", AT_JURY]], 0.3), (w) => !cond.plateActive("p")(w)), timeout: 10 },
+      { name: "Ruben prompts too early: no power, nothing happens", do: { R: use() }, until: cond.all(timer(0.5), (w) => !cond.gateOpen("e")(w)), timeout: 2 },
+      ...fromJury(n),
+    ];
+  },
+};
+
+/**
+ * After a failed countdown, back in B: everyone down to the approach (the ones on S1 walk off its
+ * left end, the ones in the pit or on the floor walk back under it), then up onto S1 again.
+ */
+function rejoinS1(n: number): Phase[] {
+  const approach = queue(line(n), 31.6);
+  return [{ name: "2. everyone back to the approach", do: goTo(approach, { drop: true }), until: allNear(approach, 0.3), timeout: 12 }, ...toStaircase(n).slice(1)];
+}
