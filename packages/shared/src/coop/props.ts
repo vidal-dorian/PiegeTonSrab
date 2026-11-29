@@ -336,7 +336,8 @@ export type PropEvent =
   | { kind: "exit"; body: number }
   /**
    * `unpowered`: pressed while its power link was off (nothing happened). `refused`: a friend
-   * pressed a terminal that only takes Ruben's prompts (`rubenOnly`; nothing happened).
+   * pressed a terminal that only takes Ruben's prompts (`rubenOnly`), or a press would have turned
+   * a `keepOn` terminal's link off again (nothing happened).
    */
   | { kind: "terminal"; thing: number; body: number; inverted: boolean; waiting: boolean; unpowered?: boolean; refused?: boolean }
   | { kind: "switch"; body: number; active: "A" | "B" }
@@ -352,6 +353,11 @@ export type PropEvent =
  */
 function invertsFor(term: TerminalState, isRuben: boolean): boolean {
   return isRuben && term.def.rubenOnly !== true;
+}
+
+/** What a press sets the terminal's link to (its `set`, or the opposite when inverted). */
+function setsOn(term: TerminalState, inverted: boolean): boolean {
+  return inverted ? term.def.set !== "on" : term.def.set === "on";
 }
 
 export class CoopProps {
@@ -986,7 +992,7 @@ export class CoopProps {
       }
       const term = this.terminals.find((t) => boxesTouch(b.x, b.y, b.width, b.height, t.thing.x, t.thing.y, t.thing.w, t.thing.h));
       if (term) {
-        if (term.def.rubenOnly && !b.isRuben) host.emit({ kind: "terminal", thing: term.thing.index, body: i, inverted: false, waiting: false, refused: true });
+        if (this.refuses(term, b.isRuben)) host.emit({ kind: "terminal", thing: term.thing.index, body: i, inverted: false, waiting: false, refused: true });
         else if (this.terminalPowered(term)) this.useTerminal(host, term, i, tick);
         else host.emit({ kind: "terminal", thing: term.thing.index, body: i, inverted: invertsFor(term, b.isRuben), waiting: false, unpowered: true });
         continue;
@@ -1061,9 +1067,20 @@ export class CoopProps {
     return false;
   }
 
+  /**
+   * Whether a terminal refuses this body's press: a friend's at a `rubenOnly` terminal, and at a
+   * `keepOn` terminal whose link is on, a press that would turn it off.
+   */
+  private refuses(term: TerminalState, isRuben: boolean): boolean {
+    if (term.def.rubenOnly && !isRuben) return true;
+    if (term.def.keepOn !== true) return false;
+    const k = this.latchLinks.indexOf(term.def.link);
+    return this.latches[k] === true && !setsOn(term, invertsFor(term, isRuben));
+  }
+
   private applyTerminal(term: TerminalState, inverted: boolean, body: number): void {
     const k = this.latchLinks.indexOf(term.def.link);
-    const on = inverted ? term.def.set !== "on" : term.def.set === "on";
+    const on = setsOn(term, inverted);
     // Who switched the latch, for the blame of a gate it opens.
     if (on !== this.latches[k]) (on ? this.pressedBy : this.releasedBy).set(term.def.link, body);
     this.latches[k] = on;

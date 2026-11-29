@@ -5,9 +5,12 @@
  *   (not inverted); a friend's ↓ is refused and changes nothing; without its power plate held it
  *   answers nobody. Claude's answer to Ruben there is the level's own: « Bravo Ruben, ça, c'est un
  *   bon prompt. ». Every other terminal is unchanged: Ruben's prompts are inverted.
+ * - A `keepOn` terminal (the trap question): once its link is on, a press that would turn it off is
+ *   refused, so the grille Ruben opened never shuts again between two friends tied by the rope.
  * - The level: the bots win at 2-5 players (2 players within 90 s), Ruben's trap question is
  *   inverted and his demo is not; the countdown of the staircase (Les Partiels' geometry) forgives
- *   the others jumping 0.3 s before or 0.25 s after Ruben; nothing in the level kills.
+ *   the others jumping 0.3 s before or 0.25 s after Ruben; nothing in the level kills; no wall
+ *   shuts behind the airlock's switch; the trap question's grille stays open once Ruben opened it.
  * - The shortcuts the bots can only set up from 3 players fail there.
  * - The tallest towers a team can stand in state B (the countdown and the staircase's switch skipped)
  *   do not reach the tunnel: placed by hand, their top tries every jump.
@@ -112,6 +115,56 @@ describe("the jury's terminal (rubenOnly)", () => {
   });
 });
 
+/** The trap question's terminal q (x 12-13, `keepOn`) and its grille g (x 20). */
+function trapQuestion(): CoopWorld {
+  const rows = room((set) => {
+    set(12, 9, "q");
+    set(13, 9, "q");
+    for (let y = 6; y < 10; y++) set(20, y, "g");
+  });
+  const legend: Record<string, ThingDef> = {
+    q: { kind: "terminal", prompt: "Garde la grille fermée", link: "question", set: "off", keepOn: true },
+    g: { kind: "gate", link: "question" },
+  };
+  return new CoopWorld(parseCoopLevel({ id: "t", name: "t", rows, legend }, 2), [
+    { name: "F0", isRuben: false },
+    { name: "R", isRuben: true },
+  ]);
+}
+
+describe("a keepOn terminal (the trap question)", () => {
+  it("a friend's prompt works while the link is off; once Ruben's opened the grille, a friend's is refused and it stays open", () => {
+    const w = trapQuestion();
+    w.placeBody(0, 12.1, 10 - H);
+    w.placeBody(1, 8, 10 - H);
+    // Off already: the friend's « Garde la grille fermée » is taken (nothing to change), not refused.
+    let ev = press(w, 0);
+    expect(ev.find((e) => e.kind === "terminal")).toMatchObject({ body: 0, inverted: false });
+    expect(ev.find((e) => e.kind === "terminal" && e.refused)).toBeUndefined();
+    expect(w.props.gates[0]!.open).toBe(false);
+    // Ruben's, inverted: open.
+    w.placeBody(0, 8, 10 - H);
+    w.placeBody(1, 12.1, 10 - H);
+    ev = press(w, 1);
+    expect(ev.find((e) => e.kind === "terminal")).toMatchObject({ body: 1, inverted: true });
+    expect(w.props.gates[0]!.open).toBe(true);
+    // Ruben again: on stays on, not refused.
+    ev = press(w, 1);
+    expect(ev.find((e) => e.kind === "terminal" && e.refused)).toBeUndefined();
+    expect(w.props.gates[0]!.open).toBe(true);
+    // The friend now: refused, the grille stays open (Claude's refusal names Ruben).
+    w.placeBody(1, 8, 10 - H);
+    w.placeBody(0, 12.1, 10 - H);
+    for (let k = 0; k < 5; k++) {
+      ev = press(w, 0);
+      expect(ev.find((e) => e.kind === "terminal")).toMatchObject({ body: 0, refused: true });
+    }
+    for (let s = 0; s < 60; s++) w.step([0, 0]);
+    expect(w.props.gates[0]!.open).toBe(true);
+    expect(terminalQuip("Garde la grille fermée", false, false, 0, undefined, false, { refused: true })).toMatch(/Ruben/);
+  });
+});
+
 describe("Soutenance 3/3 · La démo: the level", () => {
   it("is the campaign's level after Les Partiels, named as the plan says", () => {
     const i = COOP_LEVELS.findIndex((l) => l.id === "coop10c");
@@ -154,6 +207,25 @@ describe("Soutenance 3/3 · La démo: the level", () => {
       expect(level.things.some((t) => t.def.kind === "spikes")).toBe(false);
     }
   });
+
+  it("no wall shuts behind the airlock's switch: a friend's hit with Ruben at its back (x 6.1) leaves nothing solid between them", () => {
+    expect(coop10c.rows.some((r) => r.includes("z"))).toBe(false);
+    for (const n of [2, 5]) {
+      const nb = n - 2;
+      const phases: Phase[] = [
+        { name: "placed", do: {}, until: (w) => (w.bodies.forEach((_, i) => i !== nb && i !== n - 1 && w.placeBody(i, 14.1 - i, 16 - H)), w.placeBody(nb, 10.1, 16 - H), w.placeBody(n - 1, 5.7, 16 - H), true), timeout: 1 },
+        { name: "settle", do: {}, until: (w) => w.bodies.every((b) => b.grounded), timeout: 2 },
+        { name: "the neighbour hits w", do: { [`F${nb}`]: hop() }, until: (w) => w.props.active === "B" && w.bodies.every((b) => b.grounded), timeout: 3 },
+        { name: "idle 20 s", do: {}, until: () => false, timeout: 20 },
+      ];
+      const r = runSolution(coop10c, n, () => phases);
+      const w = r.world;
+      expect(w.props.active).toBe("B");
+      // Nothing solid in the corridor between Ruben and the switch, and the team at rest close by.
+      expect(w.props.shelves.filter((sh) => sh.solid && sh.thing.x <= 15).map((sh) => sh.thing.char)).toEqual([]);
+      expect(Math.max(...w.rope.map((l) => l.length))).toBeLessThan(5.0);
+    }
+  }, 30_000);
 
   it("the countdown forgives the others jumping 0.3 s before or 0.25 s after Ruben, not 0.5 s before or 0.35 s after", () => {
     const tryAt = (n: number, d: number): boolean => {

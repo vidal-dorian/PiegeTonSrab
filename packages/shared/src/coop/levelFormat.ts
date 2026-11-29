@@ -115,6 +115,9 @@ export type ThingDef =
    * effect inverted), instead of the generic lines. `rubenOnly`: the jury's terminal (La démo): it
    * takes only Ruben's prompt and, for once, does what it says (not inverted; `reply` is then
    * Claude's answer to his good prompt); a friend's ↓ does nothing (Claude asks for Ruben).
+   * `keepOn`: once `link` is on, a prompt there that would turn it off is refused the same way
+   * (La démo's trap question: the grille Ruben opened stays open, so it never shuts between two
+   * friends tied by the rope).
    */
   | {
       kind: "terminal";
@@ -125,6 +128,7 @@ export type ThingDef =
       power?: string;
       reply?: string;
       rubenOnly?: boolean;
+      keepOn?: boolean;
       players?: PlayersSpec;
     }
   /**

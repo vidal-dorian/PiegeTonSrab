@@ -34,16 +34,16 @@ export function hop(holdSteps = 50): Goal {
 }
 
 // --- Beat 1: le sas ----------------------------------------------------------------------------
-/** The airlock: the B wall z at x 8, the switch w over x 10, the A wall a at x 15. F0 against a, Ruben under w. */
+/** The airlock, where the team spawns: the switch w over x 10, the A wall a at x 15. F0 against a, Ruben under w. */
 const SAS_FRONT = 14.55;
 const UNDER_W = 10.5;
 
 function sas(n: number): Phase[] {
   const spots: Array<[Role, number]> = [...queue(friends(n), SAS_FRONT), ["R", UNDER_W]];
   return [
-    { name: "1. everyone into the airlock, Ruben at its back under the switch", do: goTo(spots), until: allNear(spots, 0.25), timeout: 10 },
+    { name: "1. along the airlock, Ruben at its back under the switch", do: goTo(spots), until: allNear(spots, 0.25), timeout: 10 },
     {
-      name: "1. Ruben jumps into the switch (A to B): the wall a goes, z shuts behind",
+      name: "1. Ruben jumps into the switch (A to B): the wall a goes",
       do: { R: hop() },
       until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded)),
       timeout: 3,
@@ -365,19 +365,15 @@ export const bigTeamShortcuts: Record<string, CoopSolution> = {
 
 export const recoveries: Record<string, CoopSolution> = {
   /**
-   * The airlock hit with Ruben still outside it: his neighbour hits w; a goes and z shuts between
-   * them (the rope passes through it). He hits again (A: z goes, a is back), Ruben walks in under w
-   * and hits it himself.
+   * A friend hits the airlock's switch while Ruben is still at its back (x 6.1, where La BU's B wall
+   * would have shut him out): a goes and nothing shuts between them, so everyone just walks on.
    */
-  "the airlock hit with Ruben outside": (n) => {
+  "a friend hits the switch with Ruben at the back": (n) => {
     const nb = line(n)[n - 2]!;
-    const inSas: Array<[Role, number]> = [...queue(friends(n), SAS_FRONT).slice(0, n - 2), [nb, UNDER_W]];
+    const front: Array<[Role, number]> = [...queue(friends(n), SAS_FRONT).slice(0, n - 2), [nb, UNDER_W]];
     return [
-      { name: "the friends into the airlock, Ruben stays outside", do: { ...goTo(inSas), R: walk(6.8, never) }, until: allNear([...inSas, ["R", 6.8]], 0.25), timeout: 10 },
-      { name: `${nb} jumps into the switch: a goes, z shuts with Ruben outside`, do: { [nb]: hop() }, until: cond.all((w) => w.props.active === "B", (w) => w.props.shelves.some((s) => s.thing.char === "z" && s.solid), timer(0.6)), timeout: 3 },
-      { name: `${nb} jumps into the switch again: z opens`, do: { [nb]: hop() }, until: cond.all((w) => w.props.active === "A", timer(0.6)), timeout: 3 },
-      { name: `${nb} makes room, Ruben walks in under the switch`, do: { [nb]: walk(UNDER_W + 1.0, never), R: walk(UNDER_W, never) }, until: allNear([[nb, UNDER_W + 1.0], ["R", UNDER_W]], 0.25), timeout: 6 },
-      ...sas(n),
+      { name: `the friends along the airlock, ${nb} under the switch, Ruben at the back`, do: { ...goTo(front), R: walk(6.1, never) }, until: allNear([...front, ["R", 6.1]], 0.25), timeout: 10 },
+      { name: `${nb} jumps into the switch: A to B, a goes`, do: { [nb]: hop() }, until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded)), timeout: 3 },
       ...escalier(n),
       ...laDemo(n),
     ];
@@ -405,8 +401,8 @@ export const recoveries: Record<string, CoopSolution> = {
 
   /**
    * Ruben hops on S2h (to step up onto S2, say) once the friends are on the bridge: his head hits the
-   * switch (A to B), the bridge goes and the friends drop into the pit (floor top 18). They climb out
-   * onto the staircase's floor (2 up) and the staircase starts again.
+   * switch (A to B), the bridge goes and the friends drop into the pit (floor top 19). Ruben hauls
+   * them out onto the staircase's floor (3 up) and the staircase starts again.
    */
   "Ruben hops under the switch with the friends on the bridge": (n) => [
     ...sas(n),
@@ -418,17 +414,19 @@ export const recoveries: Record<string, CoopSolution> = {
     ...laDemo(n),
   ],
 
-  /** A friend shuts the trap question's grille again from its twin r, with Ruben still behind it: Ruben opens it from q. */
-  "a friend shuts the grille on Ruben": (n) => {
-    // The friends just through, Ruben's neighbour on r; Ruben against the grille's near side.
+  /**
+   * A friend prompts the trap question again once Ruben opened it, the team on both sides of the
+   * grille: refused (`keepOn`), the grille stays open and the team walks on.
+   */
+  "a friend prompts the trap question again": (n) => {
+    // The friends but Ruben's neighbour through the grille; the neighbour back on q, Ruben behind him.
     const nb = line(n)[n - 2]!;
-    const through = queue(friends(n), 59.65 + 0.95 * (n - 2), 0.95);
+    const through = queue(friends(n).filter((r) => r !== nb), 59.65 + 0.95 * (n - 3), 0.95);
+    const spots: Array<[Role, number]> = [...through, [nb, ON_Q], ["R", ON_Q - 1.0]];
     return [
       ...upToJury(n),
-      { name: "the friends through the grille, Ruben stays at its near side", do: { ...goTo(through), R: walk(57.4, never) }, until: allNear([...through, ["R", 57.4]], 0.3), timeout: 8 },
-      { name: `${nb} prompts « Garde la grille fermée » at r: it shuts with Ruben behind it`, do: { [nb]: use() }, until: cond.all((w) => !cond.gateOpen("g")(w), timer(0.3)), timeout: 4 },
-      { name: "Ruben walks back to q", do: { R: walk(ON_Q - 0.2, never) }, until: cond.near("R", ON_Q - 0.2, 0.2), timeout: 4 },
-      ...question(),
+      { name: `the friends through the grille, ${nb} back on q, Ruben behind him`, do: goTo(spots), until: allNear(spots, 0.3), timeout: 8 },
+      { name: `${nb} prompts « Garde la grille fermée »: refused, the grille stays open`, do: { [nb]: use() }, until: cond.all(timer(0.5), cond.gateOpen("g")), timeout: 2 },
       ...fromJury(n),
     ];
   },

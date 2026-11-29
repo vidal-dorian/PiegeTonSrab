@@ -91,14 +91,20 @@ function hostChoice(c: HostChoice): HTMLElement[] {
   return [el("div", "coop-next", "Niveau suivant"), levelPicker(c.levels, c.selected, (i) => c.onSelect(i)), row];
 }
 
-/** A title list (the level's, or the campaign's), with its holders and the number that earned each. */
-function titleList(titles: ReadonlyArray<{ name: string; value: string; holders: readonly Person[] }>, none: string): HTMLElement {
-  const list = el("ul", "coop-titles");
+/**
+ * A title list (the level's, or the campaign's), with its holders and the number that earned each.
+ * `compact` (the campaign's recap, ten titles): the number on the holders' line, not under it.
+ */
+function titleList(titles: ReadonlyArray<{ name: string; value: string; holders: readonly Person[] }>, none: string, compact = false): HTMLElement {
+  const list = el("ul", compact ? "coop-titles coop-titles-compact" : "coop-titles");
   for (const t of titles) {
     const li = el("li");
     const holders = el("span", "coop-title-holders");
     for (const h of t.holders) holders.append(namePill(h.name, h.color));
-    li.append(el("span", "coop-title-name", t.name), holders, el("span", "coop-title-value", t.value));
+    const value = el("span", "coop-title-value", t.value);
+    if (compact) holders.append(value);
+    li.append(el("span", "coop-title-name", t.name), holders);
+    if (!compact) li.append(value);
     list.append(li);
   }
   if (titles.length === 0) list.append(el("li", "coop-title-none", none));
@@ -151,7 +157,7 @@ export class CoopClearedScreen {
       li.append(el("span", "coop-finale-level", row.label), el("span", "coop-finale-score", recapLevelText(row)));
       levels.append(li);
     }
-    const titles = titleList(view.titles, "Aucun titre de tout le semestre : un sans-faute.");
+    const titles = titleList(view.titles, "Aucun titre de tout le semestre : un sans-faute.", true);
     // Two columns on a wide screen: the levels, then the semester's titles.
     const left = el("div", "coop-finale-col");
     left.append(el("div", "coop-next", "Les niveaux"), levels);

@@ -343,6 +343,11 @@
 .coop-finale-levels li { display: contents; }
 .coop-finale-level { font-weight: 600; }
 .coop-finale-score { text-align: right; opacity: 0.8; white-space: nowrap; }
+/* Ten titles on 1280 x 720 with the button in view: each on one line, its number after the holders. */
+.coop-titles-compact { gap: 5px 12px; }
+.coop-titles-compact .coop-title-name { font-size: 15px; }
+.coop-titles-compact .coop-title-holders { align-items: center; gap: 4px 5px; }
+.coop-titles-compact .coop-title-value { grid-column: auto; margin: 0 0 0 3px; }
 
 /* The lobby's "Réactivité" setting: a dashed note box, three small choices, a hint line. */
 .coop-reactivity {
