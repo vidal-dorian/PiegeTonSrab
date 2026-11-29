@@ -221,6 +221,7 @@ closed and accepted, deadly moments, Ruben's moment, communication moment.
 | 6 | Le RU | [coop06.md](coop-levels/coop06.md) |
 | 7 | La BU | [coop07.md](coop-levels/coop07.md) |
 | 8 | Le Prompt | [coop08.md](coop-levels/coop08.md) |
+| 9 | Les Partiels | [coop09.md](coop-levels/coop09.md) |
 
 ### What the designers of Le RU and Le Prompt returned (M5 wave C, 2026-11-28)
 

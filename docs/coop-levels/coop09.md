@@ -304,7 +304,14 @@ Each shortcut in `coop09.solution.ts` plays the solution up to the beat it tries
   (4.8 over 4; computed, not built by the bots). Only he is up; the others still need the PC tower or a 4-cell haul each (1.6 s, Ruben
   3.3 s). Slower than pushing the PC tower (2.2 s) and hopping.
 - **A 4-tower on the cap (4-5 players)** tops at 10.3, a 3-tower anywhere in the well at 11.2 or
-  lower: short of the ledge (10). (The 4-tower on the spent barbell, 9.9 by arithmetic, is gone with
+  lower: short of the ledge (10).
+- **A 5-tower on the cap (5 players only).** Found by wave D's skeptic (probe
+  `waveD/coop09/verify-probes/me/tower5e.mts`, `WATCH=1 DL=1 RISE=0 TX=37.0`): Ruben on the cap (feet 16),
+  F3 climbs on him, F2 on F3 from the floor, then F1 and F0 jump on in the coyote time from the corridor's
+  end, in rope order. F0's jump reaches feet 9.40 against the ledge's 10 and he takes the key with no
+  catapult. Accepted: it needs all five players stacked in that exact order with two coyote-time jumps
+  under the wall, and it is slower than the catapult (the key at 20.7 s against about 15 s in the
+  solution; the wall's least margin 9.1 s). A team that finds it has earned it. (The 4-tower on the spent barbell, 9.9 by arithmetic, is gone with
   the single use: the barbell is back on its rack 1.5 s after a drop.)
 - **Ruben for the barbell (3+ players).** With the line reordered so that Ruben walks the corridor
   ahead of the anchor, Ruben running off its end and jumping in the coyote time lands on the raised

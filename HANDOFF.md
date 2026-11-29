@@ -1345,6 +1345,33 @@ not integrated yet, its commits are on `worktree-wf_dc380978-85a-3`):
   768 swings never latch the lid before the key; 1200 more random runs, no death. Browser on port
   5910: the terminals, a hurried miss and the re-arm, no console error. Sheet: "Probes", "Open".
 
+M5 wave D (2026-11-29; integrated on `nouveau-jeu` by hand, the agents' weekly limit having stopped
+the wave):
+
+- coop09 « Les Partiels »: **in** (fast-forward to `508ba42`, then this entry). The third skeptic
+  (wave D) confirmed every earlier fix (all the earlier probes byte-identical, catapult presses up to
+  1.0 s apart, the countdown forgiving 0.25-0.45 s, 516 natural poses at rest, 320 random runs, race
+  mode unchanged) and refuted on one point: **a 5-tower on the cap gets the key at 5 players**
+  (feet 9.40 against the ledge's 10). It is **accepted**, written in the sheet's "Accepted" with its
+  numbers: five players stacked in rope order with two coyote-time jumps under the wall, and slower
+  than the catapult (the key at 20.7 s against about 15 s). That acceptance is a design call made
+  without a new skeptic; if Dorian wants it closed, it is a small map change for the next wave.
+- `COOP_PROTOCOL_VERSION` 10 -> 11 (a level and the crate `rack` field). `docs/coop-levels.md`
+  lists Les Partiels in its level table.
+- **Not integrated, waiting for the agents' limit to reset (2026-12-03):**
+  - coop10a « Soutenance 1/3 · La montée », branch `worktree-wf_d51aafcc-c6f-2` (`9ca3d1b`,
+    `1915431`, `7bde332`, on `8c98006`): a stairwell with a freight lift under a hatch only Ruben
+    breaks. Its critic found one minor problem (bodies fall through the freight lift into the pocket
+    under it in about 6.5 % of random runs at the lift, always recovered in tests) and four nits (the
+    heavy hatch shows its "about to give" frame under a friend who can never break it; no catch pit
+    with a kill line although the brief lists one; `heaviestOn` sits between `loneWeightOn` and its
+    JSDoc in props.ts; shared docs and protocol left for integration). Its fixer and skeptic never ran.
+  - coop10b « Soutenance 2/3 · Les questions du jury », branch `worktree-wf_d51aafcc-c6f-3`
+    (`dbf7493`, `ba49db4`, WIP `dad2417`, on `8c98006`): pans that wait for a hopping rider, a
+    3-wide fast pan, shortcuts and recoveries begun. No critic or skeptic yet.
+  - Both branches are local only (plus git bundles in the session scratchpad); the container is
+    ephemeral.
+
 Status at the end of M4 (2026-11-26):
 
 - Done: step B is wired into the online screen (opt-in, `?predict=1`; step A stays the default because the
