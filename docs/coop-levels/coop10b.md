@@ -70,10 +70,12 @@ hauls the others up. Nothing kills in this level.
 | `D` | door | x 9, rows 7-8 | |
 
 Signs (French): over the start room « Question 1 : » « il pèse combien, votre projet ? », under its
-floor « Ruben pousse comme deux »; over the crawl « Question 2 : » « et Ruben, il passe comment ? »,
-under the pit « Ruben pèse autant que le projet »; at the top « Question 3 : ça vole haut ? », over
-the shaft « Une seule question ! », under the crawl « Au bout : saute dans le bloc / quand Ruben dit
-« Vas-y ! » / puis ne bouge plus », under the seesaw « Ruben : pas de saut, tiens ← ».
+floor « Ruben pousse comme deux » and, beside pan r's pit, « Question 2 : » « et Ruben, il passe
+comment ? » « Ruben pèse autant que le projet »; in the jury's room « Question 3 : ça vole haut ? »
+and « Une seule question ! »; under the crawl, right of the pit, « Au bout : saute dans le bloc /
+quand Ruben dit « Vas-y ! » / puis ne bouge plus » and « Ruben : pas de saut, tiens ← ». The pans
+are drawn without the beam and ropes of La Salle's pulley (they are set in floors, under ceilings):
+each shows its weight counter.
 
 ## Beats and the exact solution (bots)
 
@@ -270,6 +272,12 @@ the crawl and under the seesaw). Before it, beat 2's order: « F0, monte sur le 
   `seesawPose`, the fulcrum in `thingViews.ts`): the whole plank (pads and cap) rests `sink` (0 to 1)
   under its row's top, drawn there. A format problem when outside [0, 1). Tests: `coop10bJury.test.ts`
   ("seesaw `sink`"), `thingLayout.test.ts` ("a seesaw with `sink` is drawn that much lower").
+- **Balance drawing** (client `thingLayout.ts` `balanceRig().open`, `thingViews.ts`): when terrain
+  cuts the rope of both pans between the beam and the pan (pans set in floors under ceilings), no
+  beam and no ropes are drawn, only the pans and their counters; the first screenshots had the ropes
+  running through the desk. La Salle's pulley (one rope down a shaft beside a wall) is unchanged.
+  Test: `thingLayout.test.ts` ("pans set in a floor under a ceiling get no beam or ropes", with every
+  other level's balance still open).
 - Only coop10b uses the three options: every other level's behaviour and snapshot is unchanged
   (`check-coop-level --all`, `check-level --all`, the golden test).
 
