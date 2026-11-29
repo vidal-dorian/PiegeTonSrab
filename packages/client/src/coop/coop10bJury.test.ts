@@ -1,0 +1,203 @@
+/**
+ * Les questions du jury (coop10b): the pan options it adds and the numbers its sheet relies on
+ * (docs/coop-levels/coop10b.md).
+ * - Pan `hover`: a body in the air just over the pan still weighs on it, so a rider hopping on a
+ *   tied balance does not let it rise under him (without the option it does: the "ratchet").
+ * - Pan `speed`: the balance moves at that many cells/s instead of PROPS.panSpeed.
+ * - Ruben alone on pan r ties the project: the pan drops him 4 into its pit and the project rises
+ *   back; hopping and leaning right in many rhythms (the friends idle) he never reaches the crawl.
+ *   With F0 on the project the bridge holds him.
+ * - The shot: Ruben lands on the desk at 2-5 players with every link under 5 during it; the rope
+ *   never goes past its stop in the whole run. A miss fires once, the question bounces under 2 and
+ *   everything comes to rest.
+ */
+import { describe, expect, it } from "vitest";
+import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
+import { roleOf, runSolution, type CoopSolution, type Phase } from "@game/shared/coop/bots";
+import { coop10b } from "../../../shared/src/coop/levels/coop10b";
+import { recoveries, solution } from "../../../shared/src/coop/levels/coop10b.solution";
+
+const sec = (s: number) => Math.round(s / COOP_DT);
+const H = 0.9;
+type PanOptions = Partial<Extract<ThingDef, { kind: "pan" }>>;
+
+/** A closed 32 x 14 room, floor top 12; pans l (x 8-9) and r (x 11-12) on row 8 with 3 free rows under them. */
+function balanceRoom(right: PanOptions): CoopWorld {
+  const g: string[][] = Array.from({ length: 14 }, (_, y) => Array.from({ length: 32 }, (_, x) => (y === 0 || y >= 12 || x === 0 || x === 31 ? "#" : ".")));
+  g[11]![2] = "S";
+  g[8]![8] = g[8]![9] = "l";
+  g[8]![11] = g[8]![12] = "r";
+  const def: CoopLevelDef = {
+    id: "t",
+    name: "t",
+    rows: g.map((r) => r.join("")),
+    legend: { l: { kind: "pan", balance: "b" }, r: { kind: "pan", balance: "b", ...right } },
+  };
+  return new CoopWorld(parseCoopLevel(def, 3), [0, 1, 2].map((i) => ({ name: `P${i}`, isRuben: i === 2 })));
+}
+
+/** Two friends on pan l, Ruben (weight 2) on pan r: a tie. Ruben hops on the spot for 4 s; the pan offsets seen. */
+function hopOnTie(right: PanOptions): { min: number; max: number } {
+  const w = balanceRoom(right);
+  w.placeBody(0, 8.05, 8 - H);
+  w.placeBody(1, 9.05, 8 - H);
+  w.placeBody(2, 11.55, 8 - H);
+  for (let s = 0; s < sec(1); s++) w.step([]);
+  const b = w.props.balances[0]!;
+  expect(b.offset).toBe(0);
+  let min = 0;
+  let max = 0;
+  for (let s = 0; s < sec(4); s++) {
+    const t = s % sec(0.7);
+    w.step([0, 0, t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : t < sec(0.3) ? BIT_JUMP : 0]);
+    min = Math.min(min, b.offset);
+    max = Math.max(max, b.offset);
+  }
+  return { min, max };
+}
+
+describe("pan options", () => {
+  it("`hover`: a rider hopping on a tied balance keeps weighing on it; without it the pan rises under him", () => {
+    expect(hopOnTie({ hover: true })).toEqual({ min: 0, max: 0 });
+    expect(hopOnTie({}).max).toBeGreaterThan(0.5); // pan l (the friends) goes down while Ruben is in the air
+  });
+
+  it("`speed`: the balance runs its travel at that speed", () => {
+    const ticks = (right: PanOptions) => {
+      const w = balanceRoom(right);
+      w.placeBody(0, 13.2, 12 - H); // the friends on the floor beside pan r, the rope slack
+      w.placeBody(1, 14.1, 12 - H);
+      w.placeBody(2, 11.55, 8 - H);
+      const b = w.props.balances[0]!;
+      for (let s = 1; s < sec(3); s++) {
+        w.step([]);
+        if (b.offset <= -2 + 1e-6) return s;
+      }
+      return Infinity;
+    };
+    expect(ticks({})).toBeGreaterThanOrEqual(sec(0.75)); // 2 cells at PROPS.panSpeed 2.5
+    expect(ticks({ speed: 20 })).toBeLessThanOrEqual(sec(0.15));
+  });
+});
+
+/** The world after running `phases` up to (not including) the first whose name starts with `upTo`, or to the end if `upTo` is null. */
+function after(n: number, phases: Phase[], upTo: string | null): CoopWorld {
+  const k = upTo === null ? phases.length : phases.findIndex((p) => p.name.startsWith(upTo));
+  expect(k, upTo ?? "").toBeGreaterThan(0);
+  const r = runSolution(coop10b, n, () => phases.slice(0, k));
+  expect(r.failure ?? "").toMatch(/^$|every phase ended but not everybody is through the door/);
+  expect(r.world.attempt).toBe(1);
+  return r.world;
+}
+
+const TOO_EARLY = "Ruben steps onto pan r before anyone stands on the project";
+const MISS = "Ruben misses the desk: the question is spent, the team restarts";
+
+describe("coop10b: the jury's balance", () => {
+  it("Ruben alone on pan r drops 4 with it, the project back up; hopping right he never reaches the crawl", () => {
+    for (const n of [2, 3, 5]) {
+      for (let pat = 0; pat < 8; pat++) {
+        const w = after(n, recoveries[TOO_EARLY]!(n), "the friends walk back");
+        const R = n - 1;
+        const r = w.bodies[R]!;
+        if (pat === 0) {
+          expect(w.props.balances[0]!.offset, `n=${n}`).toBe(0);
+          expect(r.y + H, `n=${n}`).toBeGreaterThan(15); // in the pit: its floor (pan r) at 17, he hangs from the rope above it
+        }
+        const period = 8 + (pat % 4) * 9;
+        const every = 10 + Math.floor(pat / 2) * 9;
+        for (let s = 0; s < sec(8); s++) {
+          w.step(
+            w.bodies.map((_, i) => {
+              if (i !== R) return 0;
+              const dir = pat % 2 === 0 ? BIT_RIGHT : Math.floor(s / period) % 2 ? BIT_RIGHT : BIT_LEFT;
+              return dir | (s % every === 0 ? BIT_JUMP | BIT_JUMP_PRESS : s % every < 30 ? BIT_JUMP : 0);
+            }),
+          );
+          expect(r.cx > 15.9 && r.y + H <= 13.01, `n=${n} pattern ${pat} at ${(s * COOP_DT).toFixed(2)} s`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("with F0 on the project the bridge holds Ruben, and nobody else moves the balance", () => {
+    for (const n of [2, 3, 4, 5]) {
+      const phases = solution(n);
+      const k = phases.findIndex((p) => p.name.startsWith("2. Ruben hops over F0"));
+      let deepest = 0;
+      let low = 4;
+      const r = runSolution(coop10b, n, () => phases.slice(0, k + 1), {
+        every: 1,
+        trace: (w) => {
+          const b = w.bodies[n - 1]!;
+          if (b.x + b.width > 13 && b.x < 16) deepest = Math.max(deepest, b.y + H);
+          low = Math.min(low, w.props.balances[0]!.offset);
+        },
+      });
+      expect(r.failure ?? "").toMatch(/every phase ended but not everybody is through the door/);
+      expect(deepest, `n=${n}`).toBeLessThan(13.05);
+      expect(low, `n=${n}`).toBe(4);
+    }
+  });
+});
+
+describe("coop10b: the question", () => {
+  for (const n of [2, 3, 4, 5]) {
+    it(`at ${n} players: one shot lands Ruben on the desk, every link under 5 during it, none past the stop`, () => {
+      let longest = 0;
+      let duringShot = 0;
+      let shots = 0;
+      const r = runSolution(coop10b, n, solution, {
+        every: 1,
+        trace: (w, phase) => {
+          for (const l of w.rope) {
+            longest = Math.max(longest, l.length);
+            if (phase.startsWith("3. « Vas-y")) duringShot = Math.max(duringShot, l.length);
+          }
+          shots += w.events.filter((e) => e.kind === "catapult").length;
+        },
+      });
+      expect(r.failure).toBeUndefined();
+      expect(shots).toBe(1);
+      expect(duringShot).toBeLessThan(5);
+      expect(longest).toBeLessThan(5.4 + 1e-3);
+    });
+  }
+
+  it("a miss fires once, the question bounces under 2 and everything comes to rest", () => {
+    for (const n of [2, 5]) {
+      const all = recoveries[MISS]!(n);
+      const k = all.findIndex((p: Phase) => p.name.startsWith("everyone holds R"));
+      expect(k).toBeGreaterThan(0);
+      let shots = 0;
+      let landed = -1; // the question's y once it sits on pad B
+      let top = Infinity; // then the highest it bounces
+      const upToMiss: CoopSolution = () => all.slice(0, k);
+      const r = runSolution(coop10b, n, upToMiss, {
+        every: 1,
+        trace: (w) => {
+          shots += w.events.filter((e) => e.kind === "catapult").length;
+          const q = w.props.crates.find((x) => x.thing.char === "c")!;
+          if (shots > 0 && landed < 0 && q.y > 13.9) landed = q.y;
+          if (landed >= 0) top = Math.min(top, q.y);
+        },
+      });
+      expect(r.failure ?? "").toMatch(/every phase ended but not everybody is through the door/);
+      expect(landed).toBeGreaterThan(0);
+      const w = r.world;
+      const c = w.props.crates.find((x) => x.thing.char === "c")!;
+      let moved = 0;
+      for (let s = 0; s < sec(6); s++) {
+        const y0 = c.y;
+        w.step([]);
+        shots += w.events.filter((e) => e.kind === "catapult").length;
+        top = Math.min(top, c.y);
+        if (s >= sec(4)) moved += Math.abs(c.y - y0) + w.bodies.reduce((a, b) => a + Math.abs(b.vx) + Math.abs(b.vy), 0) * COOP_DT;
+      }
+      expect(shots, `n=${n}`).toBe(1);
+      expect(moved, `n=${n}: still moving 7-9 s after the miss`).toBeLessThan(0.05);
+      expect(landed - top, `n=${n}: the question's bounce`).toBeLessThan(2);
+      expect(w.deaths ?? 0).toBe(0);
+    }
+  });
+});
