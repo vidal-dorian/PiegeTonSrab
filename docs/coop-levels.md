@@ -164,6 +164,13 @@ the consequences for a map.
   jumping with the climber gives it the slack a duct would (La Salle de TP, closed with a plate in
   the duct that holds a trap open). When a beat forces someone to a place because of rope length,
   probe every place of the same height, towers included, and jumps timed with the climber's.
+- **A tower walks.** Its base walks with every rider on it, and each rider can stand on as little as
+  0.01 of the head below: a tower's top can be anywhere its base can stand, plus up to 0.79 of lean
+  per rider (3.2 cells at 5 players), and a rider that jumps off a walking carrier keeps its speed.
+  Check the tallest tower at every spot its base reaches (a pit's far wall under the target
+  included), leaning, and with its layers walking as the top jumps. Soutenance 3/3's first pit
+  failed this: a 5-tower walked across it reached the tunnel (closed with a pit 7 deep and 8 wide;
+  `coop10cDemo.test.ts` places such towers by hand and tries every jump).
 - **A latch makes a visit, a plate makes a wait.** To make someone stay somewhere, use a plate,
   not a terminal: the climber of La Salle de TP ran to the first fix's terminal and back on its
   own. A gate on a plate shuts behind the last body to leave its way, so a haul through it needs a

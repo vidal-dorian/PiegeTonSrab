@@ -19,9 +19,10 @@
  *    and S2 (A, top 12) appears under the friends, S2h (A, top 13) under Ruben, whose jump the
  *    switch cut short. S2 and S2h are one shelf per landing column (spareHeads): a late jumper only
  *    drops himself to the floor. Then over the bridge (A, top 12) into the tunnel, away from the
- *    switch. The pit under the bridge is floored, 2 under the staircase's floor (floor top 18): 6
- *    under the tunnel, so a 4-tower in it tops 0.3 short (12.3) and nothing there kills.
- * 3. La démo (x 46-77, floor top 12): first the jury's trap question, the grille g (x 58) and its
+ *    switch. The pit under the bridge (x 39-46) is floored, 3 under the staircase's floor (floor
+ *    top 19): 7 under the tunnel (from x 47), so even a 5-tower its base walks to the pit's far wall
+ *    tops 0.4 short (12.4), and nothing there kills.
+ * 3. La démo (x 47-77, floor top 12): first the jury's trap question, the grille g (x 58) and its
  *    terminal q « Garde la grille fermée » (x 53-54), where the back of the line stands from 3
  *    players (at 2, Ruben steps back 2 cells): a friend's prompt changes nothing; Ruben's, inverted
  *    as always, opens it. Its twin r on the far side. Then the jury room: the jury's terminal j
@@ -29,7 +30,8 @@
  *    plate p (x 69-72, need W-2: every friend, so it holds nobody back), which powers j. The plate
  *    is 3 cells from j: Ruben cannot touch both, nor dash from it to j within its 0.15 s hold. j
  *    takes only Ruben's prompt and, for once, does what it says (`rubenOnly`): the exit grille e
- *    opens, « Bravo Ruben, ça, c'est un bon prompt. ». The key is behind e, the door right after.
+ *    opens, « Bravo Ruben, ça, c'est un bon prompt. ». The key is behind e on the jury's desk (75, 7),
+ *    out of a jump's reach (0.35): a 2-tower under it (F0 on Ruben at 2 players), the door after.
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -49,18 +51,19 @@ export const coop10c: CoopLevelDef = {
     "################################################################################", // 4
     "################################################################################", // 5
     "################################################################################", // 6
-    "###############################################################...........e...##", // 7
+    "###############################################################...........eK..##", // 7
     "###############################################################...........e...##", // 8
     "###############################################################...........e...##", // 9
     "###########################......s........................g...............e..D##", // 10
-    "###########################..........................qq...grr...jj........eK.D##", // 11
-    "###########################........4567bbbbbbb#######################pppp#######", // 12
-    "###########################......23...........##################################", // 13
-    "#.......z.w....a.................111111.......##################################", // 14
-    "#.S.....z......a..............................##################################", // 15
-    "#######################################.......##################################", // 16
-    "#######################################.......##################################", // 17
-    "################################################################################", // 18
+    "###########################..........................qq...grr...jj........e..D##", // 11
+    "###########################........4567bbbbbbbb######################pppp#######", // 12
+    "###########################......23............#################################", // 13
+    "#.......z.w....a.................111111........#################################", // 14
+    "#.S.....z......a...............................#################################", // 15
+    "#######################################........#################################", // 16
+    "#######################################........#################################", // 17
+    "#######################################........#################################", // 18
+    "################################################################################", // 19
   ],
   legend: {
     // 1. Le sas: the A wall ahead, the B wall behind, the switch over the airlock's back.
@@ -113,5 +116,7 @@ export const coop10c: CoopLevelDef = {
     { x: 56, y: 9.45, text: "Question piège du jury" },
     { x: 68.5, y: 7.6, text: "Projo : tous les potes sur la plaque" },
     { x: 68.5, y: 8.45, text: "Ruben, c'est ta démo !" },
+    { x: 75.5, y: 9.45, text: "Clé sur le bureau :" },
+    { x: 75.5, y: 10.3, text: "courte échelle !" },
   ],
 };

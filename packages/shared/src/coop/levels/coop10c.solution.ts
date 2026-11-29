@@ -52,9 +52,13 @@ function sas(n: number): Phase[] {
 }
 
 // --- Beat 2: l'escalier -----------------------------------------------------------------------
-/** The approach (floor top 16, x 27-32), S1 (B, x 33-38, top 14), the switch s over x 33, S2h (A, x 33-34, top 13), S2 (A, x 35-38, top 12), the bridge (A, x 39-45, top 12). */
+/** The approach (floor top 16, x 27-32), S1 (B, x 33-38, top 14), the switch s over x 33, S2h (A, x 33-34, top 13), S2 (A, x 35-38, top 12), the bridge (A, x 39-46, top 12). */
 const UNDER_S = 33.5;
 const CLIMB_FROM = 32.4;
+/** The pit under the bridge (x 39-46, floor top 19): against its left wall, against its right one; the tunnel (floor top 12) starts at x 47. */
+const PIT_LEFT = 39.45;
+const PIT_RIGHT = 46.2;
+const TUNNEL = 47;
 /** Seat order on S1, left to right: Ruben under the switch, then his neighbour... F0 at the right. */
 const s1Spots = (n: number) => queue([...line(n)].reverse(), UNDER_S, -1.0).reverse() as Array<[Role, number]>;
 
@@ -125,21 +129,44 @@ function toJury(n: number): Phase[] {
   ];
 }
 
-function demo(): Phase[] {
+/** Behind the exit grille e (x 74): the key on the jury's desk (75, 7), the door (x 77). */
+const UNDER_DESK = 75.5;
+
+/**
+ * The key on the jury's desk, out of a jump's reach: a 2-tower under it. At 2 players F0 makes room
+ * by the door and climbs onto Ruben; from 3 players F1 climbs onto F0, the others wait at the grille.
+ */
+function desk(n: number): Phase[] {
+  if (n === 2) {
+    const spots: Array<[Role, number]> = [["F0", 76.5], ["R", UNDER_DESK]];
+    return [
+      { name: "3. behind the grille: F0 by the door, Ruben under the jury's desk", do: goTo(spots), until: allNear(spots, 0.2), timeout: 8 },
+      { name: "3. F0 climbs onto Ruben and jumps for the key on the desk", do: { F0: seq(mount("R", { side: 1 }), hop()) }, until: cond.keyTaken, timeout: 6 },
+    ];
+  }
+  const spots: Array<[Role, number]> = [["F0", UNDER_DESK], ...queue(line(n).slice(1), 74.4, 0.95)];
+  return [
+    { name: "3. behind the grille: F0 under the jury's desk, the others behind him", do: goTo(spots), until: allNear(spots, 0.2), timeout: 8 },
+    { name: "3. F1 climbs onto F0 and jumps for the key on the desk", do: { F1: seq(mount("F0", { side: -1 }), hop()) }, until: cond.keyTaken, timeout: 6 },
+  ];
+}
+
+function demo(n: number): Phase[] {
   return [
     { name: "3. Ruben prompts « Lance la démo »: for once it works, the grille e opens", do: { R: use() }, until: cond.gateOpen("e"), timeout: 2 },
-    { name: "3. F0 takes the key, opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
+    ...desk(n),
+    { name: "3. the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
   ];
 }
 
 function laDemo(n: number): Phase[] {
-  return [...toQuestion(n), ...question(), ...toJury(n), ...demo()];
+  return [...toQuestion(n), ...question(), ...toJury(n), ...demo(n)];
 }
 
 export const solution: CoopSolution = (n) => [...sas(n), ...escalier(n), ...laDemo(n)];
 
 /** The solution's pieces, for probes and tests (timing sweeps, idle poses). */
-export const parts = { sas, toStaircase, countdown, toQuestion, question, toJury, demo };
+export const parts = { sas, toStaircase, countdown, toQuestion, question, toJury, demo, desk };
 
 // --- Shortcuts that must fail -----------------------------------------------------------------
 
@@ -198,11 +225,11 @@ function dashAndPress(x: number): Goal {
  * 5 players the front one stands on the plate's left end, alone (1 of W-2 = 4).
  */
 const shortOfPlate = (n: number): Array<[Role, number]> => queue(friends(n), 68.4 + (n >= 5 ? 0.9 : 0), 0.9);
-/** The friends just onto the bridge (x 39-45), within rope of Ruben on S2h (x 34.6). */
+/** The friends just onto the bridge (x 39-46), within rope of Ruben on S2h (x 34.6). */
 const onBridge = (n: number): Array<[Role, number]> => queue(friends(n), 39.4 + 0.95 * (n - 2), 0.95);
 
 /** The level after the trap question, as the solution plays it. */
-const fromJury = (n: number): Phase[] => [...toJury(n), ...demo()];
+const fromJury = (n: number): Phase[] => [...toJury(n), ...demo(n)];
 /** Everything up to the trap question's grille, opened. */
 const upToJury = (n: number): Phase[] => [...sas(n), ...escalier(n), ...toQuestion(n), ...question()];
 
@@ -211,7 +238,7 @@ export const shortcuts: Record<string, CoopSolution> = {
   "a jump from S1 straight to the tunnel": (n) => [
     ...sas(n),
     ...toStaircase(n),
-    { name: "ATTEMPT: F0 runs along S1 and leaps for the tunnel", do: { F0: seq(walk(37, never), runJump(38.4, 47)) }, until: cond.all(cond.standsAbove("F0", 12), (w) => body(w, "F0").cx > 46), timeout: 4 },
+    { name: "ATTEMPT: F0 runs along S1 and leaps for the tunnel", do: { F0: seq(walk(37, never), runJump(38.4, TUNNEL + 1)) }, until: cond.all(cond.standsAbove("F0", 12), (w) => body(w, "F0").cx > TUNNEL), timeout: 4 },
   ],
 
   /** The same from a friend's head on S1 (a 2-tower: the roof over S1 caps the top's jump). */
@@ -224,28 +251,38 @@ export const shortcuts: Record<string, CoopSolution> = {
       ...sas(n),
       ...toStaircase(n),
       ...tower,
-      { name: `ATTEMPT: ${top} leaps from S1's end (on F0's head from 3 players) for the tunnel`, do: { [top]: n === 2 ? seq(walk(37, never), runJump(38.4, 47)) : jumpTo(47) }, until: cond.all(cond.standsAbove(top, 12), (w) => body(w, top).cx > 46), timeout: 4 },
+      { name: `ATTEMPT: ${top} leaps from S1's end (on F0's head from 3 players) for the tunnel`, do: { [top]: n === 2 ? seq(walk(37, never), runJump(38.4, TUNNEL + 1)) : jumpTo(TUNNEL + 1) }, until: cond.all(cond.standsAbove(top, 12), (w) => body(w, top).cx > TUNNEL), timeout: 4 },
     ];
   },
 
   /**
-   * Beat 2 without the countdown, from the pit under the bridge: everyone walks under S1 and drops
-   * in (floor top 18, 6 under the tunnel), Ruben is the base of the tallest tower the team has (4
-   * from 4 players: Ruben, then his neighbours in rope order), and its top jumps for the tunnel.
-   * A 4-tower's top stands at 15.3 and jumps to 12.3: 0.3 short.
+   * Beat 2 without the countdown, from the pit under the bridge (x 39-46, floor top 19, 7 under the
+   * tunnel): everyone walks under S1 and drops in, Ruben is the base of the tallest tower the team
+   * can build from the pit's floor (Ruben, then his neighbours in rope order: 4 from 4 players; a
+   * fifth cannot climb on, the head of a 4-tower is at 15.4 and a jump from the floor reaches 16.0),
+   * Ruben walks it right to the pit's far wall under the tunnel (riders move with their base) and
+   * its top jumps for the tunnel. A 4-tower's top stands at 16.3 and jumps to 13.3; the 5-tower a
+   * team could build with a lift from the staircase is pinned in coop10cDemo.test.ts (12.4).
    */
   "a tower in the pit to the tunnel": (n) => {
-    const l = line(n);
-    const inPit = queue(l, 45.5, 0.95);
-    // Ruben, then up to three friends from his neighbour on, each on the one before.
-    const tower = l.slice().reverse().slice(0, Math.min(n, 4));
-    const climbs = tower.slice(1).map((r, k) => climb(r, tower[k]!, 1));
+    const l = line(n).reverse();
+    const tower = l.slice(0, Math.min(n, 4));
     const top = tower[tower.length - 1]!;
+    // The one left out (F0 at 5 players) waits against the pit's left wall, the tower next to him.
+    const spare = l.slice(tower.length);
+    const inPit: Array<[Role, number]> = [...spare, ...tower].map((r, k): [Role, number] => [r, PIT_LEFT + 0.85 * k]);
+    const climbs = tower.slice(1).map((r, k) => climb(r, tower[k]!, 1));
     return [
       ...sas(n),
-      { name: "everyone under S1 and down into the pit", do: goTo(inPit, { jump: "never", drop: true }), until: allNear(inPit, 0.3), timeout: 12 },
+      { name: "everyone under S1 and down into the pit", do: goTo(inPit, { jump: "never", drop: true, tol: 0.1 }), until: allNear(inPit, 0.15), timeout: 15 },
       ...climbs,
-      { name: `ATTEMPT: ${top}, on top of a ${tower.length}-tower on Ruben, jumps for the tunnel`, do: { [top]: jumpTo(48) }, until: cond.all(cond.standsAbove(top, 12), (w) => body(w, top).cx > 46), timeout: 4 },
+      {
+        name: `Ruben walks the ${tower.length}-tower right to the pit's far wall`,
+        do: { R: walk(PIT_RIGHT, { ...never, tol: 0.1 }), ...goTo(spare.map((r): [Role, number] => [r, PIT_RIGHT - 1.0])) },
+        until: cond.all(cond.near("R", PIT_RIGHT, 0.12), cond.on(top, tower[tower.length - 2]!)),
+        timeout: 10,
+      },
+      { name: `ATTEMPT: ${top}, on top of a ${tower.length}-tower on Ruben, jumps for the tunnel`, do: { [top]: jumpTo(TUNNEL + 2) }, until: cond.all(cond.standsAbove(top, 12), (w) => body(w, top).cx > TUNNEL), timeout: 4 },
     ];
   },
 
@@ -276,6 +313,16 @@ export const shortcuts: Record<string, CoopSolution> = {
     ];
   },
 
+  /** Beat 3: the key on the jury's desk without a tower: F0 jumps for it from the floor under it (its box starts 0.35 above a jump's reach). */
+  "a jump for the key on the desk": (n) => [
+    ...upToJury(n),
+    ...toJury(n),
+    { name: "Ruben prompts « Lance la démo »: the grille e opens", do: { R: use() }, until: cond.gateOpen("e"), timeout: 2 },
+    { name: "F0 under the jury's desk", do: { F0: walk(UNDER_DESK, { ...never, tol: 0.05 }) }, until: cond.near("F0", UNDER_DESK, 0.08), timeout: 6 },
+    { name: "ATTEMPT: F0 jumps for the key from the floor", do: { F0: seq(hop(), hop(), runJump(76.2, UNDER_DESK)) }, until: cond.keyTaken, timeout: 3 },
+    ...desk(n).slice(1),
+    { name: "the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
+  ],
 };
 
 /**

@@ -9,10 +9,12 @@
  *   inverted and his demo is not; the countdown of the staircase (Les Partiels' geometry) forgives
  *   the others jumping 0.3 s before or 0.25 s after Ruben; nothing in the level kills.
  * - The shortcuts the bots can only set up from 3 players fail there.
+ * - The tallest towers a team can stand in state B (the countdown and the staircase's switch skipped)
+ *   do not reach the tunnel: placed by hand, their top tries every jump.
  */
 import { describe, expect, it } from "vitest";
-import { BIT_DOWN, BIT_DOWN_PRESS, COOP_LEVELS, CoopWorld, parseCoopLevel, terminalQuip, type CoopEvent, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
-import { runSolution, seq, wait, type Phase } from "@game/shared/coop/bots";
+import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT, COOP_LEVELS, CoopWorld, parseCoopLevel, terminalQuip, type CoopEvent, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
+import { cond, jumpTo, mount, runSolution, seq, wait, walk, type Phase } from "@game/shared/coop/bots";
 import { bigTeamShortcuts, hop, parts, solution } from "../../../shared/src/coop/levels/coop10c.solution";
 
 const coop10c = COOP_LEVELS.find((l) => l.id === "coop10c")!;
@@ -172,6 +174,77 @@ describe("Soutenance 3/3 · La démo: the level", () => {
     for (const n of [2, 5]) {
       for (const d of [-0.3, 0, 0.25]) expect(tryAt(n, d), `${n} players, others at ${d} s`).toBe(true);
       for (const d of [-0.5, 0.35]) expect(tryAt(n, d), `${n} players, others at ${d} s`).toBe(false);
+    }
+  }, 30_000);
+
+  /**
+   * State B (after the airlock): a tower of every body, Ruben the base at (baseX, baseFeet), each
+   * rider `offset` right of the one under him; then its layers below the top walk right or not
+   * (`walkers`: a rider keeps its carriers' speed when it leaves them), and the top runs right and
+   * jumps at every tick from 0 to 30. The furthest the top gets right with its feet at or over the
+   * tunnel's floor (12) while in the air, the highest its feet get, and whether it lands in the tunnel.
+   */
+  function towerReach(n: number, baseX: number, baseFeet: number, offset: number): { maxX: number; bestFeet: number; landed: boolean } {
+    const r = runSolution(coop10c, n, () => parts.sas(n));
+    const w = r.world;
+    expect(w.props.active).toBe("B");
+    // Ruben, then his neighbours up the chain: F0 on top.
+    const tower = Array.from({ length: n }, (_, k) => n - 1 - k);
+    tower.forEach((i, k) => w.placeBody(i, baseX + k * offset - 0.4, baseFeet - (k + 1) * H));
+    for (let s = 0; s < 60; s++) w.step([]);
+    tower.forEach((i, k) => expect(w.bodies[i]!.y + H, `layer ${k} stands`).toBeCloseTo(baseFeet - k * H, 2));
+    const saved = w.save();
+    const top = w.bodies[0]!;
+    let maxX = 0;
+    let bestFeet = 99;
+    let landed = false;
+    for (let mask = 0; mask < 1 << (n - 1); mask++) {
+      for (let j = 0; j <= 30; j++) {
+        w.load(saved);
+        for (let s = 0; s < 120; s++) {
+          const bits = tower.map((_, k) => (k < n - 1 && mask & (1 << k) ? BIT_RIGHT : 0));
+          const inputs: number[] = [];
+          tower.forEach((i, k) => (inputs[i] = bits[k]!));
+          inputs[0] = BIT_RIGHT | (s === j ? BIT_JUMP | BIT_JUMP_PRESS : s > j ? BIT_JUMP : 0);
+          w.step(inputs);
+          const feet = top.y + H;
+          if (s > j) bestFeet = Math.min(bestFeet, feet);
+          if (!top.grounded && feet <= 12.01) maxX = Math.max(maxX, top.cx);
+          if (top.grounded && top.cx > 46.6 && feet <= 12.01) landed = true;
+        }
+      }
+    }
+    return { maxX, bestFeet, landed };
+  }
+
+  it("the tallest towers in state B do not reach the tunnel: a 5-tower walked to the pit's far wall, one leaning over it from the staircase", () => {
+    // The pit under the bridge (x 39-46, floor top 19, 7 under the tunnel at x 47): a 5-tower
+    // against its far wall jumps to 12.4 (0.4 short), a 4-tower to 13.3.
+    const five = towerReach(5, 46.2, 19, 0);
+    expect(five.landed).toBe(false);
+    expect(five.bestFeet).toBeGreaterThan(12.35);
+    expect(towerReach(4, 46.2, 19, 0).bestFeet).toBeGreaterThan(13.25);
+    // Ruben at the staircase floor's edge (39.4, under S1's end) and every rider leaning 0.79 right
+    // of the one under him (S1 keeps the first two right of x 39): the roof (10) caps the top's
+    // jump and it falls back to 12 by x 45.6, a cell short of the tunnel.
+    const lean = towerReach(5, 39.399, 16, 0.79);
+    expect(lean.landed).toBe(false);
+    expect(lean.maxX).toBeLessThan(46.3);
+  }, 60_000);
+
+  it("a team that fell into the pit (7 deep, state B) gets out: at 2 players F0 jumps out from Ruben's head and hauls him up", () => {
+    for (const rx of [39.5, 40.6]) {
+      const out = (w: CoopWorld) => w.bodies.every((b) => b.grounded && b.y + H <= 16.01 && b.cx < 39.4);
+      const phases: Phase[] = [
+        ...parts.sas(2),
+        { name: "both in the pit", do: {}, until: (w) => (w.placeBody(1, rx - 0.4, 19 - H), w.placeBody(0, rx + 0.6, 19 - H), true), timeout: 1 },
+        { name: "F0 onto Ruben", do: { F0: mount("R", { side: 1 }) }, until: cond.on("F0", "R"), timeout: 6 },
+        { name: "F0 jumps out onto the staircase's floor", do: { F0: jumpTo(37.5) }, until: (w) => w.bodies[0]!.grounded && w.bodies[0]!.y + H <= 16.01, timeout: 3 },
+        { name: "F0 hauls Ruben out", do: { F0: walk(31.6, { jump: "never" }) }, until: out, timeout: 15 },
+      ];
+      const r = runSolution(coop10c, 2, () => phases);
+      expect(r.failure ?? "", `Ruben at ${rx}`).toMatch(/^every phase ended/);
+      expect(out(r.world)).toBe(true);
     }
   }, 30_000);
 
