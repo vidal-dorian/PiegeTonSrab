@@ -19,6 +19,7 @@
  * ahead of the clock is brought back to it (COOP_STAMP_AHEAD).
  */
 import { MAX_NAME_LENGTH } from "../protocol";
+import { addClear, copyCampaign, emptyCampaign, type CoopCampaign } from "./campaign";
 import { COOP, COOP_HZ } from "./coopTuning";
 import { ALL_BITS, HELD_BITS, PRESS_BITS } from "./inputBits";
 import { parseCoopLevel, type CoopLevelDef } from "./levelFormat";
@@ -106,6 +107,8 @@ export class CoopSession {
   private introEndsAt = 0;
   private cast: CoopIntroCast | null = null;
   private introStartedAt = 0;
+  /** Every level cleared since the story started (the campaign's recap), sent with each card. */
+  private campaign: CoopCampaign = emptyCampaign();
   /** The end-of-level card, kept for whoever reconnects in the "select" phase. */
   private lastCleared: Extract<CoopServerMessage, { type: "coopCleared" }> | null = null;
   private timers: Array<() => void> = [];
@@ -286,6 +289,8 @@ export class CoopSession {
     this.introStartedAt = this.io.now();
     this.introEndsAt = this.introStartedAt + COOP_INTRO_MAX_MS;
     this.lastCleared = null;
+    // The story starts again: a new campaign.
+    this.campaign = emptyCampaign();
     // The lobby first: a player still on the end-of-level card goes to the lobby screen on it,
     // and that screen then gets the intro (the card's screen would drop it).
     this.broadcastLobby();
@@ -497,14 +502,17 @@ export class CoopSession {
   private cleared(world: CoopWorld): void {
     this.sendSnapshot();
     const def = this.levels[this.levelIndex]!;
+    const seconds = Math.round(world.tick / COOP_HZ);
+    addClear(this.campaign, def.id, world.attempt, seconds, world.stats, this.seats);
     const card: Extract<CoopServerMessage, { type: "coopCleared" }> = {
       type: "coopCleared",
       index: this.levelIndex,
       levelId: def.id,
       seats: this.seats,
       attempts: world.attempt,
-      seconds: Math.round(world.tick / COOP_HZ),
+      seconds,
       titles: coopTitles(world.stats),
+      campaign: copyCampaign(this.campaign),
     };
     this.io.broadcast(card);
     const next = Math.min(this.levelIndex + 1, this.levels.length - 1);

@@ -577,6 +577,35 @@ describe("co-op room roles and reconnections", () => {
     expect(io.sent.slice(mark2).some((m) => m.msg.type === "coopCleared")).toBe(false);
   });
 
+  it("every end card carries the room's campaign since the story started: the same for a player who reloads or joins late; a new story starts a new one", () => {
+    const r = playing(["Léo", "Alice"]);
+    const { io, s } = r;
+    clearLevel(s);
+    expect(io.last("coopCleared")!.campaign.levels).toEqual([{ levelId: "sandbox", attempts: 1, seconds: 0, plays: 1 }]);
+    // Alice reloads the page (a new player, the same name) and Chloé joins; the level is played again.
+    s.removePlayer("p1");
+    expect(s.addPlayer("p2", "Alice", COOP_PROTOCOL_VERSION)).toBeNull();
+    expect(s.addPlayer("p3", "Chloé", COOP_PROTOCOL_VERSION)).toBeNull();
+    s.handle("p0", { type: "coopPlay", index: 0 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    const card = io.last("coopCleared")!;
+    expect(card.campaign.levels).toEqual([{ levelId: "sandbox", attempts: 2, seconds: 0, plays: 2 }]);
+    expect(card.campaign.people.map((p) => p.name).sort()).toEqual(["Alice", "Chloé", "Léo"]);
+    // Whoever reconnects on the card gets the same campaign.
+    s.setConnected("p3", false);
+    const mark = io.sent.length;
+    s.setConnected("p3", true);
+    const again = io.sent.slice(mark).find((m) => m.to === "p3" && m.msg.type === "coopCleared")!.msg;
+    expect(again).toEqual(card);
+    // The story again: a new campaign.
+    s.handle("p0", { type: "coopStart" });
+    for (const id of ["p0", "p2", "p3"]) s.handle(id, { type: "coopIntroDone" });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    expect(io.last("coopCleared")!.campaign.levels).toEqual([{ levelId: "sandbox", attempts: 1, seconds: 0, plays: 1 }]);
+  });
+
   it("the story replayed from the select phase reaches the players still on the card: the lobby first", () => {
     const r = playing(["Léo", "Alice"]);
     const { io, s } = r;

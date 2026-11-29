@@ -19,18 +19,13 @@ export interface CoopTitle {
   holders: number[];
   /** What earned it, French: "3 morts causées". */
   value: string;
-  /**
-   * The number behind `value`: deaths, catches, whole seconds; 1 for the door opened or the first
-   * one in; for « Le Redoublant », the wall's catches (0 when it is the last one in). Bookkeeping
-   * for the campaign's recap (its titles are summed over the levels).
-   */
-  count: number;
 }
 
 /** In this order when more than four could be shown: the betrayals first, the quiet ones last. */
 export const COOP_TITLE_ORDER: readonly CoopTitleId[] = ["hero", "traitor", "boulet", "kamikaze", "anchor", "porter", "hanged", "squatter", "first"];
 
-const NAMES: Record<CoopTitleId, string> = {
+/** Each title's name (French). */
+export const COOP_TITLE_NAMES: Readonly<Record<CoopTitleId, string>> = {
   hero: "Le Héros",
   traitor: "Le Traître",
   boulet: "Le Boulet",
@@ -64,6 +59,11 @@ function frSeconds(s: number): string {
   return (Math.round(s * 10) / 10).toFixed(1).replace(".", ",");
 }
 
+/** « Le Redoublant » of the last one in, when the wall caught nobody: "rendu 2,4 s avant la deadline". */
+export function deadlineMarginText(margin: number): string {
+  return `rendu ${frSeconds(Math.max(0, margin))} s avant la deadline`;
+}
+
 /**
  * The bonus title of a level with a deadline (Les Partiels), shown on top of the others: the one the
  * wall caught most often over every attempt (ties share), or, when it never caught anyone, the last
@@ -74,10 +74,10 @@ export function redoublant(stats: CoopStats): CoopTitle | null {
   const caught = best(stats.deadline ?? []);
   if (caught.holders.length > 0) {
     const value = caught.value > 1 ? `rattrapé ${caught.value} fois par la deadline` : "rattrapé par la deadline";
-    return { id: "redoublant", name: NAMES.redoublant, holders: caught.holders, value, count: caught.value };
+    return { id: "redoublant", name: COOP_TITLE_NAMES.redoublant, holders: caught.holders, value };
   }
   if ((stats.lastIn ?? -1) >= 0) {
-    return { id: "redoublant", name: NAMES.redoublant, holders: [stats.lastIn], value: `rendu ${frSeconds(Math.max(0, stats.lastInMargin))} s avant la deadline`, count: 0 };
+    return { id: "redoublant", name: COOP_TITLE_NAMES.redoublant, holders: [stats.lastIn], value: deadlineMarginText(stats.lastInMargin) };
   }
   return null;
 }
@@ -86,8 +86,8 @@ export function redoublant(stats: CoopStats): CoopTitle | null {
 export function coopTitles(stats: CoopStats, max = 4): CoopTitle[] {
   const secs = (v: readonly number[]) => v.map((s) => Math.floor(s));
   const out: CoopTitle[] = [];
-  const push = (id: CoopTitleId, holders: number[], value: string, count = 1) => {
-    if (holders.length > 0) out.push({ id, name: NAMES[id], holders, value, count });
+  const push = (id: CoopTitleId, holders: number[], value: string) => {
+    if (holders.length > 0) out.push({ id, name: COOP_TITLE_NAMES[id], holders, value });
   };
   for (const id of COOP_TITLE_ORDER) {
     switch (id) {
@@ -99,37 +99,37 @@ export function coopTitles(stats: CoopStats, max = 4): CoopTitle[] {
         break;
       case "traitor": {
         const b = best(stats.caused);
-        push(id, b.holders, plural(b.value, "mort causée", "morts causées"), b.value);
+        push(id, b.holders, plural(b.value, "mort causée", "morts causées"));
         break;
       }
       case "boulet": {
         const b = best(stats.own);
-        push(id, b.holders, plural(b.value, "mort de sa faute", "morts de sa faute"), b.value);
+        push(id, b.holders, plural(b.value, "mort de sa faute", "morts de sa faute"));
         break;
       }
       case "kamikaze": {
         const b = best(stats.kamikaze);
-        push(id, b.holders, b.value > 1 ? `mort ${b.value} fois avec la clé` : "mort avec la clé", b.value);
+        push(id, b.holders, b.value > 1 ? `mort ${b.value} fois avec la clé` : "mort avec la clé");
         break;
       }
       case "anchor": {
         const b = best(stats.catches);
-        push(id, b.holders, plural(b.value, "chute rattrapée", "chutes rattrapées"), b.value);
+        push(id, b.holders, plural(b.value, "chute rattrapée", "chutes rattrapées"));
         break;
       }
       case "porter": {
         const b = best(secs(stats.carried));
-        push(id, b.holders, `${b.value} s avec quelqu'un sur la tête`, b.value);
+        push(id, b.holders, `${b.value} s avec quelqu'un sur la tête`);
         break;
       }
       case "hanged": {
         const b = best(secs(stats.hung));
-        push(id, b.holders, `${b.value} s pendu`, b.value);
+        push(id, b.holders, `${b.value} s pendu`);
         break;
       }
       case "squatter": {
         const b = best(secs(stats.plates));
-        push(id, b.holders, `${b.value} s sur les boutons`, b.value);
+        push(id, b.holders, `${b.value} s sur les boutons`);
         break;
       }
     }

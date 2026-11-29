@@ -8,7 +8,6 @@ import Phaser from "phaser";
 import { COOP_LEVELS, type CoopIntroCast, type CoopLobbyInfo, type CoopServerMessage } from "@game/shared/coop";
 import { PLAYER_COLORS } from "../render/playerColors";
 import { overlay } from "../ui/overlay";
-import { recapFor } from "./campaignRecap";
 import { COOP_SCENE_KEY, type CoopSceneData } from "./CoopScene";
 import { INTRO_SCENE_KEY, type IntroCast, type IntroSceneData } from "./intro/introContract";
 import type { CoopLink } from "./net/coopLink";
@@ -93,8 +92,6 @@ export class CoopLobbyScene extends Phaser.Scene {
         if (!this.introRunning && !this.introDone) this.render();
         return;
       case "coopIntro":
-        // The story starts again: a new campaign, a new recap (campaignRecap.ts).
-        recapFor(this.link).reset();
         this.playIntro(introCastOf(msg.cast), Math.max(0, (this.link.serverNow() - msg.startedAt) / 1000), true);
         return;
       case "coopIntroStatus": {

@@ -6,6 +6,7 @@
  * Times are server times in milliseconds (a monotonic clock on the server) unless named otherwise;
  * ticks count world steps (COOP_HZ per second) since the level started.
  */
+import type { CoopCampaign } from "./campaign";
 import type { CoopTitle } from "./titles";
 import type { CoopEvent } from "./world";
 
@@ -14,7 +15,7 @@ export const COOP_ROOM_NAME = "coop";
  * Bumped whenever the co-op rules or messages change: every machine must simulate the same world,
  * so a tab still running an older build is refused with a message asking to reload.
  */
-export const COOP_PROTOCOL_VERSION = 11;
+export const COOP_PROTOCOL_VERSION = 12;
 /**
  * The server stops waiting for the story intro after this long, milliseconds: its length (87 s,
  * INTRO_DURATION_S on the client) plus 10 s for whoever paused on a frame or joined late.
@@ -103,8 +104,11 @@ export type CoopServerMessage =
     }
   /** The world waits for a dropped player (null: it goes on). */
   | { type: "coopPause"; waitingFor: string | null; until: number }
-  /** Everybody went through the door: the end-of-level card. Then the host picks the next level. */
-  | { type: "coopCleared"; index: number; levelId: string; seats: CoopSeat[]; attempts: number; seconds: number; titles: CoopTitle[] }
+  /**
+   * Everybody went through the door: the end-of-level card. Then the host picks the next level.
+   * `campaign`: the room's log since the story started, this level included (the campaign's recap).
+   */
+  | { type: "coopCleared"; index: number; levelId: string; seats: CoopSeat[]; attempts: number; seconds: number; titles: CoopTitle[]; campaign: CoopCampaign }
   | { type: "coopNotice"; text: string }
   | { type: "pong"; c: number; s: number }
   | { type: "error"; message: string };
