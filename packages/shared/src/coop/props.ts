@@ -206,6 +206,12 @@ export interface BalanceState {
   step: number;
   /** + : left pan down. */
   offset: number;
+  /** The offset's range: -travel..travel, narrowed by a pan's `stop` (ThingDef pan). */
+  lo: number;
+  hi: number;
+  /** The most weight each pan counts (ThingDef pan `cap`, else Infinity); loadL/R stay what they carry. */
+  capL: number;
+  capR: number;
   loadL: number;
   loadR: number;
   /** Cells/s (ThingDef pan `speed`, else PROPS.panSpeed). */
@@ -481,13 +487,22 @@ export class CoopProps {
       pans.sort((a, b) => a.thing.x - b.thing.x);
       const [l, r] = pans as [(typeof pans)[0], (typeof pans)[0]];
       const k = PROPS.plankThickness;
+      const travel = l.def.travel ?? PROPS.panTravel;
+      // A `stop` under a pan bounds the offset: the right pan never under it (offset >= stop), the
+      // left one never under it (offset <= -stop).
+      const lo = r.def.stop !== undefined ? Math.max(-travel, r.def.stop) : -travel;
+      const hi = Math.max(lo, l.def.stop !== undefined ? Math.min(travel, -l.def.stop) : travel);
       this.balances.push({
         id,
         left: { thing: l.thing, collider: make(l.thing.x, l.thing.y, l.thing.w, k, "solid") },
         right: { thing: r.thing, collider: make(r.thing.x, r.thing.y, r.thing.w, k, "solid") },
-        travel: l.def.travel ?? PROPS.panTravel,
+        travel,
         step: l.def.step ?? PROPS.panStep,
-        offset: 0,
+        offset: clamp(0, lo, hi),
+        lo,
+        hi,
+        capL: l.def.cap ?? Infinity,
+        capR: r.def.cap ?? Infinity,
         loadL: 0,
         loadR: 0,
         speed: Math.max(l.def.speed ?? PROPS.panSpeed, r.def.speed ?? PROPS.panSpeed),
@@ -531,7 +546,7 @@ export class CoopProps {
       s.loadR = 0;
     }
     for (const b of this.balances) {
-      b.offset = 0;
+      b.offset = clamp(0, b.lo, b.hi);
       b.loadL = 0;
       b.loadR = 0;
       b.edgeL = b.edgeR = b.edgeInL = b.edgeInR = 0;
@@ -592,7 +607,9 @@ export class CoopProps {
       if (s.snap !== 0 && s.t === s.snap) s.snap = 0;
     }
     for (const b of this.balances) {
-      let target = clamp(b.step * (b.loadL - b.loadR), -b.travel, b.travel);
+      // A pan's `cap`: it counts no more than that (what it carries beyond rests on its stops).
+      const pull = (l: number, r: number) => clamp(b.step * (Math.min(b.capL, l) - Math.min(b.capR, r)), b.lo, b.hi);
+      let target = pull(b.loadL, b.loadR);
       // `hover` pans: something straddling the edge of a pan (or of what it carries) and a floor
       // flush with it stands on one or the other. When counting it and not counting it would move
       // the balance opposite ways (or one way and not at all), the balance holds where it is: moving
@@ -600,8 +617,8 @@ export class CoopProps {
       if (b.edgeL > 0 || b.edgeR > 0) {
         const l0 = b.loadL - b.edgeInL;
         const r0 = b.loadR - b.edgeInR;
-        const none = clamp(b.step * (l0 - r0), -b.travel, b.travel);
-        const all = clamp(b.step * (l0 + b.edgeL - r0 - b.edgeR), -b.travel, b.travel);
+        const none = pull(l0, r0);
+        const all = pull(l0 + b.edgeL, r0 + b.edgeR);
         if (Math.sign(none - b.offset) !== Math.sign(all - b.offset)) target = b.offset;
       }
       let offset = approach(b.offset, target, b.speed * COOP_DT);

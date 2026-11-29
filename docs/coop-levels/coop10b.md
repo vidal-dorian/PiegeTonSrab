@@ -4,8 +4,8 @@
 
 Files: `packages/shared/src/coop/levels/coop10b.ts` (the level),
 `packages/shared/src/coop/levels/coop10b.solution.ts` (bot solution, shortcuts, recoveries),
-`packages/client/src/coop/coop10bJury.test.ts` (the pan options `hover` and `speed`, the seesaw option
-`sink`, the balance and the question at 2-5 players).
+`packages/client/src/coop/coop10bJury.test.ts` (the pan options `hover`, `speed`, `stop` and `cap`,
+the seesaw option `sink`, the balance and the question at 2-5 players).
 Check: `npx tsx packages/shared/scripts/check-coop-level.ts coop10b`.
 
 ## Idea
@@ -15,7 +15,9 @@ The second part of the finale puts the weights in the spotlight: the patterns of
 jury, each question written on the wall. 1) « Il pèse combien, votre projet ? »: Ruben pushes the
 project (a crate of 2) onto a balance pan; the other pan rises into a bridge. 2) « Et Ruben, il passe
 comment ? »: Ruben weighs exactly the project's 2; alone on the bridge he ties it and drops into the
-pit, so a friend stands on the project (3 against 2) while Ruben crosses. 3) « Ça vole haut, votre
+pit, so a friend stands on the project (3 against 2) while Ruben crosses. The bridge counts at most
+Ruben's 2 (pan `cap`): the friends crowding onto it behind him never tie it while that friend stays
+on the project. 3) « Ça vole haut, votre
 projet ? »: the jury's heavy question falls onto a seesaw and throws Ruben onto the jury's desk; he
 hauls the others up. The question is a guided bar: 1.5 s after it dropped it is back on its shelf
 and the switch re-armed, so a miss is a retry, never a restart. Nothing kills in this level.
@@ -35,8 +37,8 @@ and the switch re-armed, so a miss is a retry, never a restart. Nothing kills in
 ########................###   5
 ########................###   6
 ########.D..............###   7
-########.D..........K..#c##   8
-######################.#h##   9
+########.D.##.......K..#c##   8
+###########..#########.#h##   9
 #.......p....#########.#.##  10
 #.......p....###.....k.#.##  11
 #.S.....p...|..........#.##  12
@@ -45,10 +47,10 @@ and the switch re-armed, so a miss is a retry, never a restart. Nothing kills in
 ###########.#...###########  15
 ###########.#...###########  16
 ###########.#rrr###########  17
-#############...###########  18
-#############...###########  19
-#############...###########  20
-#############...###########  21
+###########################  18
+###########################  19
+###########################  20
+###########################  21
 ###########################  22
 ```
 
@@ -57,8 +59,9 @@ and the switch re-armed, so a miss is a retry, never a restart. Nothing kills in
 | — | start room | x 1-12, floor top 13, 3 high (ceiling at y 10) | |
 | `p` | crate « Projet » (1x3) | x 8, rows 10-12: it fills the room's height | need 2, weight 2 |
 | `l` | pan l | x 11, row 13 (in the room's floor) | balance `jury`, step 4, travel 4, `hover` |
+| — | the project's column | x 11-12, rows 9-12: 4 high (ceiling at y 9, the step on the desk above it) | the risen project (top 10.5) can be stood on from the floor between the pans |
 | `\|` | crate stop | x 12, row 12 | the project ends on pan l |
-| `r` | pan r, the bridge | x 13-15, row 17 (the bottom of a 4-deep pit) | balance `jury`, step 4, travel 4, `speed` 20, `hover` |
+| `r` | pan r, the bridge | x 13-15, row 17 (the bottom of its pit) | balance `jury`, step 4, travel 4, `speed` 20, `hover`, `stop` 0.5 (dropped, its top is at 16.5: the pit is 3.5 deep), `cap` 2 (it counts at most Ruben's weight) |
 | — | crawl | x 13-15 over pan r: 1 high (ceiling at y 12); x 16-20: 2 high (ceiling at y 11) | floor top 13 |
 | `k` | switch | x 21, row 11: the ceiling of the mouth (x 21, 1 high) | swaps shelves A/B, `perJump` |
 | `w` | seesaw | x 22-24, row 13: pad A x 22 (under Ruben's shaft), cap x 23 (under the pillar), pad B x 24 | travel 0.2, `sink` 0.45: pad A level 13.45, down 13.65, raised 13.25 |
@@ -66,17 +69,18 @@ and the switch re-armed, so a miss is a retry, never a restart. Nothing kills in
 | — | pillar | x 23, rows 8-12 | |
 | `h` | shelf A | x 24, row 9: the top of pad B's shaft (x 24, rows 10-12) | group A |
 | `c` | crate, the question | x 24, row 8, on `h`, in a closed niche (the pillar's top x 23 row 8, wall over it) | need 6, weight 10, `rack` (after 1.5 s) |
-| — | the jury's desk | x 8-21, top 9; the room over it rows 1-8, x 8-23 | |
+| — | the jury's desk | x 8-21, top 9; the room over it rows 1-8, x 8-23; a 1-high step at x 11-12 (top 8, the lid of the project's column) | |
 | `K` | key | x 20, row 8 | |
 | `D` | door | x 9, rows 7-8 | |
 
 Signs (French): over the start room « Question 1 : » « il pèse combien, votre projet ? », under its
 floor « Ruben pousse comme deux » and, beside pan r's pit, « Question 2 : » « et Ruben, il passe
-comment ? » « Ruben pèse autant que le projet » « Dans le tunnel : Ruben devant »; in the jury's
+comment ? » « Ruben pèse autant que le projet » « Dans le tunnel : Ruben devant », and under pan r's
+pit « Tombés avec Ruben ? / Grimpez sur sa tête ! »; in the jury's
 room « Question 3 : ça vole haut ? » and « Raté ? Le jury repose la question. »; under the crawl, right of the pit, « Au bout : saute dans le bloc /
 quand Ruben dit « Vas-y ! » / puis ne bouge plus » and « Ruben : pas de saut, tiens ← ». The pans
 are drawn without the beam and ropes of La Salle's pulley (they are set in floors, under ceilings):
-each shows its weight counter.
+each shows its weight counter (pan r's reads « 2 max » when it carries more than it counts).
 
 ## Beats and the exact solution (bots)
 
@@ -100,10 +104,24 @@ A: F0 would otherwise share pan r with F1, the rope pulling him on, and tie the 
 in the crawl is the chain, Ruben at the front; the crawl's 2-high stretch (x 16-20, 5 cells) is where
 a friend who crossed first hops back over Ruben.
 
-- Ruben alone on pan r (nobody on the project) ties it: the pan drops 4 at 20 cells/s and the
-  project rises back to the room's ceiling. Ruben cannot jump out of the 4-deep pit (apex 14, the
-  floor at 13) nor hop it while it sinks (it is gone under him). The friends walk back and haul him
-  out onto the floor between the pans (recovery).
+- Ruben alone on pan r (nobody on the project) ties it: the pan drops 3.5 at 20 cells/s onto its
+  stop and the project rises back into its column (top 10.5). Ruben cannot jump out of the 3.5-deep
+  pit (apex 13.5, the floor at 13) nor hop it while it sinks (it is gone under him). The friends walk
+  back and haul him out onto the floor between the pans (recovery).
+- **Two bodies on the bridge** (wave D2b, the skeptic's finding): the bridge counts at most 2
+  (`cap`), so with F0 on the project (3) the friends who step onto it behind Ruben, waiting or
+  crowding, never tie it: they cross after him (the queue in the crawl is still the chain if they
+  keep their order). Only the counterweight leaving drops it: F0 walking off the project while
+  Ruben is still on the bridge (at 2 players F0 is the one following him). Then whoever falls in
+  with Ruben climbs out by his head: the stop leaves the pit 3.5 deep, so a friend on Ruben's head
+  jumps up to the crawl's ceiling (feet 12.9, over the lip at 13), and out (recoveries). Without the
+  stop the pit was 4 deep and that jump peaked 0.1 under the lip: a soft lock.
+- **The project's column** (x 11-12 is 4 high, the step on the desk above it): the risen project's
+  top is 2.5 over the floor between the pans, so whoever stands there jumps back onto it, pan l
+  weighs 3 again, and the bridge comes back up with whatever is on it (it counts at most 2). In the
+  3-high room the risen project filled the room and shut the floor between the pans in. A friend
+  whose rope neighbour is still in the pit cannot climb onto it (the rope is too short), so at 2
+  players F0 gets out forward instead (recovery).
 - Pan r counts a body in the air just over it (`hover`): hopping on the tied pan, or hanging from
   the rope over it, does not let the project lift it under him (without the option Ruben climbed out
   of the pit by hopping on the spot).
@@ -144,7 +162,8 @@ desk by the key and takes it.
 
 Ruben walks left on the desk and hauls his neighbour out of the mouth and up the shaft, then the two
 of them the next one, ..., F0 last; everyone through the door at the desk's far end. The desk behind
-the shaft's lip is 14 cells flat and free (the rule asks 5.5 + 0.8 x (players - 2), 7.9 at 5). A
+the shaft's lip is 9 cells flat and free up to the step over the project's column (x 13-21; the rule
+asks 5.5 + 0.8 x (players - 2), 7.9 at 5); the step (1 high) is hopped on the way to the door. A
 friend hauled out of the mouth usually grazes the switch with his head: the question may drop again
 (onto an empty pad, or under a friend standing on pad A, who is thrown up the shaft: harmless) and is
 back 1.5 s later.
@@ -153,12 +172,13 @@ back 1.5 s later.
 
 | Players | Total | Beat 1 | Beat 2 | Beat 3 | Haul + door |
 |---|---|---|---|---|---|
-| 2 | 10.5 s | 2.2 s | 3.4 s | 1.5 s | 3.3 s |
-| 3 | 12.8 s | 2.0 s | 4.0 s | 1.5 s | 5.1 s |
-| 4 | 15.2 s | 1.9 s | 4.8 s | 1.5 s | 6.9 s |
-| 5 | 17.1 s | 1.7 s | 3.6 s | 2.8 s | 8.8 s |
+| 2 | 11.2 s | 2.3 s | 3.7 s | 1.5 s | 3.7 s |
+| 3 | 14.1 s | 2.1 s | 4.8 s | 1.5 s | 5.5 s |
+| 4 | 15.9 s | 2.0 s | 5.0 s | 1.5 s | 7.3 s |
+| 5 | 17.9 s | 1.8 s | 4.0 s | 2.8 s | 9.4 s |
 
-(0.6 s more than before the crawl's 2-high stretch went from 3 to 5 cells: the walk is longer.)
+(About 0.7 s more than before wave D2b: the hop over F0 now rises in the project's column, and the
+way to the door hops the step over it.)
 
 The 2-player run is far inside the 90 s rule. Humans who know the level should take about 40-50 s
 (the climb over the heads, the crossing in order, the countdown, three or four hauls).
@@ -167,13 +187,15 @@ The 2-player run is far inside the 90 s rule. Humans who know the level should t
 
 | What | Value | Margin |
 |---|---|---|
-| Out of pan r's pit alone (tied, pan at 17) | jump apex 14, floor 13 | 1.0 short |
-| A friend on Ruben's head in the pit | apex 13.1 | 0.1 short (see "Accepted": a 3-tower gets out) |
+| Out of pan r's pit alone (dropped, pan on its stop at 16.5) | jump apex 13.5, floor 13 | 0.5 short |
+| A friend on Ruben's head in the pit | apex 12.6, held by the crawl's ceiling at feet 12.9 | 0.1 over the lip: out (4 deep, before the stop: 13.1, 0.1 short) |
+| Onto the risen project from the floor between the pans | its top 10.5, jump apex 10.0 | 0.5 |
+| Friends crowding the bridge behind Ruben, F0 on the project | the bridge counts min(load, 2) = 2 against 3 | never ties |
 | Ruben's flight (rope-capped) | feet 7.97 (2-5 players) | 1.03 over the desk (9) |
 | Ruben's own jump from pad A | down 13.65 → 10.65; raised 13.25 → 10.25 | 1.65 / 1.25 short of the desk |
 | A friend on Ruben's head on raised pad A (only reachable mid-air, after a miss) | 9.35 | 0.35 short |
 | Coyote jump from the mouth | apex 10 | 1.0 short |
-| Haul run-out on the desk | 14 cells | 7.9 asked at 5 players |
+| Haul run-out on the desk | 9 cells (to the step) | 7.9 asked at 5 players |
 | 2 players, F0 hauling Ruben forward out of pan r's pit | Ruben out after 3.75 s of →, F0 still in the mouth (pad A starts at x 22) | F0 never pinned on pad A |
 | Longest link, bot runs | 5.400 (the stop, during the hauls) | never past it |
 
@@ -213,6 +235,13 @@ Closed (each is an ATTEMPT in `coop10b.solution.ts`, failing at 2-5 players):
   question that comes back: the tower still never forms).
 - « a coyote jump from the mouth to the desk »: apex 10, the desk at 9.
 
+Checked with the wave D2b changes (no new ATTEMPT needed): the project's column has a solid lid (the
+step on the desk), so the risen project or a stack on the floor between the pans reaches nothing new
+(the crawl over pan r is closed above, x 13 rows 9-11); its 4 high stretch only joins the start room
+and the floor between the pans, which the risen project already separated. The bridge's `cap` only
+makes it hold more (never less) than without it, and its `stop` only makes the pit shallower for
+two bodies: Ruben alone still drops 3.5 and stays 0.5 under the lip.
+
 Accepted:
 
 - **A friend crosses before Ruben, and at 2 players the forward haul** (the skeptic's fourth
@@ -238,35 +267,58 @@ Accepted:
   the mouth under Ruben). The question comes back instead: Ruben walks onto pad A, the next friend
   takes the mouth, jumps into the switch, and Ruben is thrown onto the desk too (recovery « a friend
   flies first and the team never reorders », 13.5 / 18.7 / 21.0 s at 3 / 4 / 5 players).
-- **A 3-tower in pan r's pit** (3-5 players, not probed): with Ruben and two friends in the pit, the
-  top one reaches the crawl (apex 12.2) and could haul the others out forward. It needs three bodies
-  in the pit on purpose and is much slower than the counterweight.
+- **A friend on Ruben's head in pan r's pit** (since wave D2b, the stop): with Ruben dropped (nobody
+  on the project), a friend who jumps in after him climbs onto his head and out forward, and hauls
+  him out forward: the 2-player forward haul above, at any size, with the queue then out of order
+  (recoveries above). It is the way out of the counterweight leaving early, so it must exist; it is
+  slower than the counterweight and ends with the friends in front of Ruben.
 
 ## Recoveries (played to the end at 2-5 players)
 
+- « F0 walks off the project behind Ruben (2 players): both drop, F0 climbs out by Ruben's head and
+  hauls him out forward » (wave D2b, the skeptic's finding): Ruben stops on the bridge, F0 walks off
+  the project after him; the bridge drops with both (2 against 2) and F0 falls in on Ruben. Ruben
+  stands by the pit's far wall, F0 climbs onto his head, jumps out into the crawl and hauls him out
+  forward, then the friend's flight (above): 16.0 s. (Back onto the project is out of reach for F0
+  there: his rope to Ruben in the pit is too short.) At 3-5 players this name plays the next one.
+- « F0 hops off the project while Ruben is on the bridge (3-5 players): F0 jumps back onto it » (wave
+  D2b): Ruben waits on the bridge, his neighbour queued on the floor between the pans, the others
+  behind the notch; F0 hops off the project onto the neighbour's head: the bridge drops with Ruben,
+  the project rises into its column. F0 jumps back onto it from his friend's head: pan l carries 3,
+  the bridge comes back up with Ruben and the crossing goes on as planned (15.7 / 18.1 / 20.5 s at
+  3 / 4 / 5 players; at 2 players this name plays the previous one).
 - « Ruben steps onto pan r before anyone stands on the project »: the pan drops with him, the
   project rises back; the friends walk back and haul him out of the pit onto the floor between the
-  pans, the project sinks into its notch again, F0 gets onto it, the crossing as planned (15.2 /
-  18.6 / 21.0 / 22.7 s).
+  pans, the project sinks into its notch again, F0 gets onto it, the crossing as planned (15.5 /
+  19.0 / 21.5 / 23.4 s).
 - « a friend crosses before Ruben (at 2 players Ruben then drops into the pit) »: at 2 players the
   forward haul and the friend's flight (above); from 3 players, F0 on the project as planned,
   Ruben's neighbour hops over him and crosses first; Ruben follows him past pan r into the 2-high
   stretch, the next one in the chain steps onto pan r behind him (at 3 players F0 himself, off the
   project), and the neighbour hops back over Ruben (and steps down behind him if he landed on his
-  head): the queue is in chain order again and the plan goes on (14.2 / 14.0 / 19.1 / 21.3 s).
+  head): the queue is in chain order again and the plan goes on (14.3 / 14.5 / 19.6 / 21.8 s).
 - « a friend flies first and the team never reorders (3-5 players): the question comes back for
-  Ruben » (above; at 2 players the same as the previous one): 14.2 / 13.5 / 18.7 / 21.0 s.
+  Ruben » (above; at 2 players the same as the previous one): 14.3 / 14.0 / 19.2 / 21.5 s.
 - « Ruben misses the desk: the question comes back, the shot again »: Ruben does not steer and falls
   back onto pad A; the question bounces under 1.5; 1.5 s after it dropped it is back on its shelf,
-  the switch re-armed; the neighbour, still in the mouth, jumps into it again (12.3 / 14.6 / 17.0 /
-  18.9 s, 1.8 s more than the plan).
-- « Ruben hops in the mouth: the question falls early and comes back » (12.7 / 15.0 / 17.4 / 19.2 s).
-- « Ruben jumps on « Vas-y ! »: the question throws nobody and comes back » (12.3 / 14.6 / 17.0 /
-  18.9 s).
+  the switch re-armed; the neighbour, still in the mouth, jumps into it again (13.0 / 15.9 / 17.7 /
+  19.8 s, 1.8 s more than the plan).
+- « Ruben hops in the mouth: the question falls early and comes back » (13.4 / 16.3 / 18.1 / 20.1 s).
+- « Ruben jumps on « Vas-y ! »: the question throws nobody and comes back » (13.0 / 15.9 / 17.7 /
+  19.8 s).
+- Crowded pits (probe, not a scripted recovery: `c10b/fix3/fwdesc.mts`): F0 leaving the project
+  early while everyone holds → behind Ruben (Ruben pausing 0 / 0.5 / 1 s on the bridge, the others
+  starting at once or 0.3 s later, F0 leaving 0.2-1.2 s in) drops the bridge in 22 / 17 / 17 / 12 of
+  24 timings at 2 / 3 / 4 / 5 players, with up to four bodies stacked in the pit. From every one of
+  those 68 poses « everyone out forward » (Ruben by the far wall; the highest friend in the pit holds
+  → and jumps when blocked, onto Ruben's head and out; the friends out hold → and so haul Ruben out
+  forward) has everyone out of the pit and the bridge back up in 3.7-6.2 s, 0 deaths, longest link
+  5.41, still so after 10 s idle. The team is then in the crawl with friends in front of Ruben: the
+  recoveries above (the reorder in the 2-high stretch, or a friend flies) take it from there.
 
 ## Deadly moments
 
-None: no spikes, saws or deadly pits. The pit under pan r is 4 deep with the pan at its bottom; the
+None: no spikes, saws or deadly pits. The pit under pan r is 3.5 deep with the pan on its stop; the
 shafts end on the seesaw.
 
 ## Ruben's active moment
@@ -293,6 +345,17 @@ the crawl and under the seesaw). Before it, beat 2's order: « F0, monte sur le 
   It is a guided bar like La Salle's barbell (coop09), back on its shelf 1.5 s after it dropped. It
   still weighs 10: a light question would bounce between the pads (with a weight of 1 to 3, Ruben
   falling back fires it again).
+- Two bodies on the bridge (wave D2b, the skeptic's refutation): Ruben with a friend behind him on
+  pan r weighed 3, the project and F0 3: the bridge dropped both 4 deep, and no way out was found
+  (random escape 0 of 300 from every crowded pose; a friend on Ruben's head peaked 0.1 under the
+  lip; anyone left on the floor between the pans was shut in by the risen project). The skeptic
+  measured it in 64-72 of 72 timings when Ruben paused 0.5-1 s on the bridge at 3-5 players.
+  Three changes: pan r counts at most 2 (`cap`), so those friends never tie it (0 of 64 timings, 3-5
+  players, test); pan r stops 0.5 over its pit's bottom (`stop`), so a friend dropped in with Ruben
+  climbs out by his head (test); and the project's column is 4 high, so from the floor between the
+  pans one jumps back onto the risen project and the bridge comes back up. A 1-wide pan r (the
+  skeptic's other proposal) does not hold Ruben: a 1-wide pit is hopped across in the 1-high crawl
+  (airborne 0.06 s, 0.4 cells; the fully-on stretch of a 1-wide pan is 0.2).
 
 ## Engine and client changes (each with tests)
 
@@ -318,8 +381,10 @@ the crawl and under the seesaw). Before it, beat 2's order: « F0, monte sur le 
   cuts the rope of both pans between the beam and the pan (pans set in floors under ceilings), no
   beam and no ropes are drawn, only the pans and their counters; the first screenshots had the ropes
   running through the desk. La Salle's pulley (one rope down a shaft beside a wall) is unchanged.
-  Test: `thingLayout.test.ts` ("pans set in a floor under a ceiling get no beam or ropes", with every
-  other level's balance still open).
+  Since wave D2b pan l's rope runs up the project's 4-high column, so the terrain cuts only pan r's:
+  pan option `beam: false` (drawing only, levelFormat.ts) closes the rig explicitly. Test:
+  `thingLayout.test.ts` ("pans set in a floor under a ceiling get no beam or ropes": closed with the
+  option, open without it, every other level's balance still open).
 - **Crate `rack` on a shelf** (props.ts `rackCrates`): a guided bar whose home rests on shelf cells
   waits until those cells are free, then swaps the shelves back to their group as it comes home (the
   switch that dropped it is re-armed) and gives the switch its cooldown (`PROPS.switchCooldown`).
@@ -329,13 +394,46 @@ the crawl and under the seesaw). Before it, beat 2's order: « F0, monte sur le 
   (a miss re-arms; every fumble then a retry at 2-5 players).
 - **Switch option `perJump`** (levelFormat.ts, props.ts `switchSpent`, saved only for levels with
   such a switch): a body that hit it hits it again only after standing on something.
+- **Pan option `stop`** (wave D2b; levelFormat.ts, props.ts `BalanceState.lo/hi`): the lowest a pan
+  goes, cells above its row's top; the balance's offset stays within it (pan r `stop` 0.5: offset
+  0.5-4, so pan l never rises above 0.5 under its row either, and the level starts there). Test:
+  `coop10bJury.test.ts` (« `stop` »: from the 2-player drop, F0 on Ruben's head jumps out with it,
+  peaks 13.1 and stays in without it).
+- **Pan option `cap`** (wave D2b; levelFormat.ts, props.ts `BalanceState.capL/capR`, client
+  `thingViews.ts`): the most weight a pan counts (loadL/R still hold what it carries; the target and
+  the straddled-edge test use min(cap, load)); its counter reads « 2 max » past it. Test:
+  `coop10bJury.test.ts` (« `cap` »: 64 crowding timings at 3-5 players never tie the bridge with F0
+  on the project; without the cap more than half do).
 - Only coop10b uses these options: every other level's behaviour and snapshot is unchanged
   (`check-coop-level --all`, `check-level --all`, the golden test).
 
 ## Probes
 
-Scripts in the session scratchpad (`c10b/` for the first version, `c10b/fix/` for wave D2), run from
-`packages/shared` with `npx tsx <probe> <worktree root>`:
+Scripts in the session scratchpad (`c10b/` for the first version, `c10b/fix/` for wave D2,
+`c10b/fix3/` for wave D2b; the skeptic's own in `waveD2/coop10b/v/p/`), run from `packages/shared`
+with `npx tsx <probe> <worktree root>`:
+
+- Wave D2b, the skeptic's probes on the new tree: `crowd3.mts` (everyone holds → behind Ruben, F0
+  staying on the project, 72 timings per row): drops 0 / 8 / 8 at 3 players (Ruben pausing 0 / 0.5 /
+  1 s), 0 / 2 / 2 at 4, 0 / 0 / 0 at 5, against 5-72 before; none of those drops starts with F0
+  in the notch (F0 dragged off the project by the rope after a friend hopped past Ruben), and each
+  ends with everyone across and the bridge up (at 4 players with a friend ahead of Ruben on pad A,
+  which the probe counts as « below the floor »: 13.65). `nbstep.mts` (Ruben waits on the bridge,
+  his neighbour steps on): no drop at 3-5 players (random escape 298-300 of 300 is then trivial).
+  `crowd2.mts`: at 2 players F0 following Ruben off the project still drops both (d 0-0.5 s); at 3-5
+  players nothing drops. `escape.mts` from the 2-player drops: random play gets out in 9-24 of 300
+  (0 before), the scripted recovery always. `lock2.mts` tower jumps: out in 3-108 of 108 combos
+  (0 before). `rnd.mts` (random play from every checkpoint of the plan and the recoveries, then 30 s
+  idle; 1200 runs at 2-5): 0 deaths, the question home at every end, no pan or seesaw moving at the
+  end, no link resting past 5.5, longest link during play 5.64; 6 runs still moving, all at 4
+  players, the open wall bob (a friend hanging in Ruben's shaft with the haulers stopped on the desk,
+  two of them with Ruben on the new step). `shot.mts` (the timed press, 77 cases per size): first
+  shot or one retry every time, 0 deaths, longest link 5.42.
+- `fix3/drops.mts` + `fix3/fwdesc.mts`: the crowded pits after F0 leaves early (recoveries, last
+  item). Random play from them gets out rarely (mean 3-10 %, some poses 0 of 60): the way out is
+  deliberate (onto Ruben's head, out forward), hence the sign under the pit.
+- `fix3/rb2.mts`: from the 3-5 player « neighbour on the bridge » pose of the old map, the ways back
+  by the start side (out of the pit onto the floor between the pans; the friends behind hauling).
 
 - `fix/retry.mts` (wave D2): every skeptic fumble of the shot, then a retry once the question is
   back (`fix/retry.txt`). At 2-5 players: (a) Ruben hops in the mouth and waits 0.1-0.5 s, (b) the

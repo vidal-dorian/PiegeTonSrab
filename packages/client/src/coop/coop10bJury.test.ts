@@ -4,9 +4,12 @@
  * - Pan `hover`: a body in the air just over the pan still weighs on it, so a rider hopping on a
  *   tied balance does not let it rise under him (without the option it does: the "ratchet").
  * - Pan `speed`: the balance moves at that many cells/s instead of PROPS.panSpeed.
- * - Ruben alone on pan r ties the project: the pan drops him 4 into its pit and the project rises
- *   back; hopping and leaning right in many rhythms (the friends idle) he never reaches the crawl.
- *   With F0 on the project the bridge holds him.
+ * - Ruben alone on pan r ties the project: the pan drops him 3.5 into its pit (onto its `stop`) and
+ *   the project rises back; hopping and leaning right in many rhythms (the friends idle) he never
+ *   reaches the crawl. With F0 on the project the bridge holds him.
+ * - Pan `stop`: a friend dropped into the pit with Ruben climbs out by his head (not without it).
+ * - Pan `cap`: friends crowding onto the bridge behind Ruben never tie it while F0 stays on the
+ *   project (without it they mostly do).
  * - The shot: Ruben lands on the desk at 2-5 players with every link under 5.3 during it; the rope
  *   never goes past its stop in the whole run. A miss fires once, the question bounces under 2, is
  *   back on its shelf 1.5 s after it dropped (a guided bar), the switch re-armed, and everything
@@ -184,15 +187,15 @@ const MISS = "Ruben misses the desk: the question comes back, the shot again";
 const FRIEND_FIRST = "a friend crosses before Ruben (at 2 players Ruben then drops into the pit)";
 
 describe("coop10b: the jury's balance", () => {
-  it("Ruben alone on pan r drops 4 with it, the project back up; hopping right he never reaches the crawl", () => {
+  it("Ruben alone on pan r drops 3.5 with it (onto its stop), the project back up; hopping right he never reaches the crawl", () => {
     for (const n of [2, 3, 5]) {
       for (let pat = 0; pat < 8; pat++) {
         const w = after(n, recoveries[TOO_EARLY]!(n), "the friends walk back");
         const R = n - 1;
         const r = w.bodies[R]!;
         if (pat === 0) {
-          expect(w.props.balances[0]!.offset, `n=${n}`).toBe(0);
-          expect(r.y + H, `n=${n}`).toBeGreaterThan(15); // in the pit: its floor (pan r) at 17, he hangs from the rope above it
+          expect(w.props.balances[0]!.offset, `n=${n}`).toBe(0.5);
+          expect(r.y + H, `n=${n}`).toBeGreaterThan(15); // in the pit: its floor (pan r, on its stop) at 16.5, he hangs from the rope above it
         }
         const period = 8 + (pat % 4) * 9;
         const every = 10 + Math.floor(pat / 2) * 9;
@@ -227,6 +230,102 @@ describe("coop10b: the jury's balance", () => {
       expect(r.failure ?? "").toMatch(/every phase ended but not everybody is through the door/);
       expect(deepest, `n=${n}`).toBeLessThan(13.05);
       expect(low, `n=${n}`).toBe(4);
+    }
+  });
+});
+
+const F0_EARLY_2 = "F0 walks off the project behind Ruben (2 players): both drop, F0 climbs out by Ruben's head and hauls him out forward";
+
+/** coop10b with pan r's options changed (undefined removes one). */
+function withPanR(o: PanOptions): CoopLevelDef {
+  const r = { ...(coop10b.legend!.r as Extract<ThingDef, { kind: "pan" }>), ...o };
+  for (const k of Object.keys(o) as (keyof PanOptions)[]) if (o[k] === undefined) delete r[k];
+  return { ...coop10b, legend: { ...coop10b.legend, r } };
+}
+
+describe("coop10b: pan r's `stop` and `cap` (wave D2b: two bodies on the bridge)", () => {
+  it("`stop`: dropped, pan r rests 0.5 over its pit's bottom: F0 on Ruben's head jumps out into the crawl; without the stop he falls 0.1 short", () => {
+    const phases = recoveries[F0_EARLY_2]!(2);
+    const k = phases.findIndex((p) => p.name.startsWith("F0 jumps from Ruben's head"));
+    const r = runSolution(coop10b, 2, () => phases.slice(0, k));
+    expect(r.failure ?? "").toMatch(/every phase ended but not everybody is through the door/);
+    expect(r.world.props.balances[0]!.offset).toBe(0.5);
+    const pose = r.world.save();
+    for (const [def, out] of [
+      [coop10b, true],
+      [withPanR({ stop: undefined }), false],
+    ] as const) {
+      // The same pose; without the stop pan r then sinks the last 0.5 with both on it.
+      const w = runSolution(def, 2, () => []).world;
+      w.load(pose);
+      for (let s = 0; s < sec(0.5); s++) w.step([0, 0]);
+      expect(w.props.balances[0]!.offset).toBe(out ? 0.5 : 0);
+      let best = 99;
+      for (let s = 0; s < sec(2); s++) {
+        w.step([(s === 0 ? BIT_JUMP | BIT_JUMP_PRESS : s < sec(0.4) ? BIT_JUMP : 0) | BIT_RIGHT, 0]);
+        best = Math.min(best, w.bodies[0]!.y + H);
+      }
+      const f = w.bodies[0]!;
+      expect(f.cx > 16 && f.y + H <= 13.01, `stop ${out}`).toBe(out);
+      expect(best, `stop ${out}`).toBeCloseTo(out ? 12.9 : 13.1, 2);
+    }
+  });
+
+  it("`cap`: the friends crowding onto the bridge behind Ruben never tie it while F0 stands on the project; without the cap they do (3-5 players)", () => {
+    for (const n of [3, 4, 5]) {
+      const phases = solution(n);
+      const k = phases.findIndex((p) => p.name.startsWith("2. Ruben hops over F0"));
+      const crowd = (def: CoopLevelDef) => {
+        const w = runSolution(def, n, () => phases.slice(0, k)).world;
+        const s0 = w.save();
+        let tied = 0;
+        let cases = 0;
+        const R = n - 1;
+        for (const pause of [0, 0.5, 1, 2]) {
+          for (const d of [0, 0.2]) {
+            for (const th of [4, 8]) {
+              w.load(s0);
+              cases++;
+              const stuck = w.bodies.map(() => 0);
+              const held = w.bodies.map(() => 0);
+              let pauseAt = -1;
+              let tie = false;
+              let dropped = false;
+              let f0InNotch = true;
+              for (let s = 0; s < sec(5); s++) {
+                w.step(
+                  w.bodies.map((b, i) => {
+                    if (i === R) {
+                      if (s === 12) return BIT_RIGHT | BIT_JUMP | BIT_JUMP_PRESS;
+                      if (s < 62) return s > 12 ? BIT_RIGHT | BIT_JUMP : 0;
+                      if (pause > 0 && pauseAt < 0 && b.cx > 14.3 && b.cx < 15) pauseAt = s;
+                      return pauseAt >= 0 && s < pauseAt + sec(pause) ? 0 : BIT_RIGHT;
+                    }
+                    if (i === 0 || s < sec(d)) return 0; // F0 stays on the project
+                    if (held[i]! > 0) return held[i]!--, BIT_RIGHT | BIT_JUMP;
+                    stuck[i] = b.grounded && Math.abs(b.vx) < 0.5 && b.cx < 12.95 ? stuck[i]! + 1 : 0;
+                    if (stuck[i]! >= th) return (stuck[i] = 0), (held[i] = 50), BIT_RIGHT | BIT_JUMP | BIT_JUMP_PRESS;
+                    return BIT_RIGHT;
+                  }),
+                );
+                const b = w.props.balances[0]!;
+                // The bridge starts down while pan l carries 3 (F0 still on the project): the
+                // friends behind Ruben tied it. (F0 dragged off the project by the rope is not that.)
+                if (!dropped && b.offset < 4 - 1e-6) {
+                  dropped = true;
+                  if (f0InNotch) tie = true;
+                }
+                const f0 = w.bodies[0]!;
+                f0InNotch = f0.grounded && Math.abs(f0.cx - 11.5) < 0.45 && Math.abs(f0.y + H - 14) < 0.05;
+              }
+              if (tie) tied++;
+            }
+          }
+        }
+        return tied / cases;
+      };
+      expect(crowd(coop10b), `n=${n}`).toBe(0);
+      expect(crowd(withPanR({ cap: undefined })), `n=${n} without the cap`).toBeGreaterThan(0.5);
     }
   });
 });

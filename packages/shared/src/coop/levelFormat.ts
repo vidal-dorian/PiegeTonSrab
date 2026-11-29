@@ -76,8 +76,17 @@ export type ThingDef =
    * something straddling the edge of a `hover` pan (or of what it carries) and a floor flush with
    * it holds the balance where it is when counting it and not counting it would move the balance
    * opposite ways; without that the balance hands its weight to the floor and back every step.
+   * `stop`: the lowest this pan goes, cells above its row's top (a stop under it, so the beam holds
+   * the other pan at most that far above its own row); without it a pan sinks `travel` under its
+   * row. Les questions du jury: pan r, tied, stops 3.6 under the floor instead of 4, so two bodies
+   * in its pit tower out while Ruben alone cannot jump out. `cap`: the most weight the pan counts
+   * (what it carries beyond that does not tip the balance further; its counter then reads « max »).
+   * Les questions du jury: the bridge counts at most Ruben's 2, so a friend stepping on behind him
+   * does not tie the project and the friend standing on it. `beam: false` (drawing only): the
+   * balance is drawn without its beam and ropes, only the pans and their counters (pans set in
+   * floors under ceilings; without it that is decided from the terrain cutting both ropes).
    */
-  | { kind: "pan"; balance: string; travel?: number; step?: number; speed?: number; hover?: boolean; players?: PlayersSpec }
+  | { kind: "pan"; balance: string; travel?: number; step?: number; speed?: number; hover?: boolean; stop?: number; cap?: number; beam?: boolean; players?: PlayersSpec }
   /**
    * A moving platform (one-way: jump through it from below). Moves between its cells and its cells
    * + (dx, dy): on the clock (`period` seconds for a return trip), or while `link` is on / while it
@@ -437,6 +446,8 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
     const d = t.def;
     if (d.kind === "seesaw" && (t.h !== 1 || t.w < 3 || t.w % 2 === 0)) problems.push(`seesaw "${t.char}" must be one row of odd width >= 3`);
     if (d.kind === "seesaw" && d.sink !== undefined && !(d.sink >= 0 && d.sink < 1)) problems.push(`seesaw "${t.char}": sink must be in [0, 1)`);
+    if (d.kind === "pan" && d.stop !== undefined && !Number.isFinite(d.stop)) problems.push(`pan "${t.char}": stop must be a number`);
+    if (d.kind === "pan" && d.cap !== undefined && !(d.cap > 0)) problems.push(`pan "${t.char}": cap must be positive`);
     if (d.kind === "pan" && level.things.filter((o) => o.def.kind === "pan" && o.def.balance === d.balance).length !== 2) {
       problems.push(`balance "${d.balance}" must have exactly two pans`);
     }

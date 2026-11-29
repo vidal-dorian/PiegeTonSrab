@@ -3,7 +3,7 @@
  * the shortcuts that must fail and the recoveries that must finish (docs/coop-levels/coop10b.md).
  */
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
-import { cond, enter, friends, hold, mount, roleIndex, seq, standsOn, walk, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, standsOn, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT, COOP_MOVEMENT } from "../coopTuning";
 import type { CoopWorld } from "../world";
 
@@ -18,9 +18,12 @@ const projetDown = (w: CoopWorld) => projet(w).x > 10.99 && w.props.balances[0]!
 /** The chain, Ruben's end first: Ruben, his neighbour ... F0 (the order of the queue in the room). */
 const line = (n: number): Role[] => ["R", ...[...friends(n)].reverse()];
 
-/** Where a walking bot may hop over a blocker: the start room only (never over pan r, in the crawl or in the mouth, under the switch). */
-function mayJump(x: number): boolean {
-  return x < 12.95;
+/**
+ * Where a walking bot may hop over a blocker: the start room, and the jury's desk (the step over the
+ * project's column); never over pan r, in the crawl or in the mouth, under the switch.
+ */
+function mayJump(x: number, feet: number): boolean {
+  return x < 12.95 || feet < 9.5;
 }
 
 /**
@@ -42,7 +45,7 @@ function go(at: (w: CoopWorld) => number, tol = 0.15): Goal {
         held--;
         return bits | BIT_JUMP;
       }
-      if (!b.grounded || bits === 0 || !mayJump(b.cx)) {
+      if (!b.grounded || bits === 0 || !mayJump(b.cx, b.y + b.height)) {
         stuck = 0;
         return bits;
       }
@@ -111,6 +114,8 @@ function jumpUp(): Goal {
 /** Beat 1-2: the project's place on pan l (x 11), the floor cell between the pans (x 12). */
 const ON_PROJET = 11.5;
 const BETWEEN = 12.5;
+/** Pan r's stop: tied (or outweighed) it rests 0.5 over the bottom of its pit, its top at 16.5. */
+const PAN_STOP = 0.5;
 /** The crawl after pan r (x 16-20, floor top 13, 2 high); the mouth (x 21, 1 high, switch above); pad A (x 22, 0.45 lower). */
 const MOUTH = 21.5;
 const PAD_A = 22.5;
@@ -222,7 +227,8 @@ function hisse(n: number, order: Role[] = line(n)): Phase[] {
     const hauler = up.find((r) => Math.abs(roleIndex(r, n) - i) === 1) ?? up[up.length - 1]!;
     phases.push({ name: `4. ${hauler} hauls ${h} up onto the desk`, do: d, until: cond.all(cond.standsAbove(h, 9), (w) => body(w, h).cx < 22.3), timeout: 12 });
   }
-  phases.push({ name: "4. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 });
+  // The door is beyond the step over the project's column (x 11-12): hop it, then in.
+  phases.push({ name: "4. everyone over the step and through the door", do: { "*": () => seq(go(() => 9.6, 0.3), enter()) }, until: cond.won, timeout: 30 });
   return phases;
 }
 
@@ -323,7 +329,7 @@ export const shortcuts: Record<string, CoopSolution> = {
     return [
       ...pousse(n),
       rubenBetween,
-      { name: "Ruben walks onto pan r, his neighbour behind him: the pan drops with him", do: follow, until: (w) => feet(w, "R") > 16.9, timeout: 6 },
+      { name: "Ruben walks onto pan r, his neighbour behind him: the pan drops with him", do: follow, until: (w) => feet(w, "R") > 16.95 - PAN_STOP, timeout: 6 },
       { name: "ATTEMPT: Ruben hops on the spot, leaning right, until he is in the crawl", do: { R: hopRight() }, until: rubenAcross, timeout: 10 },
       ...catapulte(n),
       ...hisse(n),
@@ -420,7 +426,83 @@ function catapulteInverse(n: number): Phase[] {
   ];
 }
 
+/** Pan r down on its stop (tied or outweighed): its top 16.5, the project risen in its column. */
+const bridgeDown = (w: CoopWorld) => w.props.balances[0]!.offset <= PAN_STOP + 0.01;
+/** The role stands on the risen project (top 10.5, x 11) or rides it down into its notch. */
+const onProjet = (r: Role) => (w: CoopWorld) => body(w, r).grounded && w.props.balances[0]!.loadL >= 3 && Math.abs(body(w, r).cx - ON_PROJET) < 0.45;
+
+/**
+ * Someone back onto the risen project: from the floor between the pans (x 12, under the project's
+ * 4-high column) a jump lands on it, 2.5 over the floor; pan l carries 3 again, more than the
+ * bridge counts (`cap` 2), so pan r comes back up flush with whoever is on it, and the project
+ * sinks into its notch with the one on it.
+ */
+function backOnProjet(r: Role): Phase {
+  return {
+    name: `${r} jumps back onto the risen project: the bridge comes back up, the project sinks into its notch with ${r}`,
+    do: { [r]: seq(jumpTo(ON_PROJET), walk(ON_PROJET, { ...never, tol: 0.1 })) },
+    until: cond.all(projetDown, cond.near(r, ON_PROJET, 0.15), (w) => Math.abs(feet(w, r) - 14) < 0.05),
+    timeout: 6,
+  };
+}
+
 export const recoveries: Record<string, CoopSolution> = {
+  /**
+   * Beat 2 at 2 players, F0 too early (the skeptic's finding, wave D2b): F0 walks off the project
+   * after Ruben while Ruben is still on the bridge. Pan r ties (2 against 2) and drops with Ruben
+   * onto its stop, F0 falls in after him, and the project rises back into its column. Pan r's stop
+   * leaves its pit 3.5 deep: Ruben alone cannot jump out (apex 13.5, the floor at 13), but F0 on
+   * his head can (his jump is only stopped by the crawl's ceiling, feet 12.9). Ruben stands by the
+   * pit's far wall, F0 climbs onto his head and jumps out forward into the crawl, then walks on and
+   * hauls Ruben out forward (the 2-player forward haul, see the recovery « a friend crosses before
+   * Ruben »); F0 is ahead of Ruben: he takes pad A and Ruben jumps into the switch. (Back towards
+   * the project the rope to Ruben, in the pit, is too short for F0 to climb onto it.)
+   */
+  "F0 walks off the project behind Ruben (2 players): both drop, F0 climbs out by Ruben's head and hauls him out forward": (n) => {
+    if (n > 2) return recoveries["F0 hops off the project while Ruben is on the bridge (3-5 players): F0 jumps back onto it"]!(n);
+    return [
+      ...pousse(n),
+      ...traverse(n).slice(0, 2),
+      {
+        name: "Ruben hops over F0 and stops on pan r; F0 walks off the project after him: the bridge drops with both",
+        do: { R: seq(hopOver(BETWEEN), go(() => 14.6, 0.1)), F0: when((w) => body(w, "R").cx > 13.8, go(() => 14.0, 0.2)) },
+        until: cond.all(bridgeDown, (w) => feet(w, "R") > 16.4 && feet(w, "F0") > 15.5),
+        timeout: 8,
+      },
+      { name: "Ruben walks to the pit's far wall; F0 climbs onto his head", do: { R: go(() => 15.55, 0.06), F0: mount("R") }, until: cond.all(cond.near("R", 15.55, 0.1), (w) => standsOn(w, 0, 1) && body(w, "F0").grounded), timeout: 8 },
+      { name: "F0 jumps from Ruben's head out of the pit into the crawl", do: { F0: jumpTo(16.8) }, until: cond.all((w) => body(w, "F0").cx > 16.2, (w) => feet(w, "F0") <= 13.01), timeout: 4 },
+      { name: "F0 walks on and hauls Ruben out of the pit forward", do: { F0: hold(1), R: hold(1) }, until: rubenAcross, timeout: 8 },
+      ...catapulteInverse(n),
+    ];
+  },
+
+  /**
+   * Beat 2 at 3-5 players, F0 too early: Ruben is on the bridge, his neighbour queued on the floor
+   * between the pans, and F0 hops off the project onto the neighbour's head. Pan l is down to the
+   * project's 2, the bridge ties and drops with Ruben onto its stop, the project rises into its
+   * column. F0, on his friend's head, jumps back onto it: the bridge brings Ruben back up and the
+   * crossing goes on. (The bridge counts at most 2, so the friends behind Ruben never tie it while
+   * F0 stays on the project; only the counterweight leaving does.)
+   */
+  "F0 hops off the project while Ruben is on the bridge (3-5 players): F0 jumps back onto it": (n) => {
+    if (n === 2) return recoveries["F0 walks off the project behind Ruben (2 players): both drop, F0 climbs out by Ruben's head and hauls him out forward"]!(n);
+    const nb = line(n)[1]!;
+    const middle = line(n).slice(2, -1); // between nb and F0 (4-5 players)
+    const queue: Phase["do"] = { R: seq(hopOver(BETWEEN), go(() => 14.6, 0.1)), [nb]: when((w) => body(w, "R").cx > 13.8, go(() => BETWEEN, 0.15)) };
+    middle.forEach((r, j) => (queue[r] = when((w) => body(w, nb).cx > 12.1, go(() => 10.4 - 0.85 * j, 0.15))));
+    return [
+      ...pousse(n),
+      ...traverse(n).slice(0, 2),
+      { name: `Ruben hops over F0 and stops on pan r; ${nb} queues on the floor between the pans, the others behind the notch`, do: queue, until: cond.all(cond.near("R", 14.6, 0.15), cond.near(nb, BETWEEN, 0.2), ...middle.map((r, j) => cond.near(r, 10.4 - 0.85 * j, 0.25))), timeout: 8 },
+      { name: `F0 hops off the project onto ${nb}'s head: the bridge drops with Ruben`, do: { F0: mount(nb) }, until: cond.all(bridgeDown, (w) => standsOn(w, 0, roleIndex(nb, n)) && body(w, "F0").grounded), timeout: 8 },
+      backOnProjet("F0"),
+      train(n, false),
+      ...catapulte(n),
+      ...hisse(n),
+    ];
+  },
+
+
   /**
    * Beat 2 out of order: Ruben's neighbour hops over him and crosses pan r alone (1 against the
    * project's 2: the bridge holds a friend), then Ruben steps on it with nobody on the project and
@@ -438,7 +520,7 @@ export const recoveries: Record<string, CoopSolution> = {
         ...pousse(n),
         { name: "F0 hops over Ruben to the floor between the pans", do: { F0: hopOver(BETWEEN), R: hold(-1) }, until: cond.near("F0", BETWEEN, 0.3), timeout: 6 },
         { name: "F0 crosses pan r alone (the bridge holds a friend) into the crawl", do: { F0: go(() => 16.6), R: go(() => 12.1) }, until: cond.all(cond.near("F0", 16.6, 0.2), cond.near("R", 12.1, 0.3)), timeout: 8 },
-        { name: "Ruben walks onto pan r, nobody on the project: it drops with him into the pit", do: { R: walk(14.5, { ...never, tol: 0.2 }) }, until: (w) => feet(w, "R") > 16.5, timeout: 6 },
+        { name: "Ruben walks onto pan r, nobody on the project: it drops with him into the pit", do: { R: walk(14.5, { ...never, tol: 0.2 }) }, until: (w) => feet(w, "R") > 16.95 - PAN_STOP, timeout: 6 },
         { name: "F0 walks on and hauls Ruben out of the pit forward", do: { F0: hold(1), R: hold(1) }, until: rubenAcross, timeout: 8 },
         ...catapulteInverse(n),
       ];
@@ -485,7 +567,7 @@ export const recoveries: Record<string, CoopSolution> = {
     return [
       ...pousse(n),
       rubenBetween,
-      { name: "Ruben walks onto pan r, nobody on the project: the pan drops with him, the project rises back", do: { R: walk(14.0, { ...never, tol: 0.2 }) }, until: (w) => feet(w, "R") > 15.0 && w.props.balances[0]!.offset < 0.01, timeout: 6 },
+      { name: "Ruben walks onto pan r, nobody on the project: the pan drops with him, the project rises back", do: { R: walk(14.0, { ...never, tol: 0.2 }) }, until: (w) => feet(w, "R") > 15.0 && w.props.balances[0]!.offset < PAN_STOP + 0.01, timeout: 6 },
       { name: "a moment in the pit", do: {}, until: timer(1.5), timeout: 3 },
       { name: "the friends walk back and haul Ruben out of the pit onto the floor between the pans", do: back, until: (w) => body(w, "R").cx < 12.95 && body(w, "R").grounded && feet(w, "R") <= 13.01, timeout: 10 },
       { name: "off pan r, the project sinks into its notch again", do: {}, until: projetDown, timeout: 3 },

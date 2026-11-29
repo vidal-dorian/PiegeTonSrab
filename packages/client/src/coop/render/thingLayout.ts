@@ -244,8 +244,9 @@ export interface BalanceRig {
   hangX: number;
   hangTop: number;
   /**
-   * False when terrain stands between the beam and both pans (pans set in a floor, under a ceiling:
-   * Les questions du jury): then only the pans are drawn, no beam and no ropes through the walls.
+   * False when terrain stands between the beam and both pans (pans set in a floor, under a ceiling),
+   * or when a pan says `beam: false` (Les questions du jury): then only the pans are drawn, no beam
+   * and no ropes through the walls.
    */
   open: boolean;
 }
@@ -271,7 +272,10 @@ export function balanceRig(level: Level, left: CoopThing, right: CoopThing, trav
     for (let row = Math.floor(beamY); row < pan.y; row++) if (isSolidCell(level, x, row)) return true;
     return false;
   };
-  const open = !(blocked(left) && blocked(right));
+  // A pan `beam: false` closes it too (the jury's: pan l under the project's 4-high column, whose
+  // rope the terrain no longer cuts, pan r under the crawl's ceiling).
+  const bare = (pan: CoopThing) => pan.def.kind === "pan" && pan.def.beam === false;
+  const open = !(blocked(left) && blocked(right)) && !bare(left) && !bare(right);
   return { beamY, leftX, rightX, hangX, hangTop: ceilingAbove(level, Math.floor(hangX), beamY), open };
 }
 

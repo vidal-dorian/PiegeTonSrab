@@ -9,7 +9,11 @@
  *    project's top is then a notch 1 under the floor) and pan r (x 13-15) rises from the bottom of
  *    its pit flush with the floor: a bridge.
  * 2. « Et Ruben, il passe comment ? »: Ruben weighs the project's 2. Alone on pan r he ties it and
- *    pan r drops back 4 under him; with a friend on the project (3 against 2) the bridge holds him.
+ *    pan r drops back 3.5 under him (onto its `stop`: 0.5 over the pit's bottom, so a friend who
+ *    falls in with him climbs out by his head, Ruben alone cannot); with a friend on the project (3
+ *    against 2) the bridge holds him, and it counts at most 2 (`cap`): friends stepping onto it
+ *    behind him do not tie it. The project's column (x 11-12) is 4 high, the step on the desk over
+ *    it: from the floor between the pans one jumps back onto the risen project (pan l 3 again).
  *    Over pan r the crawl is 1 high (nobody hops over the pan, nor out of its pit). Both pans are
  *    `hover` (a body in the air just over a pan still weighs on it, so hopping on pan r or in the
  *    notch does not let the balance move; and something straddling a pan's edge and the floor holds
@@ -49,8 +53,8 @@ export const coop10b: CoopLevelDef = {
     "########................###", // 5
     "########................###", // 6
     "########.D..............###", // 7
-    "########.D..........K..#c##", // 8
-    "######################.#h##", // 9
+    "########.D.##.......K..#c##", // 8
+    "###########..#########.#h##", // 9
     "#.......p....#########.#.##", // 10
     "#.......p....###.....k.#.##", // 11
     "#.S.....p...|..........#.##", // 12
@@ -59,10 +63,10 @@ export const coop10b: CoopLevelDef = {
     "###########.#...###########", // 15
     "###########.#...###########", // 16
     "###########.#rrr###########", // 17
-    "#############...###########", // 18
-    "#############...###########", // 19
-    "#############...###########", // 20
-    "#############...###########", // 21
+    "###########################", // 18
+    "###########################", // 19
+    "###########################", // 20
+    "###########################", // 21
     "###########################", // 22
   ],
   legend: {
@@ -70,8 +74,11 @@ export const coop10b: CoopLevelDef = {
     p: { kind: "crate", need: 2, weight: 2, label: "Projet" },
     // 2. The jury's balance: the heavier side goes the whole way (4). Both pans count a body in the
     //    air just over them and hold at a straddled edge; pan r moves fast.
-    l: { kind: "pan", balance: "jury", step: 4, travel: 4, hover: true },
-    r: { kind: "pan", balance: "jury", step: 4, travel: 4, speed: 20, hover: true },
+    //    No beam or ropes drawn: the pans are set in floors (pan l's rope would run up its column).
+    l: { kind: "pan", balance: "jury", step: 4, travel: 4, hover: true, beam: false },
+    //    Pan r: dropped, it rests 0.5 over its pit's bottom (`stop`), and it counts at most Ruben's 2
+    //    (`cap`, its counter then reads « 2 max »).
+    r: { kind: "pan", balance: "jury", step: 4, travel: 4, speed: 20, hover: true, stop: 0.5, cap: 2 },
     // 3. The question on its shelf, released by the switch above the mouth; the seesaw under it, its
     //    plank 0.45 under its row (pad A level 13.45, Ruben on it 13.65, raised 13.25).
     //    `perJump`: a friend left hanging under it on the rope (a haul stopped halfway out of the
@@ -93,6 +100,8 @@ export const coop10b: CoopLevelDef = {
     { x: 6.5, y: 17.4, text: "et Ruben, il passe comment ?" },
     { x: 6.5, y: 18.6, text: "Ruben pèse autant que le projet" },
     { x: 6.5, y: 19.6, text: "Dans le tunnel : Ruben devant" },
+    // Under pan r's pit: the way out when it dropped with more than Ruben in it.
+    { x: 14.5, y: 18.6, text: "Tombés avec Ruben ?\nGrimpez sur sa tête !" },
     // 3. In the jury's room; by the mouth (under the crawl); under the seesaw.
     { x: 13.5, y: 5.6, text: "Question 3 : ça vole haut ?" },
     { x: 16.5, y: 6.6, text: "Raté ? Le jury repose la question." },
