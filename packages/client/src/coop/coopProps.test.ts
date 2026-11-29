@@ -792,6 +792,72 @@ describe("a guided bar (crate `rack`)", () => {
   });
 });
 
+describe("a guided bar on a shelf (crate `rack` over a switch's shelf: Les questions du jury)", () => {
+  // The bar q (20, 4) on the A shelf h (20, 5); the switch k at (17, 6); the floor's top at 10.
+  const rows = room(32, 12, (set) => {
+    set(17, 6, "k");
+    set(20, 4, "q");
+    set(20, 5, "h");
+  });
+  const legend: Record<string, ThingDef> = {
+    k: { kind: "switch" },
+    h: { kind: "shelf", group: "A" },
+    q: { kind: "crate", need: 6, weight: 10, rack: { link: "Q", after: 1 } },
+  };
+  const hit = (w: CoopWorld) => run(w, sec(0.6), (s) => [s === 0 ? BIT_JUMP | BIT_JUMP_PRESS : s < 50 ? BIT_JUMP : 0, 0]);
+
+  it("drops when the switch is hit, and `after` s later is back on its shelf with the switch re-armed (after its cooldown)", () => {
+    const w = world(def(rows, legend), 2, 1);
+    stand(w, 0, 17.1, 10);
+    stand(w, 1, 14, 10);
+    run(w, 2);
+    const q = w.crates[0]!;
+    for (let round = 0; round < 2; round++) {
+      hit(w);
+      expect(w.props.active, `round ${round}`).toBe("B");
+      expect(q.y, `round ${round}: fallen onto the floor`).toBeCloseTo(9, 5);
+      const ev = run(w, sec(0.8));
+      expect(ev.filter((e) => e.kind === "rack"), `round ${round}`).toHaveLength(1);
+      expect([q.x, q.y], `round ${round}: home`).toEqual([20, 4]);
+      expect(w.props.active, `round ${round}: the shelves swapped back`).toBe("A");
+      expect(w.props.shelves[0]!.solid).toBe(true);
+      run(w, sec(1));
+      expect(q.y, `round ${round}: it rests on its shelf`).toBe(4);
+    }
+    // As it comes back the switch takes its usual cooldown (a seesaw under it tilts back meanwhile).
+    hit(w);
+    let back = false;
+    for (let s = 0; s < sec(1) && !back; s++) {
+      w.step([]);
+      back = w.events.some((e) => e.kind === "rack");
+    }
+    expect(back).toBe(true);
+    expect(w.props.switchCooldown).toBeCloseTo(PROPS.switchCooldown - COOP_DT, 6);
+  });
+
+  it("waits while its shelf cell is taken, then comes home on the shelf", () => {
+    const w = world(def(rows, legend), 2, 1);
+    stand(w, 0, 17.1, 10);
+    stand(w, 1, 14, 10);
+    run(w, 2);
+    hit(w);
+    // The friend held in the shelf's cell (not the bar's home): the bar stays down while he is there.
+    stand(w, 1, 18, 10);
+    for (let s = 0; s < sec(1.5); s++) {
+      w.placeBody(0, 20.1, 5.05);
+      w.step([0, 0]);
+    }
+    expect(w.crates[0]!.y).toBeCloseTo(9, 5);
+    expect(w.props.active).toBe("B");
+    stand(w, 0, 16, 10);
+    run(w, 3);
+    expect([w.crates[0]!.x, w.crates[0]!.y]).toEqual([20, 4]);
+    expect(w.props.active).toBe("A");
+    run(w, sec(1));
+    expect(w.crates[0]!.y).toBe(4);
+  });
+});
+
 describe("deaths and their blame", () => {
   it("whoever steps off the plate that held a trapdoor shut is blamed for the friend who falls through", () => {
     // Plate at x 11; an inverted gate as a trapdoor in the floor at x 14-15, a deadly pit under it.

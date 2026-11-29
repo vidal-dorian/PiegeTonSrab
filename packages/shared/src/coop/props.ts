@@ -121,7 +121,7 @@ export class CoopCrate {
     readonly need: number,
     readonly weight: number,
     /** A guided bar: back home `after` seconds after it left (ThingDef crate `rack`). */
-    readonly rack: { link: string; after: number } | null = null,
+    readonly rack: { link: string; after: number; say?: string } | null = null,
   ) {
     this.x = thing.x;
     this.y = thing.y;
@@ -383,7 +383,9 @@ export class CoopProps {
   readonly movers: MoverState[] = [];
   private readonly ropeFwd: MoverRope = { room: 0, over: 0 };
   private readonly ropeBack: MoverRope = { room: 0, over: 0 };
-  readonly switches: Array<{ thing: CoopThing; collider: BoxCollider }> = [];
+  readonly switches: Array<{ thing: CoopThing; collider: BoxCollider; perJump: boolean }> = [];
+  /** Bodies (bit i) that hit a `perJump` switch and have not stood on anything since. */
+  switchSpent = 0;
   readonly shelves: ShelfCell[] = [];
   readonly terminals: TerminalState[] = [];
   readonly fragiles: FragileState[] = [];
@@ -482,7 +484,7 @@ export class CoopProps {
           });
           break;
         case "switch":
-          this.switches.push({ thing: t, collider: make(t.x, t.y, t.w, t.h, "solid") });
+          this.switches.push({ thing: t, collider: make(t.x, t.y, t.w, t.h, "solid"), perJump: d.perJump === true });
           break;
         case "shelf":
           for (let y = t.y; y < t.y + t.h; y++) {
@@ -574,6 +576,7 @@ export class CoopProps {
     }
     this.active = "A";
     this.switchCooldown = 0;
+    this.switchSpent = 0;
     for (const s of this.shelves) {
       s.solid = s.group === "A";
       s.collider.off = !s.solid;
@@ -1030,12 +1033,18 @@ export class CoopProps {
 
     // Switch blocks: a head hit swaps the shelves.
     this.switchCooldown = Math.max(0, this.switchCooldown - COOP_DT);
+    for (let i = 0; i < host.bodies.length; i++) if (host.isGrounded(i)) this.switchSpent &= ~(1 << i);
     if (this.switchCooldown === 0) {
       for (let i = 0; i < host.bodies.length; i++) {
         // A body inside the door hits nothing (its last head contact is stale).
         if (host.isInside(i)) continue;
         const hit = host.bodies[i]!.headCollider;
-        if (hit < 0 || !this.switches.some((s) => s.collider.id === hit)) continue;
+        const sw = hit < 0 ? undefined : this.switches.find((s) => s.collider.id === hit);
+        if (!sw) continue;
+        if (sw.perJump) {
+          if (this.switchSpent & (1 << i)) continue;
+          this.switchSpent |= 1 << i;
+        }
         this.active = this.active === "A" ? "B" : "A";
         this.switchCooldown = PROPS.switchCooldown;
         host.emit({ kind: "switch", body: i, active: this.active });
@@ -1145,7 +1154,8 @@ export class CoopProps {
    * Guided bars (crate `rack`): `after` seconds away from home, their link's terminal latch goes
    * off (from the next step the gate under the home shuts, unless someone is in it); once every gate
    * of that link is shut and the home is free, the bar is back home, resting on its gate. Run after
-   * the gates, so a bar never comes home over an open gate.
+   * the gates, so a bar never comes home over an open gate, and before the switches and shelves: a
+   * bar resting on a shelf swaps the shelves back to that shelf's group as it comes home.
    */
   private rackCrates(host: PropsHost): void {
     for (const c of this.crates) {
@@ -1159,6 +1169,19 @@ export class CoopProps {
       if (this.gates.some((g) => g.link === r.link && g.open)) continue;
       const t = c.thing;
       if (this.homeTaken(host, c)) continue;
+      // A bar whose home rests on shelves (Les questions du jury: the question on its shelf over the
+      // seesaw) waits until those cells are free, then swaps the shelves back to theirs: the switch
+      // that dropped it is re-armed, and the shelf loop below makes the cells solid under it.
+      const under = this.shelves.filter((s) => s.collider.y === t.y + t.h && spansOverlap(s.collider.x, s.collider.w, t.x, t.w));
+      if (under.some((s) => this.boxOccupied(host, s.collider.x, s.collider.y, s.collider.w, s.collider.h))) continue;
+      const group = under.find((s) => s.group !== this.active)?.group;
+      if (group) {
+        this.active = group;
+        for (const s of this.shelves) if (s.group !== this.active) s.solid = false;
+        // The switch answers again after its usual cooldown: a seesaw the bar had pushed down tilts
+        // back meanwhile, so a press the moment it is back still lands it on a raised pad.
+        this.switchCooldown = Math.max(this.switchCooldown, PROPS.switchCooldown);
+      }
       c.home();
       host.emit({ kind: "rack", thing: t.index });
     }
@@ -1318,6 +1341,8 @@ export class CoopProps {
     for (const f of this.fragiles) out.push(f.broken ? 1 : 0, f.load);
     for (const l of this.latches) out.push(l ? 1 : 0);
     out.push(this.active === "A" ? 0 : 1, this.switchCooldown, this.keyCarrier, this.doorOpen ? 1 : 0, this.doorOpener);
+    // Only levels with a `perJump` switch carry it (every other level's snapshot is unchanged).
+    if (this.switches.some((s) => s.perJump)) out.push(this.switchSpent);
     return out;
   }
 
@@ -1387,6 +1412,7 @@ export class CoopProps {
     this.keyCarrier = next();
     this.doorOpen = next() === 1;
     this.doorOpener = next();
+    if (this.switches.some((s) => s.perJump)) this.switchSpent = next();
     this.computeSignals();
     this.placeKinematic(levelTick);
   }

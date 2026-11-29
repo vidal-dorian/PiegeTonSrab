@@ -16,17 +16,21 @@
  *    the balance instead of dithering) and pan r is fast (`speed` 20: no moment to run across it
  *    while it sinks). F0, the far end of the chain, stands on the project; Ruben crosses first, the
  *    others follow in chain order, F0 last: the queue in the crawl is the chain, Ruben at the front.
- *    The crawl is 2 high over x 16-18, where a friend who crossed first hops back over Ruben.
- * 3. « Ça vole haut, votre projet ? » (x 19-22): Ruben walks out of the mouth (x 19, 1 high, the
- *    switch k over it) and steps down 0.45 onto pad A (x 20; the seesaw `sink`s 0.45 under its row,
- *    travel 0.2; the pillar x 21 over its middle stops him there). He cannot walk back up into the
+ *    The crawl is 2 high over x 16-20, where a friend who crossed first hops back over Ruben; it is
+ *    long enough that a friend hauling Ruben forward out of pan r's pit has him out before he
+ *    reaches pad A (no hauler pinned against the pillar, no Ruben hanging under the far lip).
+ * 3. « Ça vole haut, votre projet ? » (x 21-24): Ruben walks out of the mouth (x 21, 1 high, the
+ *    switch k over it) and steps down 0.45 onto pad A (x 22; the seesaw `sink`s 0.45 under its row,
+ *    travel 0.2; the pillar x 23 over its middle stops him there). He cannot walk back up into the
  *    1-high mouth, and on pad A his head is over the mouth's floor: his neighbour, in the mouth, is
  *    blocked beside him and never overhangs his shaft. « Vas-y ! »: the neighbour jumps into k, the
- *    shelf h goes, the heavy question c (need 6, weight 10) falls onto pad B (x 22, in its own shaft)
+ *    shelf h goes, the heavy question c (need 6, weight 10) falls onto pad B (x 24, in its own shaft)
  *    and throws Ruben up the shaft over A. The rope to the neighbour caps the flight (feet 7.9-8.4,
  *    the desk's top is 9); Ruben, holding left, lands on the jury's desk by the key. The question
- *    weighs 10 so that Ruben, falling back after a miss, bounces it 1.5 at most: no endless seesaw,
- *    and one question only (a miss means a restart). Raised, pad A is 0.25 under the mouth's floor:
+ *    weighs 10 so that Ruben, falling back after a miss, bounces it 1.5 at most: no endless seesaw.
+ *    It is a guided bar (`rack`): 1.5 s after it dropped it is back on its shelf (a closed niche at
+ *    the desk room's end) and the switch is re-armed: a miss, an early press or a hop into the switch
+ *    costs a retry, not a restart. Raised, pad A is 0.25 under the mouth's floor:
  *    Ruben hauls his neighbour out of the mouth and up the shaft, the two of them the next one, F0
  *    last, and everyone goes through the door at the desk's far end.
  */
@@ -37,29 +41,29 @@ export const coop10b: CoopLevelDef = {
   name: "Soutenance 2/3 · Les questions du jury",
   quote: "Euh… c'est une bonne question.",
   rows: [
-    "#########################", // 0
-    "########...............##", // 1
-    "########...............##", // 2
-    "########...............##", // 3
-    "########...............##", // 4
-    "########...............##", // 5
-    "########...............##", // 6
-    "########.D.............##", // 7
-    "########.D........K...c##", // 8
-    "####################.#h##", // 9
-    "#.......p....#######.#.##", // 10
-    "#.......p....###...k.#.##", // 11
-    "#.S.....p...|........#.##", // 12
-    "###########l#...####www##", // 13
-    "###########.#...#########", // 14
-    "###########.#...#########", // 15
-    "###########.#...#########", // 16
-    "###########.#rrr#########", // 17
-    "#############...#########", // 18
-    "#############...#########", // 19
-    "#############...#########", // 20
-    "#############...#########", // 21
-    "#########################", // 22
+    "###########################", // 0
+    "########................###", // 1
+    "########................###", // 2
+    "########................###", // 3
+    "########................###", // 4
+    "########................###", // 5
+    "########................###", // 6
+    "########.D..............###", // 7
+    "########.D..........K..#c##", // 8
+    "######################.#h##", // 9
+    "#.......p....#########.#.##", // 10
+    "#.......p....###.....k.#.##", // 11
+    "#.S.....p...|..........#.##", // 12
+    "###########l#...######www##", // 13
+    "###########.#...###########", // 14
+    "###########.#...###########", // 15
+    "###########.#...###########", // 16
+    "###########.#rrr###########", // 17
+    "#############...###########", // 18
+    "#############...###########", // 19
+    "#############...###########", // 20
+    "#############...###########", // 21
+    "###########################", // 22
   ],
   legend: {
     // 1. The project: Ruben pushes it alone onto pan l (2 against nothing: pan r rises 4).
@@ -70,9 +74,13 @@ export const coop10b: CoopLevelDef = {
     r: { kind: "pan", balance: "jury", step: 4, travel: 4, speed: 20, hover: true },
     // 3. The question on its shelf, released by the switch above the mouth; the seesaw under it, its
     //    plank 0.45 under its row (pad A level 13.45, Ruben on it 13.65, raised 13.25).
-    k: { kind: "switch" },
+    //    `perJump`: a friend left hanging under it on the rope (a haul stopped halfway out of the
+    //    mouth) hits it once, not every cooldown: the question does not drop and come back for ever.
+    k: { kind: "switch", perJump: true },
     h: { kind: "shelf", group: "A" },
-    c: { kind: "crate", need: 6, weight: 10 },
+    //    The question is a guided bar (`rack`): 1.5 s after it dropped it is back on its shelf and the
+    //    switch re-armed, so a miss is a retry. Its home is a closed niche (nobody falls into its shaft).
+    c: { kind: "crate", need: 6, weight: 10, rack: { link: "question", after: 1.5, say: "Le jury repose sa question : on réessaie !" } },
     w: { kind: "seesaw", travel: 0.2, sink: 0.45 },
   },
   signs: [
@@ -84,10 +92,11 @@ export const coop10b: CoopLevelDef = {
     { x: 6.5, y: 16.6, text: "Question 2 :" },
     { x: 6.5, y: 17.4, text: "et Ruben, il passe comment ?" },
     { x: 6.5, y: 18.6, text: "Ruben pèse autant que le projet" },
+    { x: 6.5, y: 19.6, text: "Dans le tunnel : Ruben devant" },
     // 3. In the jury's room; by the mouth (under the crawl); under the seesaw.
     { x: 13.5, y: 5.6, text: "Question 3 : ça vole haut ?" },
-    { x: 19.6, y: 6.6, text: "Une seule question !" },
-    { x: 20.3, y: 14.9, text: "Au bout : saute dans le bloc\nquand Ruben dit « Vas-y ! »\npuis ne bouge plus" },
-    { x: 20.3, y: 17.2, text: "Ruben : pas de saut, tiens ←" },
+    { x: 16.5, y: 6.6, text: "Raté ? Le jury repose la question." },
+    { x: 22.3, y: 14.9, text: "Au bout : saute dans le bloc\nquand Ruben dit « Vas-y ! »\npuis ne bouge plus" },
+    { x: 22.3, y: 17.2, text: "Ruben : pas de saut, tiens ←" },
   ],
 };
