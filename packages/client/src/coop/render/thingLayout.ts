@@ -195,17 +195,23 @@ export interface SeesawPose {
   beam: [Point, Point];
 }
 
+/** Top of a seesaw's plank at level: its row's top, `sink` lower (ThingDef seesaw). */
+export function seesawRestTop(thing: CoopThing): number {
+  return thing.y + (thing.def.kind === "seesaw" ? (thing.def.sink ?? 0) : 0);
+}
+
 /** The seesaw at tilt `t` (+1 left side down): pads where the world puts them, a plank through them. */
 export function seesawPose(thing: CoopThing, travel: number, t: number): SeesawPose {
   const half = (thing.w - 1) / 2;
   const k = PROPS.plankThickness;
-  const leftY = thing.y + travel * t;
-  const rightY = thing.y - travel * t;
+  const rest = seesawRestTop(thing);
+  const leftY = rest + travel * t;
+  const rightY = rest - travel * t;
   return {
     left: { x: thing.x, y: leftY },
     right: { x: thing.x + half + 1, y: rightY },
     padW: half,
-    pivot: { x: thing.x + half + 0.5, y: thing.y + k / 2 },
+    pivot: { x: thing.x + half + 0.5, y: rest + k / 2 },
     beam: [
       { x: thing.x + half / 2, y: leftY + k },
       { x: thing.x + thing.w - half / 2, y: rightY + k },

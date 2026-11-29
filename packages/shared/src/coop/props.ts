@@ -408,15 +408,16 @@ export class CoopProps {
         case "seesaw": {
           const half = (t.w - 1) / 2;
           const k = PROPS.plankThickness;
+          const top = t.y + (d.sink ?? 0);
           this.seesaws.push({
             thing: t,
-            left: make(t.x, t.y, half, k, "solid"),
-            right: make(t.x + half + 1, t.y, half, k, "solid"),
-            cap: make(t.x + half, t.y, 1, k, "solid"),
+            left: make(t.x, top, half, k, "solid"),
+            right: make(t.x + half + 1, top, half, k, "solid"),
+            cap: make(t.x + half, top, 1, k, "solid"),
             travel: d.travel ?? PROPS.seesawTravel,
             t: 0,
             snap: 0,
-            restTop: t.y,
+            restTop: top,
             loadL: 0,
             loadR: 0,
           });

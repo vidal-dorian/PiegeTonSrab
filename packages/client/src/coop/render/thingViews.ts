@@ -46,6 +46,7 @@ import {
   PAN_BRIDLE,
   plateLabel,
   seesawPose,
+  seesawRestTop,
   terminalBelow,
   variantWallCells,
   wireCurve,
@@ -282,8 +283,9 @@ export class ThingViews {
         ctx.stroke();
       });
       const px = (t.x + half + 0.5) * C;
-      const top = t.y * C;
-      const ground = groundBelow(this.level.terrain, t.x + half, t.y + PROPS.plankThickness, 6);
+      const rest = seesawRestTop(t);
+      const top = rest * C;
+      const ground = groundBelow(this.level.terrain, t.x + half, rest + PROPS.plankThickness, 6);
       const bottom = ground !== null ? ground * C : top + 1.6 * C;
       a.add(`fulcrum-${t.index}`, px - C, top - 4, 2 * C + 8, bottom - top + 12, (ctx) => {
         const apex = top + k;

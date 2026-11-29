@@ -2,7 +2,7 @@
  * Bot solution of "Soutenance 2/3 · Les questions du jury" (coop10b.ts) (draft).
  */
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RESTART, BIT_RIGHT } from "../inputBits";
-import { cond, enter, friends, hold, mount, roleIndex, seq, walk, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, hold, mount, roleIndex, seq, standsOn, walk, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT, COOP_MOVEMENT } from "../coopTuning";
 import type { CoopWorld } from "../world";
 
@@ -200,7 +200,7 @@ function catapulte(n: number): Phase[] {
   }
   return [
     ...before,
-    { name: "3. Ruben walks out of the mouth onto pad A", do: { R: moveUp.R! }, until: cond.all(cond.near("R", PAD_A, 0.25), (w) => feet(w, "R") > 15.5), timeout: 8 },
+    { name: "3. Ruben walks out of the mouth onto pad A", do: { R: moveUp.R! }, until: cond.all(cond.near("R", PAD_A, 0.25), (w) => feet(w, "R") > 13.55), timeout: 8 },
     { name: `3. the queue moves up, F0 crosses last, ${nb} takes the mouth`, do: moveUp, until: cond.all(...order.slice(1).map((r, k) => cond.near(r, spot(k), 0.2))), timeout: 12 },
     { name: `3. « Vas-y ! »: ${nb} jumps into the switch, the question falls, Ruben flies onto the desk`, do: { [nb]: jumpUp(), R: fly(LANDING) }, until: cond.all(cond.standsAbove("R", 9), (w) => body(w, "R").cx < 19.9), timeout: 6 },
     { name: "3. Ruben picks up the key", do: { R: walk(KEY, never) }, until: cond.keyTaken, timeout: 4 },
@@ -278,6 +278,21 @@ function coyoteLeft(): Goal {
   };
 }
 
+/** Hop on the spot leaning right until standing on Ruben's head, then a full jump steering left; never ends by itself. */
+function climbAndJump(): Goal {
+  const hop = hopRight();
+  let t0 = -1;
+  return {
+    label: "climb onto Ruben, jump for the desk",
+    step(c) {
+      if (t0 < 0 && standsOn(c.w, c.i, c.w.bodies.length - 1) && c.w.bodies[c.i]!.grounded) t0 = c.t + 6;
+      if (t0 < 0 || c.t < t0) return t0 < 0 ? hop.step(c) : 0;
+      const k = c.t - t0;
+      return (k === 0 ? BIT_JUMP | BIT_JUMP_PRESS : k < 50 ? BIT_JUMP : 0) | (k > 12 ? BIT_LEFT : 0);
+    },
+  };
+}
+
 /** Jump straight up now (full), steering left after a moment; never ends by itself. */
 function jumpLeft(): Goal {
   return { label: "jump, steering left", step: (c) => (c.t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : c.t < 50 ? BIT_JUMP : 0) | (c.t > 12 ? BIT_LEFT : 0) };
@@ -328,26 +343,21 @@ export const shortcuts: Record<string, CoopSolution> = {
   ],
 
   /**
-   * Beat 3 without the catapult: the tallest stack on pad A (Ruben the base, the others walking out of
-   * the mouth onto the top head; the 1-high mouth stops a fifth from stepping up onto a head at 12.15)
-   * and the top jumps for the desk. The top's feet start at 13.05 at best: its jump peaks at 10.05,
-   * a cell under the desk (9).
+   * Beat 3 without the catapult: a tower on pad A. Ruben stands on it, 0.6 under the mouth's floor
+   * (his head 0.3 over it), and the mouth is 1 high: his neighbour cannot step up onto his head, and
+   * a hop there only rises 0.1 into the switch (which drops the question: Ruben, not steering, falls
+   * back). With nobody on his head the best jump from pad A peaks at 10.6, the desk is at 9.
    */
   "a tower on pad A to the jury's desk": (n) => {
-    const order = line(n);
+    const nb = line(n)[1]!;
     const c = catapulte(n);
-    const phases: Phase[] = [...pousse(n), ...traverse(n), ...c.slice(0, n <= 4 ? 2 : 1)];
-    const climbers = order.slice(1, 4);
-    climbers.forEach((r, j) => {
-      const under = order[j]!;
-      const rest: Phase["do"] = {};
-      order.slice(j + 2).forEach((q, k) => (rest[q] = go(() => MOUTH - 0.85 * k)));
-      phases.push({ name: `${r} walks out of the mouth onto ${under}'s head (the stack on pad A)`, do: { [r]: walk(PAD_A, { drop: true, jump: "never", tol: 0.1 }), ...rest }, until: cond.on(r, under), timeout: 6 });
-    });
-    const top = climbers.length > 0 ? climbers[climbers.length - 1]! : ("R" as Role);
-    phases.push({ name: `ATTEMPT: the top of the stack, ${top}, jumps for the desk`, do: { [top]: jumpLeft() }, until: onDesk(top), timeout: 4 });
-    phases.push(...hisse(n));
-    return phases;
+    return [
+      ...pousse(n),
+      ...traverse(n),
+      ...c.slice(0, n <= 4 ? 3 : 2),
+      { name: `ATTEMPT: ${nb} hops right onto Ruben's head, then jumps from it for the desk`, do: { [nb]: climbAndJump() }, until: onDesk(nb), timeout: 6 },
+      ...hisse(n),
+    ];
   },
 
   /** Beat 3 without the catapult: Ruben's neighbour walks out of the mouth and jumps at once (coyote), steering for the desk. A jump peaks 3 above the crawl (10), a cell under the desk. */

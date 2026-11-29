@@ -57,9 +57,12 @@ export type ThingDef =
   /**
    * A seesaw: its cells are the plank at rest (one row, odd width >= 3, the middle cell is the
    * pivot). The heavier side goes down; a fall of COOP_PROPS.catapultFall or more onto the raised
-   * side throws whoever is on the other side up.
+   * side throws whoever is on the other side up. `sink` (0 to 1, default 0): the whole plank (pads
+   * and cap) rests that much under the top of its row, so that, with `travel` equal to it, its raised
+   * side is flush with a floor of that row's height and its level is a small step down from it
+   * (Les questions du jury: Ruben steps down onto the pad, a friend hauled back over it walks on).
    */
-  | { kind: "seesaw"; travel?: number; players?: PlayersSpec }
+  | { kind: "seesaw"; travel?: number; sink?: number; players?: PlayersSpec }
   /**
    * One pan of a balance (two pans share a `balance` id, left and right by position): the heavier
    * pan goes down, `step` cells per unit of weight difference, at most `travel`, at `speed` cells/s
@@ -423,6 +426,7 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
     for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) thingCell.add(at(x, y));
     const d = t.def;
     if (d.kind === "seesaw" && (t.h !== 1 || t.w < 3 || t.w % 2 === 0)) problems.push(`seesaw "${t.char}" must be one row of odd width >= 3`);
+    if (d.kind === "seesaw" && d.sink !== undefined && !(d.sink >= 0 && d.sink < 1)) problems.push(`seesaw "${t.char}": sink must be in [0, 1)`);
     if (d.kind === "pan" && level.things.filter((o) => o.def.kind === "pan" && o.def.balance === d.balance).length !== 2) {
       problems.push(`balance "${d.balance}" must have exactly two pans`);
     }
