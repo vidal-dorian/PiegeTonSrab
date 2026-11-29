@@ -2,7 +2,7 @@
  * Bot solution of "Soutenance 2/3 · Les questions du jury" (coop10b.ts): the plan at 2-5 players,
  * the shortcuts that must fail and the recoveries that must finish (docs/coop-levels/coop10b.md).
  */
-import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RESTART, BIT_RIGHT } from "../inputBits";
+import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import { cond, enter, friends, hold, mount, roleIndex, seq, standsOn, walk, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT, COOP_MOVEMENT } from "../coopTuning";
 import type { CoopWorld } from "../world";
@@ -111,12 +111,12 @@ function jumpUp(): Goal {
 /** Beat 1-2: the project's place on pan l (x 11), the floor cell between the pans (x 12). */
 const ON_PROJET = 11.5;
 const BETWEEN = 12.5;
-/** The crawl after pan r (x 16-18, floor top 13, 2 high); the mouth (x 19, 1 high, switch above); pad A (x 20, 0.45 lower). */
-const MOUTH = 19.5;
-const PAD_A = 20.5;
-/** The jury's desk (top 9, x 8-19): where Ruben lands, the key (x 18), the door (x 9). */
-const LANDING = 19.0;
-const KEY = 18.5;
+/** The crawl after pan r (x 16-20, floor top 13, 2 high); the mouth (x 21, 1 high, switch above); pad A (x 22, 0.45 lower). */
+const MOUTH = 21.5;
+const PAD_A = 22.5;
+/** The jury's desk (top 9, x 8-21): where Ruben lands, the key (x 20), the door (x 9). */
+const LANDING = 21.0;
+const KEY = 20.5;
 /** The leash: a body ahead keeps within this of its rope neighbour behind (along the floor). */
 const LEASH = 4.2;
 /** ... and of F0 standing in the project's notch (the notch holds him: the rope can stretch towards its stop). */
@@ -203,7 +203,7 @@ function catapulte(n: number): Phase[] {
     ...before,
     { name: "3. Ruben walks out of the mouth onto pad A", do: { R: moveUp.R! }, until: cond.all(cond.near("R", PAD_A, 0.25), (w) => feet(w, "R") > 13.55), timeout: 8 },
     { name: `3. the queue moves up, F0 crosses last, ${nb} takes the mouth`, do: moveUp, until: cond.all(...order.slice(1).map((r, k) => cond.near(r, spot(k), 0.2))), timeout: 12 },
-    { name: `3. « Vas-y ! »: ${nb} jumps into the switch, the question falls, Ruben flies onto the desk`, do: { [nb]: jumpUp(), R: fly(LANDING) }, until: cond.all(cond.standsAbove("R", 9), (w) => body(w, "R").cx < 19.9), timeout: 6 },
+    { name: `3. « Vas-y ! »: ${nb} jumps into the switch, the question falls, Ruben flies onto the desk`, do: { [nb]: jumpUp(), R: fly(LANDING) }, until: cond.all(cond.standsAbove("R", 9), (w) => body(w, "R").cx < 21.9), timeout: 6 },
     { name: "3. Ruben picks up the key", do: { R: walk(KEY, never) }, until: cond.keyTaken, timeout: 4 },
   ];
 }
@@ -216,11 +216,11 @@ function hisse(n: number, order: Role[] = line(n)): Phase[] {
     const up = order.slice(0, j);
     const d: Phase["do"] = { [h]: hold(1) };
     // The ones up walk left (h's neighbour in the chain hauls); the next ones follow to the mouth.
-    up.forEach((r, k) => (d[r] = walk(12.8 - 0.85 * (j - 1 - k), never)));
+    up.forEach((r, k) => (d[r] = walk(14.8 - 0.85 * (j - 1 - k), never)));
     order.slice(j + 1).forEach((r, k) => (d[r] = walk(MOUTH - 0.85 * (k + 1), never)));
     const i = roleIndex(h, n);
     const hauler = up.find((r) => Math.abs(roleIndex(r, n) - i) === 1) ?? up[up.length - 1]!;
-    phases.push({ name: `4. ${hauler} hauls ${h} up onto the desk`, do: d, until: cond.all(cond.standsAbove(h, 9), (w) => body(w, h).cx < 20.3), timeout: 12 });
+    phases.push({ name: `4. ${hauler} hauls ${h} up onto the desk`, do: d, until: cond.all(cond.standsAbove(h, 9), (w) => body(w, h).cx < 22.3), timeout: 12 });
   }
   phases.push({ name: "4. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 });
   return phases;
@@ -302,8 +302,8 @@ function jumpLeft(): Goal {
 
 /** Ruben in the crawl beyond pan r (off it), on its floor. */
 const rubenAcross = (w: CoopWorld) => body(w, "R").cx > 16.0 && body(w, "R").grounded && feet(w, "R") <= 13.01;
-/** The role stands on the jury's desk (top 9, x 8-17). */
-const onDesk = (r: Role) => (w: CoopWorld) => cond.standsAbove(r, 9)(w) && body(w, r).cx < 19.95;
+/** The role stands on the jury's desk (top 9, x 8-21). */
+const onDesk = (r: Role) => (w: CoopWorld) => cond.standsAbove(r, 9)(w) && body(w, r).cx < 21.95;
 
 /** Ruben climbs out of the project's notch onto the floor between the pans. */
 const rubenBetween: Phase = { name: "Ruben climbs out of the project's notch onto the floor between the pans", do: { R: go(() => BETWEEN, 0.15) }, until: cond.near("R", BETWEEN, 0.2), timeout: 6 };
@@ -386,9 +386,11 @@ function timer(s: number): (w: CoopWorld) => boolean {
   };
 }
 
-/** Everyone holds R until the level restarts (from 3 players half the team must: all of them here). */
-function restart(): Phase {
-  return { name: "everyone holds R: the level restarts", do: { "*": () => ({ label: "hold R", step: () => BIT_RESTART }) }, until: (w) => w.attempt >= 2, timeout: 4 };
+const question = (w: CoopWorld) => w.props.crates.find((c) => c.thing.char === "c")!;
+
+/** The question is back on its shelf (`rack`, 1.5 s after it dropped) and the switch re-armed (its 0.3 s cooldown over). */
+function reArmed(): Phase {
+  return { name: "the question is back on its shelf, the switch re-armed", do: {}, until: (w) => question(w).atHome && w.props.active === "A" && w.props.switchCooldown === 0, timeout: 4 };
 }
 
 /** The friends line up again behind the project's notch (x 10.5 back), 0.85 apart, F0 at the back. */
@@ -412,7 +414,7 @@ function catapulteInverse(n: number): Phase[] {
   queue.slice(1).forEach((r, k) => (moveUp[r] = go(() => spot(k), 0.2)));
   return [
     { name: `${nb} walks out of the mouth onto pad A, Ruben behind him takes the mouth`, do: moveUp, until: cond.all(cond.near(nb, PAD_A, 0.25), (w) => feet(w, nb) > 13.55, ...queue.slice(1).map((r, k) => cond.near(r, spot(k), 0.2))), timeout: 12 },
-    { name: `« Vas-y ! »: Ruben jumps into the switch, the question falls, ${nb} flies onto the desk`, do: { R: jumpUp(), [nb]: fly(LANDING) }, until: cond.all(cond.standsAbove(nb, 9), (w) => body(w, nb).cx < 19.9), timeout: 6 },
+    { name: `« Vas-y ! »: Ruben jumps into the switch, the question falls, ${nb} flies onto the desk`, do: { R: jumpUp(), [nb]: fly(LANDING) }, until: cond.all(cond.standsAbove(nb, 9), (w) => body(w, nb).cx < 21.9), timeout: 6 },
     { name: `${nb} picks up the key`, do: { [nb]: walk(KEY, never) }, until: cond.keyTaken, timeout: 4 },
     ...hisse(n, queue),
   ];
@@ -442,7 +444,7 @@ export const recoveries: Record<string, CoopSolution> = {
       ];
     }
     // From 3 players, F0 on the project as planned: nb hops over Ruben and crosses first. Ruben
-    // follows him past pan r into the crawl's 2-high stretch (x 16-18), the next one in the chain
+    // follows him past pan r into the crawl's 2-high stretch (x 16-20), the next one in the chain
     // steps onto pan r behind him (at 3 players F0 himself, off the project), and nb hops back over
     // Ruben: the queue is in chain order again, Ruben at the front, and the plan goes on.
     const third = order[2]!; // nb's other neighbour (F0 at 3 players)
@@ -460,7 +462,9 @@ export const recoveries: Record<string, CoopSolution> = {
       { name: `${nb} crosses pan r first (the bridge holds), the others close up`, do: close, until: cond.all(cond.near("R", 12.6, 0.15), (w) => body(w, nb).cx > 15.95, ...(n >= 4 ? [(w: CoopWorld) => body(w, third).cx > 10.9 && body(w, third).grounded] : [])), timeout: 10 },
       { name: `Ruben follows ${nb} past pan r`, do: past, until: cond.all(cond.near("R", 16.5, 0.12), (w) => body(w, nb).cx > 17.2), timeout: 8 },
       { name: `${third} steps onto pan r behind Ruben, ${nb} moves on`, do: onPan, until: cond.all(cond.near("R", 17.55, 0.15), cond.near(nb, 18.5, 0.2), cond.near(third, 15.0, 0.2)), timeout: 10 },
-      { name: `${nb} hops back over Ruben: Ruben at the front again`, do: { [nb]: hopOver(16.6) }, until: cond.all(cond.near(nb, 16.6, 0.3), (w) => body(w, nb).cx < body(w, "R").cx), timeout: 6 },
+      { name: `${nb} hops back over Ruben: Ruben at the front again`, do: { [nb]: hopOver(16.6) }, until: cond.all(cond.near(nb, 16.6, 0.4), (w) => body(w, nb).cx < body(w, "R").cx), timeout: 6 },
+      // Under the 2-high ceiling the hop can end on Ruben's head: he steps down behind him.
+      { name: `${nb} steps down behind Ruben`, do: { [nb]: go(() => 16.5, 0.12) }, until: (w) => body(w, nb).grounded && feet(w, nb) > 12.99 && body(w, nb).cx < body(w, "R").cx - 0.6, timeout: 4 },
       train(n, false),
       ...catapulte(n),
       ...hisse(n),
@@ -494,20 +498,93 @@ export const recoveries: Record<string, CoopSolution> = {
   },
 
   /**
-   * Beat 3, the shot missed (Ruben does not steer): he falls back onto pad A, the question stays on
-   * pad B (it bounces 1.9, not enough to fire again: no endless seesaw) and is spent. The team holds R
-   * and plays the level again.
+   * Beat 3, the shot missed (Ruben does not steer): he falls back onto pad A, the question bounces
+   * under 1.5 on pad B (no endless seesaw), and 1.5 s after it dropped it is back on its shelf, the
+   * switch re-armed. The neighbour, still in the mouth, jumps into the switch again: Ruben flies.
    */
-  "Ruben misses the desk: the question is spent, the team restarts": (n) => {
+  "Ruben misses the desk: the question comes back, the shot again": (n) => {
     const nb = line(n)[1]!;
     const upToShot = catapulte(n).filter((p) => !p.name.startsWith("3. « Vas-y") && !p.name.startsWith("3. Ruben picks"));
     return [
       ...pousse(n),
       ...traverse(n),
       ...upToShot,
-      { name: `${nb} jumps into the switch; Ruben does not steer and falls back onto pad A`, do: { [nb]: jumpUp() }, until: timer(3), timeout: 4 },
-      restart(),
-      ...solution(n),
+      { name: `${nb} jumps into the switch; Ruben does not steer and falls back onto pad A`, do: { [nb]: jumpUp() }, until: cond.all(timer(1), (w) => body(w, "R").grounded && feet(w, "R") > 13.2), timeout: 4 },
+      reArmed(),
+      ...catapulte(n).slice(-2),
+      ...hisse(n),
+    ];
+  },
+
+  /**
+   * Beat 3, too early (the skeptic's case a): Ruben, waiting in the mouth for the queue, hops once:
+   * his head hits the switch and the question falls onto the empty seesaw. 1.5 s later it is back
+   * on its shelf, the switch re-armed; the plan goes on.
+   */
+  "Ruben hops in the mouth: the question falls early and comes back": (n) => {
+    const c = catapulte(n);
+    const k = c.findIndex((p) => p.name.startsWith("3. Ruben walks out"));
+    return [
+      ...pousse(n),
+      ...traverse(n),
+      ...c.slice(0, k),
+      { name: "Ruben hops in the mouth: his head hits the switch, the question falls onto the empty seesaw", do: { R: jumpUp() }, until: (w) => !question(w).atHome, timeout: 2 },
+      reArmed(),
+      ...c.slice(k),
+      ...hisse(n),
+    ];
+  },
+
+  /**
+   * Beat 3, Ruben jumps on « Vas-y ! » (the skeptic's case c): he is in the air when the question
+   * lands, so it throws nobody (he lands back on pad A). It comes back 1.5 s later; this time he
+   * keeps still.
+   */
+  "Ruben jumps on « Vas-y ! »: the question throws nobody and comes back": (n) => {
+    const nb = line(n)[1]!;
+    const c = catapulte(n);
+    const k = c.findIndex((p) => p.name.startsWith("3. « Vas-y"));
+    return [
+      ...pousse(n),
+      ...traverse(n),
+      ...c.slice(0, k),
+      { name: `${nb} jumps into the switch, Ruben jumps at the same time`, do: { [nb]: jumpUp(), R: jumpUp() }, until: cond.all(timer(1), (w) => body(w, "R").grounded && feet(w, "R") > 13.2), timeout: 4 },
+      reArmed(),
+      ...c.slice(k),
+      ...hisse(n),
+    ];
+  },
+
+  /**
+   * Beat 2 out of order and never put back (3-5 players, the skeptic's third finding): a friend
+   * crosses before Ruben and the team does not reorder, so that friend takes pad A, Ruben the mouth,
+   * and the friend flies onto the desk and takes the key. Hauling Ruben up the shaft from there jams
+   * (his other link drags the next friend into the mouth under Ruben). Instead Ruben walks onto pad A,
+   * the next friend takes the mouth, and once the question is back it throws Ruben up too.
+   */
+  "a friend flies first and the team never reorders (3-5 players): the question comes back for Ruben": (n) => {
+    if (n === 2) return recoveries["a friend crosses before Ruben (at 2 players Ruben then drops into the pit)"]!(n);
+    const order = line(n);
+    const nb = order[1]!;
+    const queue: Role[] = [nb, "R", ...order.slice(2)];
+    const rec = recoveries["a friend crosses before Ruben (at 2 players Ruben then drops into the pit)"]!(n);
+    const k = rec.findIndex((p) => p.name.includes("hops back over Ruben"));
+    // Everyone across in the queue's order (nb, Ruben, then the others), nb at the mouth.
+    const close: Phase["do"] = {};
+    queue.forEach((r, j) => (close[r] = go((w) => (j === 0 ? spot(0) : Math.min(spot(j), body(w, queue[j - 1]!).cx - 0.85)), 0.12)));
+    const inverse = catapulteInverse(n);
+    const kHaul = inverse.findIndex((p) => p.name.startsWith("4."));
+    const next = order[2]!;
+    const second: Phase["do"] = { R: walk(PAD_A, { drop: true, jump: "never", tol: 0.15 }), [nb]: go(() => 21.4, 0.1) };
+    order.slice(2).forEach((r, j) => (second[r] = go(() => spot(j), 0.2)));
+    return [
+      ...rec.slice(0, k),
+      { name: "the rest crosses behind Ruben, nobody reorders", do: close, until: cond.all(...queue.map((r, j) => cond.near(r, spot(j), 0.25))), timeout: 20 },
+      ...inverse.slice(0, kHaul),
+      { name: `Ruben walks onto pad A, ${next} takes the mouth`, do: second, until: cond.all(cond.near("R", PAD_A, 0.25), (w) => feet(w, "R") > 13.55, ...order.slice(2).map((r, j) => cond.near(r, spot(j), 0.2))), timeout: 10 },
+      reArmed(),
+      { name: `« Vas-y ! »: ${next} jumps into the switch, the question throws Ruben onto the desk`, do: { [next]: jumpUp(), R: fly(20.0) }, until: cond.all(cond.standsAbove("R", 9), (w) => body(w, "R").cx < 21.9), timeout: 6 },
+      ...hisse(n, queue),
     ];
   },
 };

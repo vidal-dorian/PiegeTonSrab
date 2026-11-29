@@ -7,9 +7,10 @@
  * - Ruben alone on pan r ties the project: the pan drops him 4 into its pit and the project rises
  *   back; hopping and leaning right in many rhythms (the friends idle) he never reaches the crawl.
  *   With F0 on the project the bridge holds him.
- * - The shot: Ruben lands on the desk at 2-5 players with every link under 5 during it; the rope
- *   never goes past its stop in the whole run. A miss fires once, the question bounces under 2 and
- *   everything comes to rest.
+ * - The shot: Ruben lands on the desk at 2-5 players with every link under 5.3 during it; the rope
+ *   never goes past its stop in the whole run. A miss fires once, the question bounces under 2, is
+ *   back on its shelf 1.5 s after it dropped (a guided bar), the switch re-armed, and everything
+ *   comes to rest.
  */
 import { describe, expect, it } from "vitest";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_DT, CoopWorld, coopLevelProblems, parseCoopLevel, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
@@ -179,7 +180,8 @@ function after(n: number, phases: Phase[], upTo: string | null): CoopWorld {
 }
 
 const TOO_EARLY = "Ruben steps onto pan r before anyone stands on the project";
-const MISS = "Ruben misses the desk: the question is spent, the team restarts";
+const MISS = "Ruben misses the desk: the question comes back, the shot again";
+const FRIEND_FIRST = "a friend crosses before Ruben (at 2 players Ruben then drops into the pit)";
 
 describe("coop10b: the jury's balance", () => {
   it("Ruben alone on pan r drops 4 with it, the project back up; hopping right he never reaches the crawl", () => {
@@ -252,20 +254,25 @@ describe("coop10b: the question", () => {
     });
   }
 
-  it("a miss: the question fires once (Ruben falling back bounces it under 2) and everything comes to rest", () => {
+  it("a miss: the question fires once (Ruben falling back bounces it under 2), is back on its shelf 1.5 s after it dropped, the switch re-armed, and everything comes to rest", () => {
     for (const n of [2, 5]) {
       const all = recoveries[MISS]!(n);
-      const k = all.findIndex((p: Phase) => p.name.startsWith("everyone holds R"));
+      const k = all.findIndex((p: Phase) => p.name.startsWith("the question is back"));
       expect(k).toBeGreaterThan(0);
       let shots = 0;
+      let left = -1; // the tick it left its shelf
+      let home = -1; // the tick it was back
       let landed = -1; // the question's y once it sits on pad B
-      let top = Infinity; // then the highest it bounces
+      let top = Infinity; // then the highest it bounces, before it goes home
       const upToMiss: CoopSolution = () => all.slice(0, k);
       const r = runSolution(coop10b, n, upToMiss, {
         every: 1,
         trace: (w) => {
           shots += w.events.filter((e) => e.kind === "catapult" && e.by !== n - 1).length;
           const q = w.props.crates.find((x) => x.thing.char === "c")!;
+          if (left < 0 && !q.atHome) left = w.tick;
+          if (left >= 0 && home < 0 && w.events.some((e) => e.kind === "rack")) home = w.tick;
+          if (home >= 0) return;
           if (shots > 0 && landed < 0 && q.support !== null) landed = q.y;
           if (landed >= 0) top = Math.min(top, q.y);
         },
@@ -279,13 +286,111 @@ describe("coop10b: the question", () => {
         const y0 = c.y;
         w.step([]);
         shots += w.events.filter((e) => e.kind === "catapult" && e.by !== n - 1).length;
-        top = Math.min(top, c.y);
+        if (home < 0 && w.events.some((e) => e.kind === "rack")) home = w.tick;
+        if (home < 0) top = Math.min(top, c.y);
         if (s >= sec(4)) moved += Math.abs(c.y - y0) + w.bodies.reduce((a, b) => a + Math.abs(b.vx) + Math.abs(b.vy), 0) * COOP_DT;
       }
       expect(shots, `n=${n}`).toBe(1);
-      expect(moved, `n=${n}: still moving 7-9 s after the miss`).toBeLessThan(0.05);
       expect(landed - top, `n=${n}: the question's bounce`).toBeLessThan(2);
+      expect((home - left) * COOP_DT, `n=${n}: back on its shelf`).toBeCloseTo(1.5, 1);
+      expect(c.atHome && w.props.active === "A", `n=${n}: re-armed`).toBe(true);
+      expect(moved, `n=${n}: still moving 4-6 s after the miss`).toBeLessThan(0.05);
       expect(w.attempt, `n=${n}: nobody died`).toBe(1);
     }
+  });
+});
+
+describe("coop10b: no fumble of the shot costs a restart (the question is a guided bar)", () => {
+  // The skeptic's fumbles (wave D2): (a) Ruben hops in the mouth before walking onto pad A; (b) the
+  // friend behind him (his neighbour, the friend second in line) hops while Ruben is in the mouth; (c) Ruben jumps on « Vas-y ! »; (d1) at the press the hitter walks
+  // back left at once; (d3) Ruben does not steer. Each one then plays the shot again: once the
+  // question is back and the switch re-armed, the neighbour in the mouth jumps into it, Ruben steers.
+  type Fumble = (t: number, w: CoopWorld, bits: number[], R: number, nb: number) => void;
+  const steer = (w: CoopWorld, bits: number[], R: number) => {
+    const r = w.bodies[R]!;
+    if (!r.grounded && r.y + H < 12.5) bits[R]! |= BIT_LEFT;
+  };
+  const cases: Array<[string, "walk" | "shot", Fumble, number]> = [
+    ["a: Ruben hops in the mouth", "walk", (t, _w, bits, R) => void (t < 10 && (bits[R] = t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : BIT_JUMP)), sec(0.3)],
+    ["b: the friend behind him hops", "walk", (t, _w, bits, _R, nb) => void (t < 10 && (bits[nb] = t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : BIT_JUMP)), sec(0.5)],
+    ["c: Ruben jumps on the press", "shot", (t, w, bits, R, nb) => {
+      if (t < 20) bits[nb] = t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : BIT_JUMP;
+      if (t < 50) bits[R] = t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : BIT_JUMP;
+      steer(w, bits, R);
+    }, sec(3)],
+    ["d1: the hitter walks back at once", "shot", (t, w, bits, R, nb) => {
+      if (t < 20) bits[nb] = t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : BIT_JUMP;
+      if (t >= 6 && t < 54) bits[nb]! |= BIT_LEFT;
+      steer(w, bits, R);
+    }, sec(3)],
+    ["d3: Ruben does not steer", "shot", (t, _w, bits, _R, nb) => void (t < 20 && (bits[nb] = t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : BIT_JUMP)), sec(3)],
+  ];
+  for (const n of [2, 3, 4, 5]) {
+    it(`at ${n} players: Ruben is on the desk within 5 s of each fumble`, () => {
+      const phases = solution(n);
+      const walkK = phases.findIndex((p) => p.name.startsWith("3. Ruben walks out"));
+      const shotK = phases.findIndex((p) => p.name.startsWith("3. « Vas-y"));
+      const at = { walk: runSolution(coop10b, n, () => phases.slice(0, walkK)).world, shot: runSolution(coop10b, n, () => phases.slice(0, shotK)).world };
+      const saved = { walk: at.walk.save(), shot: at.shot.save() };
+      const R = n - 1;
+      const nb = n - 2;
+      for (const [name, from, fumble, steps] of cases) {
+        const w = at[from];
+        w.load(saved[from]);
+        const q = w.props.crates.find((c) => c.thing.char === "c")!;
+        let pressAt = -1;
+        let t = 0;
+        let up = false;
+        for (; t < sec(8) && !up; t++) {
+          const r = w.bodies[R]!;
+          const b = w.bodies[nb]!;
+          const bits = w.bodies.map(() => 0);
+          if (t < steps) fumble(t, w, bits, R, nb);
+          else {
+            // The retry: Ruben onto pad A, the neighbour back under the switch, the press once armed.
+            if (r.grounded && r.cx < 22.4 && r.y + H > 12) bits[R] = BIT_RIGHT;
+            steer(w, bits, R);
+            if (b.grounded && pressAt < 0) bits[nb] = b.cx < 21.3 ? BIT_RIGHT : b.cx > 21.7 ? BIT_LEFT : 0;
+            const armed = q.atHome && w.props.active === "A" && w.props.switchCooldown === 0;
+            if (pressAt < 0 && armed && r.grounded && r.cx > 22.3 && r.y + H > 13.55 && b.grounded && Math.abs(b.cx - 21.5) < 0.25) pressAt = t;
+            if (pressAt >= 0) {
+              const k = t - pressAt;
+              if (k < 20) bits[nb] = k === 0 ? BIT_JUMP | BIT_JUMP_PRESS : BIT_JUMP;
+              if (k > 240) pressAt = -1;
+            }
+          }
+          w.step(bits);
+          up = r.grounded && r.y + H <= 9.01 && r.cx < 21.95;
+        }
+        expect(up, `n=${n} ${name}`).toBe(true);
+        expect(t * COOP_DT, `n=${n} ${name}`).toBeLessThan(5);
+        expect(w.attempt, `n=${n} ${name}`).toBe(1);
+      }
+    });
+  }
+});
+
+describe("coop10b: hauled forward out of pan r's pit (2 players), Ruben never hangs under the far lip", () => {
+  it("F0 holding → for any time from 1 to 6 s, then everyone idle: everything comes to rest; Ruben is out before F0 is on pad A", () => {
+    const w = after(2, recoveries[FRIEND_FIRST]!(2), "F0 walks on and hauls");
+    const s0 = w.save();
+    let outBy = Infinity;
+    for (let h = 1; h <= 6.001; h += 0.25) {
+      w.load(s0);
+      for (let s = 0; s < sec(h); s++) {
+        w.step([BIT_RIGHT, 0]);
+        const r = w.bodies[1]!;
+        if (r.cx > 16 && r.y + H <= 13.01 && r.grounded) outBy = Math.min(outBy, w.bodies[0]!.cx);
+      }
+      let moved = 0;
+      for (let s = 0; s < sec(20); s++) {
+        const p0 = w.bodies.map((b) => [b.x, b.y] as const);
+        w.step([0, 0]);
+        if (s >= sec(18)) moved += w.bodies.reduce((a, b, i) => a + Math.abs(b.x - p0[i]![0]) + Math.abs(b.y - p0[i]![1]), 0);
+      }
+      expect(moved, `${h.toFixed(2)} s of →`).toBeLessThan(0.01);
+    }
+    // Pad A starts at x 22 (F0's centre 22.4 on it): Ruben is on the floor beyond the lip before.
+    expect(outBy).toBeLessThan(22);
   });
 });

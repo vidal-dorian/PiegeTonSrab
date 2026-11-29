@@ -51,9 +51,12 @@ export type ThingDef =
    * `rack`: a guided bar (a gym's cable machine). `after` seconds after it left home, wherever it is
    * (on a pad, on a head, in the air), the terminals' latch of `link` goes off (the gate under its
    * home shuts) and, once that link's gates are all shut and its home is free, it is back home: a
-   * dropped bar re-arms instead of being spent.
+   * dropped bar re-arms instead of being spent. A bar whose home rests on shelves waits until they
+   * are free and swaps the shelves back to their group as it comes home (the switch that dropped it
+   * is re-armed). `say`: Claude's line when it is back before the key is taken (default: the
+   * barbell's).
    */
-  | { kind: "crate"; need: WeightSpec; weight?: WeightSpec; label?: string; rack?: { link: string; after: number }; players?: PlayersSpec }
+  | { kind: "crate"; need: WeightSpec; weight?: WeightSpec; label?: string; rack?: { link: string; after: number; say?: string }; players?: PlayersSpec }
   /**
    * A seesaw: its cells are the plank at rest (one row, odd width >= 3, the middle cell is the
    * pivot). The heavier side goes down; a fall of COOP_PROPS.catapultFall or more onto the raised
@@ -106,8 +109,12 @@ export type ThingDef =
       arc?: { px: number; py: number; degrees: number; period: number; phase?: number };
       players?: PlayersSpec;
     }
-  /** A switch block: hitting it from below swaps the A and B shelves. */
-  | { kind: "switch"; players?: PlayersSpec }
+  /**
+   * A switch block: hitting it from below swaps the A and B shelves. `perJump`: a body that hit it
+   * hits it again only after standing on something (a jump, a hop: one hit each), so a body held
+   * up against it on the rope, bobbing there, hits it once and not every cooldown.
+   */
+  | { kind: "switch"; perJump?: boolean; players?: PlayersSpec }
   /**
    * A shelf: solid while its group is the active one (A at the start). A cell turns solid only once
    * free. `spareHeads`: also only once no head is right under it (within PROPS.shelfHeadroom), so it
