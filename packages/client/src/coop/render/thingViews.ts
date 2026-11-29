@@ -814,8 +814,10 @@ export class ThingViews {
         back.fillCircle(cx, ring, 3.5);
         back.strokeCircle(cx, ring, 3.5);
       }
-      this.setLabel(v.loadL, String(b.loadL));
-      this.setLabel(v.loadR, String(b.loadR));
+      // A pan's `cap`: past it the counter reads the cap and « max » (the rest does not count).
+      const count = (load: number, cap: number) => (load > cap ? `${cap} max` : String(load));
+      this.setLabel(v.loadL, count(b.loadL, b.capL));
+      this.setLabel(v.loadR, count(b.loadR, b.capR));
       v.loadL.text.setPosition((b.left.thing.x + b.left.thing.w / 2) * C, ly * C + 22);
       v.loadR.text.setPosition((b.right.thing.x + b.right.thing.w / 2) * C, ry * C + 22);
     });

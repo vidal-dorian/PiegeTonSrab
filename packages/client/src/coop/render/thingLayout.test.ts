@@ -136,6 +136,11 @@ describe("rigs", () => {
     const jury = parseCoopLevel(def, 2);
     const pan = (c: string) => jury.things.find((t) => t.char === c)!;
     expect(balanceRig(jury.terrain, pan("l"), pan("r"), 4).open).toBe(false);
+    // Pan l's rope runs up the project's 4-high column, so the terrain cuts only pan r's: the level
+    // says `beam: false` (without it the beam would be drawn through the crawl's ceiling).
+    const l = pan("l");
+    const noOption = { ...l, def: { ...l.def, beam: undefined } } as typeof l;
+    expect(balanceRig(jury.terrain, noOption, pan("r"), 4).open).toBe(true);
     // Every other level's balance hangs in the open.
     for (const d of COOP_LEVELS.filter((x) => x.id !== "coop10b")) {
       const lv = parseCoopLevel(d, 2);
