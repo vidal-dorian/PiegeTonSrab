@@ -11,6 +11,8 @@ import {
   crateStopCells,
   doorPebbles,
   fragileFrame,
+  fragileState,
+  fragileStates,
   levelWires,
   LINK_SYMBOLS,
   linkMarks,
@@ -177,5 +179,18 @@ describe("fragile floors (Soutenance 1/3)", () => {
     expect(fragileFrame(ch("h"), "intact")).toBe("fragile-heavy-2x1-intact");
     expect(fragileFrame(ch("h"), "broken")).toBe("fragile-heavy-2x1-broken");
     expect(fragileFrame(ch("f"), "stress")).toBe("fragile-3x1-stress");
+  });
+
+  it("only a plain fragile floor shows the stress frame under a load; the heavy hatch never does", () => {
+    const montee = parseCoopLevel(COOP_LEVELS.find((l) => l.id === "coop10a")!, 2);
+    const ch = (c: string) => montee.things.find((t) => t.char === c)!;
+    // The footbridge with one friend on it: one more and it gives.
+    expect(fragileState(ch("f"), false, 1)).toBe("stress");
+    expect(fragileState(ch("f"), false, 0)).toBe("intact");
+    // The hatch under a friend (its load is the heaviest own weight on it, 1): nothing to warn of.
+    expect(fragileState(ch("h"), false, 1)).toBe("intact");
+    expect(fragileState(ch("h"), true, 0)).toBe("broken");
+    expect(fragileStates(ch("h"))).toEqual(["intact", "broken"]);
+    expect(fragileStates(ch("f"))).toEqual(["intact", "stress", "broken"]);
   });
 });

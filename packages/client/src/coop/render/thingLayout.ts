@@ -183,6 +183,24 @@ export function fragileFrame(t: CoopThing, state: FragileState): string {
 }
 
 /**
+ * The state a fragile floor shows. A plain one under a load short of breaking shows the stress
+ * frame: one more body and it gives (« un à la fois »). A `heavy` one never does: only Ruben's own
+ * weight breaks it, at once, so the load a friend puts on it (1) is no warning, and a shaking hatch
+ * under the friends would tell them to tiptoe over it one at a time, against « poids lourds
+ * uniquement ».
+ */
+export function fragileState(t: CoopThing, broken: boolean, load: number): FragileState {
+  if (broken) return "broken";
+  const heavy = t.def.kind === "fragile" && t.def.heavy === true;
+  return load > 0 && !heavy ? "stress" : "intact";
+}
+
+/** The states a fragile floor can show (a heavy one has no stress frame). */
+export function fragileStates(t: CoopThing): readonly FragileState[] {
+  return t.def.kind === "fragile" && t.def.heavy === true ? ["intact", "broken"] : ["intact", "stress", "broken"];
+}
+
+/**
  * What a plate says: its load over what it needs ("1/2"); an exact plate says "= 1" when empty,
  * then whether the load matches ("1 = 1", "2 ≠ 1").
  */

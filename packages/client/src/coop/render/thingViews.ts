@@ -41,6 +41,8 @@ import {
   crateStopCells,
   doorPebbles,
   fragileFrame,
+  fragileState,
+  fragileStates,
   groundBelow,
   levelWires,
   linkMarks,
@@ -541,7 +543,7 @@ export class ThingViews {
     // Fragile floors: cracks; more of them when someone stands on it; crumbs once broken.
     for (const t of thingsOf("fragile")) {
       const heavy = t.def.kind === "fragile" && t.def.heavy === true;
-      for (const state of ["intact", "stress", "broken"] as const) {
+      for (const state of fragileStates(t)) {
         const name = fragileFrame(t, state);
         a.add(name, -2, -2, t.w * C + 6, t.h * C + 8, (ctx) => drawFragile(ctx, t.w * C, t.h * C, state, heavy));
       }
@@ -869,7 +871,7 @@ export class ThingViews {
     // Fragile floors.
     p.fragiles.forEach((f, i) => {
       const v = this.fragiles[i]!;
-      const state = f.broken ? "broken" : f.load > 0 ? "stress" : "intact";
+      const state = fragileState(f.thing, f.broken, f.load);
       const name = fragileFrame(f.thing, state);
       if (name !== v.name) {
         this.atlas.set(v.img, name);
