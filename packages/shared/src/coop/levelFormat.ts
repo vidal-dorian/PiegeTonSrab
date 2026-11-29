@@ -112,9 +112,21 @@ export type ThingDef =
    * opposite. Terminals with the same `together` act only if all are used within a second.
    * `power`: the terminal only answers while that link is on (a plate under it: Le Prompt's heavy
    * plate); a press without power does nothing. `reply`: Claude's answer when Ruben used it (the
-   * effect inverted), instead of the generic lines.
+   * effect inverted), instead of the generic lines. `rubenOnly`: the jury's terminal (La démo): it
+   * takes only Ruben's prompt and, for once, does what it says (not inverted; `reply` is then
+   * Claude's answer to his good prompt); a friend's ↓ does nothing (Claude asks for Ruben).
    */
-  | { kind: "terminal"; prompt: string; link: string; set: "on" | "off"; together?: string; power?: string; reply?: string; players?: PlayersSpec }
+  | {
+      kind: "terminal";
+      prompt: string;
+      link: string;
+      set: "on" | "off";
+      together?: string;
+      power?: string;
+      reply?: string;
+      rubenOnly?: boolean;
+      players?: PlayersSpec;
+    }
   /**
    * A fragile floor: breaks under a weight of 2 or more (Ruben, or two friends), back at the
    * restart. `heavy`: it counts only the own weight of the heaviest body standing right on it (a

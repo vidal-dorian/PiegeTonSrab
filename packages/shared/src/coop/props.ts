@@ -334,14 +334,25 @@ export type PropEvent =
   | { kind: "doorOpen"; body: number }
   | { kind: "enter"; body: number }
   | { kind: "exit"; body: number }
-  /** `unpowered`: pressed while its power link was off (nothing happened). */
-  | { kind: "terminal"; thing: number; body: number; inverted: boolean; waiting: boolean; unpowered?: boolean }
+  /**
+   * `unpowered`: pressed while its power link was off (nothing happened). `refused`: a friend
+   * pressed a terminal that only takes Ruben's prompts (`rubenOnly`; nothing happened).
+   */
+  | { kind: "terminal"; thing: number; body: number; inverted: boolean; waiting: boolean; unpowered?: boolean; refused?: boolean }
   | { kind: "switch"; body: number; active: "A" | "B" }
   | { kind: "crack"; thing: number }
   | { kind: "catapult"; thing: number; by: number; height: number }
   /** A guided bar (crate `rack`) went back home. */
   | { kind: "rack"; thing: number }
   | { kind: "plate"; thing: number; active: boolean; body: number };
+
+/**
+ * Whether a press does the opposite of the terminal's prompt: Ruben's always do, except at a
+ * terminal that only takes his (`rubenOnly`, the jury's terminal: for once, it works).
+ */
+function invertsFor(term: TerminalState, isRuben: boolean): boolean {
+  return isRuben && term.def.rubenOnly !== true;
+}
 
 export class CoopProps {
   readonly colliders: BoxCollider[] = [];
@@ -975,8 +986,9 @@ export class CoopProps {
       }
       const term = this.terminals.find((t) => boxesTouch(b.x, b.y, b.width, b.height, t.thing.x, t.thing.y, t.thing.w, t.thing.h));
       if (term) {
-        if (this.terminalPowered(term)) this.useTerminal(host, term, i, tick);
-        else host.emit({ kind: "terminal", thing: term.thing.index, body: i, inverted: b.isRuben, waiting: false, unpowered: true });
+        if (term.def.rubenOnly && !b.isRuben) host.emit({ kind: "terminal", thing: term.thing.index, body: i, inverted: false, waiting: false, refused: true });
+        else if (this.terminalPowered(term)) this.useTerminal(host, term, i, tick);
+        else host.emit({ kind: "terminal", thing: term.thing.index, body: i, inverted: invertsFor(term, b.isRuben), waiting: false, unpowered: true });
         continue;
       }
       const c = this.keyCarrier;
@@ -993,7 +1005,7 @@ export class CoopProps {
   }
 
   private useTerminal(host: PropsHost, term: TerminalState, body: number, tick: number): void {
-    const inverted = host.bodies[body]!.isRuben;
+    const inverted = invertsFor(term, host.bodies[body]!.isRuben);
     term.usedAt = tick;
     term.usedBy = body;
     const group = term.def.together;
@@ -1007,7 +1019,7 @@ export class CoopProps {
     const ready = all.every((t) => t.usedAt >= 0 && tick - t.usedAt <= window);
     if (ready) {
       for (const t of all) {
-        this.applyTerminal(t, host.bodies[t.usedBy]!.isRuben, t.usedBy);
+        this.applyTerminal(t, invertsFor(t, host.bodies[t.usedBy]!.isRuben), t.usedBy);
         t.usedAt = -1;
       }
     }

@@ -45,6 +45,7 @@ import { ObjectViews } from "../render/objectViews";
 import { PLAYER_COLORS } from "../render/playerColors";
 import { Stains } from "../render/stains";
 import { overlay } from "../ui/overlay";
+import { CAMPAIGN_FINALE, LOCAL_SESSION, recapFor, recapView, type RecapClear } from "./campaignRecap";
 import { deadlineCue, overviewBox } from "./deadlineCue";
 import { GroupCamera, type CameraBox } from "./groupCamera";
 import type { CoopLink } from "./net/coopLink";
@@ -378,6 +379,8 @@ export class CoopScene extends Phaser.Scene {
   private clearedIndex = 0;
   /** The level the host picked on the card (null: the next one). */
   private picked: number | null = null;
+  /** After the campaign's last level: the recap card shows first, until its button. */
+  private finale = false;
   private lastNow = 0;
   private lastEscape = -Infinity;
   private pausedFor: string | null = null;
@@ -397,6 +400,7 @@ export class CoopScene extends Phaser.Scene {
     this.lastEscape = -Infinity;
     this.clearedInfo = null;
     this.picked = null;
+    this.finale = false;
     this.mySeat = -1;
     overlay.hideAll();
     coopBanner.hide();
@@ -644,7 +648,8 @@ export class CoopScene extends Phaser.Scene {
       case "terminal": {
         const t = thing(e.thing);
         if (!t || t.def.kind !== "terminal") break;
-        const text = terminalQuip(t.def.prompt, e.inverted, e.waiting, e.tick, t.def.reply, e.unpowered === true);
+        const byRuben = this.driver.world.bodies[e.body]?.isRuben === true;
+        const text = terminalQuip(t.def.prompt, e.inverted, e.waiting, e.tick, t.def.reply, e.unpowered === true, { byRuben, refused: e.refused === true });
         const top = { x: (t.x + t.w / 2) * CELL_PX, y: (t.y + t.h) * CELL_PX - 92 };
         this.bubbles.sayAt(text, now, () => this.toPage(top.x, top.y));
         break;
@@ -671,6 +676,21 @@ export class CoopScene extends Phaser.Scene {
     return titles.map((t) => ({ name: t.name, value: t.value, holders: t.holders.flatMap((i) => (seats[i] ? [seats[i]!] : [])) }));
   }
 
+  /** Adds the cleared level to the session's campaign recap; the campaign's last level shows it. */
+  private addToRecap(session: object, levelId: string, attempts: number, seconds: number, titles: readonly CoopTitle[], seats: ReadonlyArray<{ name: string; color: number }>): void {
+    const clear: RecapClear = {
+      levelId,
+      attempts,
+      seconds,
+      titles: titles.map((t) => ({ id: t.id, name: t.name, value: t.value, count: t.count ?? 0, holders: t.holders.flatMap((i) => (seats[i] ? [seats[i]!] : [])) })),
+    };
+    recapFor(session).add(clear);
+    this.finale = levelId === CAMPAIGN_FINALE;
+    this.recapTeam = seats.slice();
+  }
+
+  private recapTeam: Array<{ name: string; color: number }> = [];
+
   private onCleared(msg: ClearedMessage): void {
     markCleared(msg.levelId);
     const def = COOP_LEVELS.find((l) => l.id === msg.levelId) ?? COOP_LEVELS[msg.index];
@@ -682,6 +702,7 @@ export class CoopScene extends Phaser.Scene {
       titles: this.titlesInfo(msg.titles, seats),
     };
     this.clearedIndex = Math.min(msg.index + 1, COOP_LEVELS.length - 1);
+    if (this.data_.mode === "online") this.addToRecap(this.data_.link, msg.levelId, msg.attempts, msg.seconds, msg.titles, seats);
     this.renderCleared();
   }
 
@@ -690,7 +711,9 @@ export class CoopScene extends Phaser.Scene {
     const world = this.driver.world;
     markCleared(this.level.def.id);
     const seats = this.names.map((name, i) => ({ name, color: this.colors[i] ?? PLAYER_COLORS[0] }));
-    this.clearedInfo = { level: this.levelName, attempts: world.attempt, seconds: Math.round(world.tick / COOP_HZ), titles: this.titlesInfo(coopTitles(world.stats), seats) };
+    const titles = coopTitles(world.stats);
+    this.clearedInfo = { level: this.levelName, attempts: world.attempt, seconds: Math.round(world.tick / COOP_HZ), titles: this.titlesInfo(titles, seats) };
+    this.addToRecap(LOCAL_SESSION, this.level.def.id, world.attempt, Math.round(world.tick / COOP_HZ), titles, seats);
     const levels = this.data_.levels ?? [this.level.def];
     const here = levels.findIndex((l) => l.id === this.level.def.id);
     this.clearedIndex = Math.min(here + 1, levels.length - 1);
@@ -702,6 +725,23 @@ export class CoopScene extends Phaser.Scene {
     const info = this.clearedInfo;
     if (!info) return;
     const data = this.data_;
+    if (this.finale) {
+      // « Semestre validé ! »: the campaign's recap first; its button leads to the usual card.
+      const isHost = data.mode === "local" || data.lobby?.hostId === data.link.myId;
+      const recap = recapFor(data.mode === "local" ? LOCAL_SESSION : data.link);
+      this.cleared.showFinale({
+        view: recapView(recap, COOP_LEVELS),
+        team: this.recapTeam,
+        next: {
+          label: isHost ? "Choisir un niveau" : "Voir le niveau",
+          onClick: () => {
+            this.finale = false;
+            this.renderCleared();
+          },
+        },
+      });
+      return;
+    }
     const cleared = loadCleared();
     if (data.mode === "local") {
       const levels = data.levels ?? [data.level];

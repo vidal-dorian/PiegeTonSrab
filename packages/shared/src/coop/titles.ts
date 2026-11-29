@@ -19,10 +19,16 @@ export interface CoopTitle {
   holders: number[];
   /** What earned it, French: "3 morts causées". */
   value: string;
+  /**
+   * The number behind `value`: deaths, catches, whole seconds; 1 for the door opened or the first
+   * one in; for « Le Redoublant », the wall's catches (0 when it is the last one in). Bookkeeping
+   * for the campaign's recap (its titles are summed over the levels).
+   */
+  count: number;
 }
 
 /** In this order when more than four could be shown: the betrayals first, the quiet ones last. */
-const ORDER: CoopTitleId[] = ["hero", "traitor", "boulet", "kamikaze", "anchor", "porter", "hanged", "squatter", "first"];
+export const COOP_TITLE_ORDER: readonly CoopTitleId[] = ["hero", "traitor", "boulet", "kamikaze", "anchor", "porter", "hanged", "squatter", "first"];
 
 const NAMES: Record<CoopTitleId, string> = {
   hero: "Le Héros",
@@ -68,10 +74,10 @@ export function redoublant(stats: CoopStats): CoopTitle | null {
   const caught = best(stats.deadline ?? []);
   if (caught.holders.length > 0) {
     const value = caught.value > 1 ? `rattrapé ${caught.value} fois par la deadline` : "rattrapé par la deadline";
-    return { id: "redoublant", name: NAMES.redoublant, holders: caught.holders, value };
+    return { id: "redoublant", name: NAMES.redoublant, holders: caught.holders, value, count: caught.value };
   }
   if ((stats.lastIn ?? -1) >= 0) {
-    return { id: "redoublant", name: NAMES.redoublant, holders: [stats.lastIn], value: `rendu ${frSeconds(Math.max(0, stats.lastInMargin))} s avant la deadline` };
+    return { id: "redoublant", name: NAMES.redoublant, holders: [stats.lastIn], value: `rendu ${frSeconds(Math.max(0, stats.lastInMargin))} s avant la deadline`, count: 0 };
   }
   return null;
 }
@@ -80,10 +86,10 @@ export function redoublant(stats: CoopStats): CoopTitle | null {
 export function coopTitles(stats: CoopStats, max = 4): CoopTitle[] {
   const secs = (v: readonly number[]) => v.map((s) => Math.floor(s));
   const out: CoopTitle[] = [];
-  const push = (id: CoopTitleId, holders: number[], value: string) => {
-    if (holders.length > 0) out.push({ id, name: NAMES[id], holders, value });
+  const push = (id: CoopTitleId, holders: number[], value: string, count = 1) => {
+    if (holders.length > 0) out.push({ id, name: NAMES[id], holders, value, count });
   };
-  for (const id of ORDER) {
+  for (const id of COOP_TITLE_ORDER) {
     switch (id) {
       case "hero":
         if (stats.opener >= 0) push(id, [stats.opener], "a ouvert la porte");
@@ -93,37 +99,37 @@ export function coopTitles(stats: CoopStats, max = 4): CoopTitle[] {
         break;
       case "traitor": {
         const b = best(stats.caused);
-        push(id, b.holders, plural(b.value, "mort causée", "morts causées"));
+        push(id, b.holders, plural(b.value, "mort causée", "morts causées"), b.value);
         break;
       }
       case "boulet": {
         const b = best(stats.own);
-        push(id, b.holders, plural(b.value, "mort de sa faute", "morts de sa faute"));
+        push(id, b.holders, plural(b.value, "mort de sa faute", "morts de sa faute"), b.value);
         break;
       }
       case "kamikaze": {
         const b = best(stats.kamikaze);
-        push(id, b.holders, b.value > 1 ? `mort ${b.value} fois avec la clé` : "mort avec la clé");
+        push(id, b.holders, b.value > 1 ? `mort ${b.value} fois avec la clé` : "mort avec la clé", b.value);
         break;
       }
       case "anchor": {
         const b = best(stats.catches);
-        push(id, b.holders, plural(b.value, "chute rattrapée", "chutes rattrapées"));
+        push(id, b.holders, plural(b.value, "chute rattrapée", "chutes rattrapées"), b.value);
         break;
       }
       case "porter": {
         const b = best(secs(stats.carried));
-        push(id, b.holders, `${b.value} s avec quelqu'un sur la tête`);
+        push(id, b.holders, `${b.value} s avec quelqu'un sur la tête`, b.value);
         break;
       }
       case "hanged": {
         const b = best(secs(stats.hung));
-        push(id, b.holders, `${b.value} s pendu`);
+        push(id, b.holders, `${b.value} s pendu`, b.value);
         break;
       }
       case "squatter": {
         const b = best(secs(stats.plates));
-        push(id, b.holders, `${b.value} s sur les boutons`);
+        push(id, b.holders, `${b.value} s sur les boutons`, b.value);
         break;
       }
     }
@@ -175,11 +181,23 @@ export function deathQuip(e: DeathEvent, names: readonly string[], attempt: numb
 /**
  * Claude's answer at a terminal: `inverted` when Ruben typed the prompt (Claude did the opposite);
  * `reply` is the level's own answer to Ruben, when it has one; `unpowered` when the terminal had no
- * power (its plate was not held).
+ * power (its plate was not held). `who.byRuben`: Ruben typed it (at a `rubenOnly` terminal his
+ * prompt is not inverted, and `reply` is Claude's answer to that); `who.refused`: a friend typed a
+ * terminal that only takes Ruben's prompts.
  */
-export function terminalQuip(prompt: string, inverted: boolean, waiting: boolean, seed: number, reply?: string, unpowered = false): string {
+export function terminalQuip(
+  prompt: string,
+  inverted: boolean,
+  waiting: boolean,
+  seed: number,
+  reply?: string,
+  unpowered = false,
+  who: { byRuben?: boolean; refused?: boolean } = {},
+): string {
+  if (who.refused) return pick(["C'est la démo de Ruben : le jury veut le voir prompter.", "Désolé, je n'écoute que Ruben. C'est sa soutenance."], seed);
   if (unpowered) return pick(["Je n'ai plus de courant. Il manque quelqu'un sur la plaque ?", "Écran noir : il faut du poids sur la plaque."], seed);
   if (waiting) return "Il faut valider les deux terminaux en même temps. 3, 2, 1, Entrée !";
+  if (!inverted && who.byRuben && reply !== undefined) return reply;
   if (!inverted) return pick(["C'est fait.", "Voilà. Autre chose ?", "Terminé, en 0,3 seconde."], seed);
   if (reply !== undefined) return reply;
   return pick(
