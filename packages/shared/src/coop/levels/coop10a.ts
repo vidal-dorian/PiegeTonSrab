@@ -24,7 +24,8 @@
  *    to the dead end: it is `heavy`, only Ruben's own weight breaks it, so they never fall in. Ruben
  *    steps onto it and drops onto the freight lift P, 3 below; the friends drop onto his head one
  *    by one (Ruben is always the base). P leaves with the whole team's weight on it (need W) and
- *    goes up the shaft (x 16-17) 13 cells; it waits while anyone is still on it or just above it.
+ *    goes up the shaft (x 16-17) 13 cells; at the top it waits while anyone is still on it or just
+ *    above it, part way up it goes back down without a rider who stepped off.
  * 5. La salle du jury (floor x 6-15, top 6, 3 above the lift at the top): off the column into the
  *    room, top first, each one hauling the next; Ruben, at the bottom, is hauled up last (« On te
  *    hisse, Ruben ! »). The room's lip g over the shaft keeps an idle anchor from sliding into it
@@ -80,8 +81,9 @@ export const coop10a: CoopLevelDef = {
     f: { kind: "fragile" },
     // 4. The freight lift's hatch: only Ruben's own weight breaks it (friends, however many, never do).
     h: { kind: "fragile", heavy: true },
-    // 4. The freight lift: up the shaft with the whole team on it; it waits while it still carries
-    // someone (or someone is just above it), and goes back down once empty.
+    // 4. The freight lift: up the shaft with the whole team on it; at the top it waits while it
+    // still carries someone (or someone is just above it), and goes back down once empty; part way
+    // up it goes back down as soon as a rider is off it (props.ts, moveKinematic).
     P: { kind: "mover", need: "W", dy: -13, speed: 3, waits: true },
   },
   signs: [

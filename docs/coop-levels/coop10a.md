@@ -4,9 +4,11 @@
 
 Files: `packages/shared/src/coop/levels/coop10a.ts` (the level),
 `packages/shared/src/coop/levels/coop10a.solution.ts` (bot solution, shortcuts, recoveries),
-`packages/client/src/coop/coop10aMontee.test.ts` (the freight lift never lets a body through it;
-the trou de mémoire holds an idle team), `packages/client/src/coop/coopProps.test.ts` ("a heavy
-fragile floor…", the hatch's rule; "a lift going up never lets a body landing on it through"),
+`packages/client/src/coop/coop10aMontee.test.ts` (the freight lift never lets a body through it
+and goes up with Ruben and a friend side by side on it; the trou de mémoire holds an idle team),
+`packages/client/src/coop/coopProps.test.ts` ("a heavy fragile floor…", the hatch's rule; "a lift
+going up never lets a body landing on it through"; "a lift that waits goes up with a friend
+straddling two riders' heads"),
 `packages/client/src/coop/render/thingLayout.test.ts` ("fragile floors (Soutenance 1/3)", its
 frames, and the heavy hatch never showing the stress frame).
 Check: `npx tsx packages/shared/scripts/check-coop-level.ts coop10a`.
@@ -137,7 +139,9 @@ The friends then drop onto his head one by one, the nearest first (the ones stil
 hatch behind him, giving him rope); at 5 players the last one hops onto the column, whose top is
 then 0.6 above the corridor's floor. The lift needs the whole team's weight (W, its label counts
 "n/W"): with the last one on, it goes up the shaft (13 cells at 3 cells/s, 4.2 s; « Tout le monde
-dedans ! »). It waits while anyone is still on it or just above it.
+dedans ! »). At the top it waits while anyone is still on it or just above it; part way up, with
+someone gone off it, it waits only for a body over it that it does not carry (a hop, a friend on
+the room's lip) and otherwise takes its riders back down, so whoever stepped off can board again.
 
 ### 5. La salle du jury (x 6-17, 3.5 s at every size)
 
@@ -241,8 +245,20 @@ under his feet).
 - **Breaking the hatch needs Ruben wholly on it.** With a foot on the floor beside it he does not
   break it (he would stay up and leave the hole open behind him); he takes one more step.
 - **The lift can start a little early.** The last friend jumping over the hole is counted for an
-  instant (a friend in the air under a rider's rope weighs on the lift); the lift then waits part
-  way up until he is on the column (see "Probes"). Not a shortcut: nobody gets up without him.
+  instant (a friend in the air under a rider's rope weighs on the lift); the lift waits while he is
+  in the air over it and goes back down once he has landed beside the hole, and leaves again when he
+  drops onto the column (see "Probes"). Not a shortcut: nobody gets up without him.
+- **Three side by side on the lift's floor stop it under the corridor's ceiling.** The lift is 2
+  wide and the corridor crosses the shaft: on the way up, while its floor is level with the
+  corridor, a body can walk onto it beside two others; one of the three is then over its edge, and
+  his head meets the corridor's ceiling beside the shaft. The lift never leaves a rider who cannot
+  follow (that is how bodies fell through it), so it stops there, its label at W/W. A lone rider
+  over its edge is slid back over it by its guide rails (the last friend's hop at 5 players); three
+  abreast have no room. The way out is for the one beside the shaft to step off into the corridor:
+  the lift goes back down and he drops in again onto a head. If that one is Ruben, two friends stand
+  on the floor and he has no column left (nobody can carry him): one of them climbs onto the other
+  column first, as below, or a restart (R held). Random keys on the lift reach it in 6 of 1440 runs
+  (Probes); a team riding still never does.
 - **Friends left behind in the pit, Ruben hauled back out.** If the team hauls Ruben back out of the
   pit after he broke the hatch, a friend can then drop in before him, and Ruben dropping onto a
   friend in the 2-wide pit slides off into the free column only if there is one. Not seen in random
@@ -294,6 +310,71 @@ Scratch probes (not committed) are in the session scratchpad: the design's in `w
 (harness `h.ts`), the critic's in `waveD/coop10a/cp/`, the fix stage's in `waveD2/coop10a/fix/p/`
 and `waveD2/coop10a/fix/probes/` (the critic's probes pointed at this tree).
 
+### Second fix stage (2026-11-29, the skeptic's lift stall)
+
+Probes in `waveD2/coop10a/fix2/` (`my/` the skeptic's probes and mine, `cp/` the critic's, `p/` the
+design's, all pointed at this tree).
+
+- **The lift stalled with the whole team on it** (reproduced with the skeptic's `st1.ts`, 3 players:
+  F0 at 16.78 on F1's head and over Ruben's by 0.106, load 4 = need 4, p 0 for good). The first fix
+  stage let a `waits` lift rise only as far as every rider could follow, and the straddler's feet
+  (standing on F1, not on Ruben) stopped Ruben: room 0. Now what the lift carries goes up with it,
+  top first (Engine notes); the same pose rides to the top (feet 9.0, everyone on). Before / after:
+  - side by side on the lift, then the others drop in at a swept x (`straddle.ts`, recovery « a
+    friend on the hatch… », 90 drops a size): every drop that put everyone in the pit stalled (22 /
+    45 / 24 at 3 / 4 / 5 players); now every drop that gets everyone on reaches the top (174 of
+    270; the other 96 are drops at the hole's edge that stay up in the corridor, lift at 0);
+  - natural drops after Ruben broke the hatch (`drops.ts`, 49 drop pairs a size): 4 stalls of 40
+    complete pairs at 5 players; now 0 (42 / 36 / 40 complete at 3 / 4 / 5);
+  - the skeptic's `unstall.ts` start (the drop sequence that stalled): the lift is now at the top
+    when it starts;
+  - random keys at the lift (`ul2.ts`, the critic's `underlift.ts` with a stall flag, 1440 runs):
+    the lift stalled with W on it 44 times (1 / 16 / 15 / 11 at 2-5 players), now 6 (0 / 1 / 3 / 2),
+    all three abreast on its floor under the corridor's ceiling (Accepted); none at p 0. Bodies
+    under the lift 0, deaths 0, links past 5.45 at rest 0, before and after;
+  - the critic's `midshaft.ts` (40 seeds a size): 3 of 40 not recovered by its simple moves at 3
+    players, all straddle stalls; now 0 at every size (1 / 1 / 2 / 0 runs at 2-5 players part way,
+    at most p 0.08, all recovered).
+- **The last friend's hop at 5 players** (`hop5.ts`: from the bots' state before the last drop, he
+  jumps to or walks to x 15.6-18.4, 112 tries a size): with the riders' rule alone the lift stopped
+  0.5 up in 22 of 112 at 5 players, his head under the corridor's ceiling beside the shaft (he
+  landed over the column's edge); 0 at 3-4. With the guide rails, 0 at every size: every try that
+  starts the lift ends at the top (86 at 5 players; the others missed the column).
+- **Three abreast on the lift's floor** (`pinned.ts`: the 6 stalls of `ul2.ts`, then from each one):
+  the one beside the shaft stepping off into the corridor and dropping in again over the hatch
+  works for both friends (2 of 2); for Ruben (4 of 6) the two friends on the floor leave him no
+  column: one climbing onto the other column cleared 1 of 4 (`rubenpin.ts`), otherwise a restart (R
+  held). Random keys for 30 s reach the top in 4 of 120 runs.
+- **Part way up, the lift goes back down** when someone is off it and nobody it does not carry is
+  over it (in the air, or on the room's lip); it used to wait wherever it was while anyone was still on it, and whoever had stepped off stood
+  under its slab in the corridor for good: 0 of 12 such stalls recovered by stepping off, 8 of 12
+  with the new rule before the guide rails. `hopsweep.ts` (the last friend hopping over the hole,
+  640 hops): flagged 0, the lift never stopped above 0.25 with him in the corridor. `liftdrag.ts`:
+  the lift starts for an instant at most up to 0.17 of its way and comes back down; with the friend
+  holding → for 10 s (« lean-in ») he now hauls the riders back out of the pit and walks the team
+  back to the footbridge's dip, where at 3 players he is left hanging against its face, bobbing 0.15
+  (the wall bob below; before, the lift held the riders 0.1-0.17 up and he stayed in the corridor).
+- **Endless wall bobs in random play** (the known rope defect, HANDOFF "Wall bob"). The design
+  stage's "0 endless motion in phases 1-5" was too strong. `trace.ts` (the skeptic's random play: 15
+  s of keys then 45 s idle, 40 seeds per beat and size, 8 beats from the hall to the jury's room): 4
+  of 1280 runs still move in the last 3 s, all at 5 players: 3 from the corridor's start (seeds 12,
+  13, 27: two bodies hanging at the two holes' faces at once, the stairwell gap's at x 45 and the
+  dip's at x 32, after the keys dragged the chain back over both; 0.06-0.15 in the last 3 s) and 1
+  from the walk over the hatch (seed 26, Ruben hanging at the dip's face). A single move by one body
+  ends it in 7, 4 and 15 of the 15 tried for seeds 12, 13 and 27 (`poke.ts`). The skeptic's seeds (4
+  players seed 3, 5 players seed 13) came from another seeding of the same probe; their poses are
+  these two. Paused and eased hauls (`haulpause.ts`) and the idle tails, the level's natural poses,
+  never bob (below).
+- **Beat 6, the team back down the shaft** (5 players, `random.ts` seed 31 from the line at the
+  curb, reproduced: 0.50 in the last 3 s): the keys walked the whole team back over the room's lip
+  and down the shaft onto the lift (back at the bottom, empty), two friends left hanging side by
+  side in the hatch's hole from the two in the corridor. No death; 1 run of 40 (0 at 2-4 players).
+  The anchor walking towards the hatch, the anchor jumping or Ruben jumping ends it (3 of 15 single
+  moves, `poke.ts`), and the team rides up again. Also from beat 6 (3 players, seed 22 from the jump
+  into the pit): the keys put F0 into the shaft instead, hanging from F1 on the room's floor; F1
+  creeps to the lip's grip end and the chain is at rest by 70 s (still moving at 45 s, so the probe
+  counts it; the same on the skeptic's tree).
+
 ### Fix stage (2026-11-29)
 
 - **Bodies through the freight lift** (the critic's `underlift.ts`, unchanged: three start states at
@@ -337,6 +418,8 @@ and `waveD2/coop10a/fix/probes/` (the critic's probes pointed at this tree).
   in dies. The key: lowest feet 8.0-8.1 with the anchor 1 cell back from the curb, 7.3 at 8.5 (both
   take it), 6.9-7.1 at 9 and 6.7-6.9 at 10 (not at once; the idle anchor's slide then lowers him onto
   it in 7-10 s) (`keywin.ts`).
+- (Superseded by the second fix stage below for the lift's riders: the "waits" rule here stalled
+  the lift with the whole team on it.)
 - The idle tails, the lift probes and random play from beats 4-5 were re-run on the final lift rule
   (identical counts); beat 6's random play ran on its first, broader version (the lift does not rise
   there: it only goes back down once empty).
@@ -418,6 +501,34 @@ and `waveD2/coop10a/fix/probes/` (the critic's probes pointed at this tree).
 - Client: the state a fragile floor shows is `fragileState` (thingLayout.ts): a heavy one never shows
   the stress frame (a friend's load of 1 is no warning, only Ruben breaks it, at once), and has no
   stress frame in the atlas (`fragileStates`). Test: `thingLayout.test.ts`.
-- rope.ts and coopController.ts untouched; world.ts only gains `landingRoom` (a read of the bodies
-  and supports, no new state; the snapshot already carries each fragile's load and broken flag, and
-  each mover's progress).
+- A lift that `waits` carries its pile up top first (world.ts `carryRisingPiles`, second fix
+  stage). With two friends side by side on it and a third standing on one with its feet also over
+  the other's head, `landingRoom` gave room 0 (the straddler's feet stopped the one under them, as
+  it does not stand on him) and the lift never left; letting it go up with the bottom-up order
+  carried the one under the straddler into its feet (still where they were, or where its own step
+  dropped them walking off its friend's head) and the lift rose through him. Now `nodeRoom` leaves
+  out what the same lift carries, and right after the kinematic step every body the lift carries
+  (directly or on bodies) is moved up with it, highest first (what stands on a body has gone up
+  already, and riderRoom leaves it out); stepBody then carries each one only by what its support
+  did on top of that (`ownMove`). Only movers with `need` and `waits` going up do this: every other
+  level's bot run is identical, and so is check-level. Tests: `coopProps.test.ts` "a lift that waits
+  goes up with a friend straddling two riders' heads" (13 walking times, from standing to crossing
+  onto the other head) and `coop10aMontee.test.ts` (Ruben and a friend side by side, the others
+  dropping in at 20 x): both fail without it.
+- The guide rails (world.ts `guideRiders`, props.ts `PROPS.liftGuideSpeed`, 1.5 cells/s): a lift
+  that `waits`, stopped going up by a rider over its edge whose head the terrain stops (a ceiling
+  beside the shaft), slides that rider (with what stands on him) back over it, then goes on. At 5
+  players the column tops out 0.6 over the corridor's floor and the last friend hops onto it: landing
+  over the shaft's edge stopped the lift 0.5 up for good in 22 of 112 hops (`hop5.ts`), 0 now. A
+  rider with a body beside him at his height cannot be slid (three abreast: Accepted). Test:
+  `coop10aMontee.test.ts` "at 5 players the last friend's hop…" (fails with the speed set to 0).
+- A lift going up (`waits`, dy < 0) waits for a lighter load only at the top (props.ts
+  `moveKinematic`): part way, with someone gone off it, it waits only for a body over it that it
+  does not carry (in the air, on a lip over it) and otherwise goes back down. A rider under the corridor's ceiling who stepped off stood in the
+  corridor under its slab for good (it waited part way). coop06's tray (horizontal) is unchanged.
+  Test: `coopProps.test.ts` "a lift going up that waits goes back down part way once a rider steps
+  off, not while one hops on it" (fails with the old rule).
+- rope.ts and coopController.ts untouched; world.ts gains `landingRoom`, `carryRisingPiles` and
+  `guideRiders` (reads of the bodies and supports, kinematic moves through the bodies' own
+  collisions, per-step scratch arrays; no new saved state: the snapshot already carries each
+  fragile's load and broken flag, and each mover's progress).

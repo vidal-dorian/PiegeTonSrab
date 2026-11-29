@@ -387,6 +387,83 @@ describe("platforms, switch blocks, fragile floors", () => {
     expect(landed).toBe(60);
   });
 
+  it("a lift that waits goes up with a friend straddling two riders' heads, and leaves nobody behind", () => {
+    // A 2-wide lift (top 11, need 3) with friends 0 and 1 side by side on it and friend 2 on 0's
+    // head, its feet also over 1's. The lift rose only as far as 1 could follow, and the straddler's
+    // feet (over 1 but standing on 0) stopped him: it never left (La montée, W/W for ever). Going
+    // up anyway, the bottom-up order carried 1 into the straddler's feet still where they were (or
+    // where its own step dropped them, walking off 0 onto 1), and the lift went up through him.
+    // Now the pile goes up top first (world.ts, carryRisingPiles). Friend 2 walks right for k
+    // steps from the start, swept from standing still to crossing onto 1's head.
+    const rows = room(20, 14, (set) => {
+      set(8, 11, "P");
+      set(9, 11, "P");
+    });
+    const legend: Record<string, ThingDef> = { P: { kind: "mover", need: 3, dy: -6, speed: 3, waits: true } };
+    let crossed = 0;
+    for (let k = 0; k <= 24; k += 2) {
+      const w = world(def(rows, legend), 3);
+      stand(w, 0, 8.0, 11);
+      stand(w, 1, 9.2, 11);
+      stand(w, 2, 8.48, 11 - H);
+      const lift = w.props.movers[0]!.collider;
+      for (let s = 0; s < sec(3); s++) {
+        w.step([0, 0, s < k ? BIT_RIGHT : 0]);
+        for (const b of w.bodies) {
+          // Over the lift's span, nobody's feet are ever under its top.
+          if (b.x + b.width > lift.x + 1e-6 && b.x < lift.x + lift.w - 1e-6) expect(b.y + H, `k ${k}`).toBeLessThanOrEqual(lift.y + 1e-6);
+        }
+      }
+      expect(w.props.movers[0]!.p, `k ${k}`).toBe(1);
+      expect(w.bodies[0]!.y + H).toBeCloseTo(5, 3);
+      expect(w.bodies[1]!.y + H).toBeCloseTo(5, 3);
+      expect(w.bodies[2]!.y + H).toBeCloseTo(5 - H, 2);
+      const on = w.bodies[2]!.support;
+      if (on?.kind === "collider" && on.body === 1) crossed++;
+    }
+    // Some of them walked over onto 1's head on the way up.
+    expect(crossed).toBeGreaterThan(0);
+  });
+
+  it("a lift going up that waits goes back down part way once a rider steps off, not while one hops on it", () => {
+    // A 2-wide lift (top 11, need 2, up 6) with two friends on it. Part way up friend 1 steps off
+    // its edge onto the floor: it used to wait there for good with friend 0 (La montée: the one off
+    // it then stood under its slab in the corridor and could not get back on); it now takes friend
+    // 0 back down. A hop straight up on it holds it while he is in the air, and it goes on.
+    const rows = room(20, 14, (set) => {
+      set(8, 11, "P");
+      set(9, 11, "P");
+    });
+    const legend: Record<string, ThingDef> = { P: { kind: "mover", need: 2, dy: -6, speed: 3, waits: true } };
+    const lift = (w: CoopWorld) => w.props.movers[0]!;
+    const off = world(def(rows, legend), 2);
+    stand(off, 0, 8.05, 11);
+    stand(off, 1, 9.15, 11);
+    run(off, sec(0.5));
+    const part = lift(off).p;
+    expect(part).toBeGreaterThan(0.1);
+    run(off, sec(0.6), () => [0, BIT_RIGHT]);
+    expect(off.bodies[1]!.y + H).toBeCloseTo(12, 3);
+    run(off, sec(3));
+    expect(lift(off).p).toBe(0);
+    expect(off.bodies[0]!.y + H).toBeCloseTo(11, 3);
+
+    const hop = world(def(rows, legend), 2);
+    stand(hop, 0, 8.05, 11);
+    stand(hop, 1, 9.15, 11);
+    run(hop, sec(0.5));
+    let p = lift(hop).p;
+    let dips = 0;
+    for (let s = 0; s < sec(2); s++) {
+      hop.step([0, s === 0 ? BIT_JUMP | BIT_JUMP_PRESS : s < sec(0.2) ? BIT_JUMP : 0]);
+      if (lift(hop).p < p - 1e-9) dips++;
+      p = lift(hop).p;
+    }
+    expect(dips).toBe(0);
+    run(hop, sec(2));
+    expect(lift(hop).p).toBe(1);
+  });
+
   it("hitting a switch block from below swaps the A and B shelves; a shelf turns solid only once free", () => {
     // Switch at (10, 6); A shelf at x 14-16 on row 7; B cells at x 12-13 on row 9 (just above the floor).
     const rows = room(32, 12, (set) => {

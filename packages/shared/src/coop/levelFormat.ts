@@ -83,7 +83,9 @@ export type ThingDef =
       /**
        * With `link` or `need`: while off but still carrying something (a team getting off one by
        * one), or with a body just above it (hopping off it), it waits where it is instead of going
-       * back; it goes back once nobody is on it or right above it.
+       * back; it goes back once nobody is on it or right above it. A lift going up (dy < 0) waits
+       * that way only at the top: part way, the riders it still carries go back down with it
+       * (whoever stepped off below it could not get back on).
        */
       waits?: boolean;
       /**

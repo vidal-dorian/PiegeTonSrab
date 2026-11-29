@@ -8,6 +8,12 @@
  *   friend's feet (on the next one's head) over his. A mover moved by weight now stops under a body
  *   landing on it, and one that `waits` rises only as far as its riders can follow (props.ts,
  *   moveKinematic; world.ts, landingRoom).
+ * - ... and never stalls with the whole team on it: two side by side on it and a third on one
+ *   head with its feet also over the other's stopped it for good (the recovery « a friend on the
+ *   hatch when Ruben breaks it », every drop over half the hatch). Its pile now goes up top first
+ *   (world.ts, carryRisingPiles).
+ * - ... and its guide rails slide a rider over its edge (head under the corridor's ceiling beside
+ *   the shaft) back over it: the last friend's hop at 5 players no longer stops it part way.
  * - The trou de mémoire is the level's only deadly place, a catch pit behind a curb 1 high: an idle
  *   team holding F0 in it rests with the anchor against the curb (it stops him being dragged in),
  *   and at 5 players four friends hanging from Ruben stay above the kill line. Only the whole team
@@ -15,8 +21,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_LEVELS, type CoopWorld } from "@game/shared/coop";
-import { idle, jumpTo, runSolution, type BotCtx, type Goal } from "@game/shared/coop/bots";
-import { shortcuts, solution } from "../../../shared/src/coop/levels/coop10a.solution";
+import { idle, jumpTo, runSolution, walk, type BotCtx, type Goal } from "@game/shared/coop/bots";
+import { recoveries, shortcuts, solution } from "../../../shared/src/coop/levels/coop10a.solution";
 
 const coop10a = COOP_LEVELS.find((l) => l.id === "coop10a")!;
 
@@ -87,6 +93,97 @@ describe("La montée: the freight lift", () => {
     // The scramble does start the lift in some runs (the case that used to drop bodies through it).
     expect(rides).toBeGreaterThan(0);
   });
+});
+
+describe("La montée: the freight lift, side by side", () => {
+  it("goes up with the whole team on it whatever the drop over the hatch (Ruben and a friend side by side, 3-4 players)", () => {
+    for (const n of [3, 4]) {
+      const all = recoveries["a friend on the hatch when Ruben breaks it"]!(n);
+      const k = all.findIndex((p) => p.name.startsWith("MISTAKE"));
+      const start = runSolution(coop10a, n, () => all.slice(0, k + 1)).world;
+      const state = start.save();
+      let up = 0;
+      let straddled = 0;
+      for (let x = 16.3; x <= 17.75; x += 0.075) {
+        const w = runSolution(coop10a, n, () => all.slice(0, k + 1)).world;
+        w.load(state);
+        const lift = w.props.movers[0]!.collider;
+        // The friends still in the corridor drop in one after the other at x, nearest first.
+        const left = w.bodies.map((_, i) => i).filter((i) => w.bodies[i]!.y + w.bodies[i]!.height < 19.1);
+        left.sort((a, b) => Math.abs(w.bodies[a]!.cx - 17) - Math.abs(w.bodies[b]!.cx - 17));
+        for (const q of left) {
+          const g = walk(x, { drop: true, tol: 0.05 });
+          const ctx: BotCtx = { w, i: q, t: 0 };
+          for (let s = 0; s < 4 * 120; s++) {
+            const inp = new Array<number>(n).fill(0);
+            inp[q] = g.step(ctx);
+            ctx.t++;
+            w.step(inp);
+            const b = w.bodies[q]!;
+            if (b.grounded && b.y + b.height > 19.05) break;
+          }
+        }
+        const allIn = w.props.movers[0]!.p > 0.02 || w.bodies.every((b) => b.y + b.height > 19.05);
+        // A body standing on a friend with its feet also over the other one's head.
+        straddled += w.bodies.some((b, i) => {
+          const s = b.support;
+          if (s?.kind !== "collider" || s.body < 0) return false;
+          return w.bodies.some((o, j) => j !== i && j !== s.body && b.x + b.width > o.x + 1e-3 && b.x < o.x + o.width - 1e-3 && Math.abs(o.y - (b.y + b.height)) < 0.01);
+        })
+          ? 1
+          : 0;
+        for (let s = 0; s < 7 * 120; s++) {
+          w.step(new Array<number>(n).fill(0));
+          for (const b of w.bodies) {
+            if (b.x + b.width > lift.x + 1e-6 && b.x < lift.x + lift.w - 1e-6) expect(b.y + b.height, `${n}p x ${x.toFixed(2)}`).toBeLessThanOrEqual(lift.y + 1e-6);
+          }
+        }
+        // Everyone dropped in (a drop at the hole's edge may stay up): the lift is at the top.
+        if (allIn) {
+          expect(w.props.movers[0]!.p, `${n}p x ${x.toFixed(2)}`).toBe(1);
+          up++;
+        }
+      }
+      expect(up, `${n} players`).toBeGreaterThan(12);
+      // The straddle (the pose that stalled the lift) is among them.
+      expect(straddled, `${n} players`).toBeGreaterThan(0);
+    }
+  }, 60_000);
+});
+
+describe("La montée: the freight lift's guide rails", () => {
+  it("at 5 players the last friend's hop onto the column never stops the lift under the corridor's ceiling", () => {
+    // The column (Ruben and three friends) tops out 0.6 over the corridor's floor; the last friend
+    // hops or walks onto it, landing anywhere on the top head. Landing over the shaft's edge put his
+    // head under the corridor's ceiling beside the shaft, and the lift (which never leaves a rider
+    // who cannot follow) stopped 0.5 up for good: 22 of 112 tries. Its guide rails now slide him
+    // back over it (props.ts PROPS.liftGuideSpeed, world.ts guideRiders).
+    const n = 5;
+    const w = before(n, `4. the friend nearest the hatch (${n - 1}/${n - 1})`);
+    const state = w.save();
+    const q = w.bodies.findIndex((b, i) => i !== n - 1 && b.grounded && Math.abs(b.y + b.height - 19) < 0.05);
+    expect(q).toBeGreaterThanOrEqual(0);
+    let started = 0;
+    for (let x = 16.0; x <= 18.25; x += 0.075) {
+      w.load(state);
+      const g = jumpTo(x);
+      const ctx: BotCtx = { w, i: q, t: 0 };
+      for (let s = 0; s < 4 * 120 && w.props.movers[0]!.p <= 0.001; s++) {
+        const inp = new Array<number>(n).fill(0);
+        inp[q] = g.step(ctx);
+        ctx.t++;
+        w.step(inp);
+      }
+      for (let s = 0; s < 8 * 120; s++) w.step(new Array<number>(n).fill(0));
+      const p = w.props.movers[0]!.p;
+      // Either he missed the column (the lift never left) or it is at the top with everyone.
+      if (p > 0.001) {
+        started++;
+        expect(p, `hop to ${x.toFixed(3)}`).toBe(1);
+      }
+    }
+    expect(started).toBeGreaterThan(15);
+  }, 60_000);
 });
 
 describe("La montée: the trou de mémoire", () => {

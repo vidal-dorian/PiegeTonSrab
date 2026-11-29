@@ -53,6 +53,11 @@ export const PROPS = {
   moverSpeed: 2.5,
   /** A platform that `waits` does not go back while a body is this close above it (a hop off it), cells. */
   moverWaitReach: 4,
+  /**
+   * A lift that `waits`, stopped going up by a rider over its edge whose head is under a ceiling
+   * outside its shaft, slides that rider back over it at this speed, cells/s (its guide rails).
+   */
+  liftGuideSpeed: 1.5,
   /** Two bodies standing on an `alone` mover overlapping by more than this (one inside the other) are not alone, cells. */
   aloneOverlap: 0.05,
   /** An `alone` mover is not alone with a body over its span at least this far above its top (not beside its stander), cells. */
@@ -300,6 +305,12 @@ export interface PropsHost {
    * (as for liftRoom). Bodies standing on something else, or hanging still, do not stop it.
    */
   landingRoom(id: number, want: number, riders: boolean): number;
+  /**
+   * Slide the riders of the mover with this id (standing on it, directly or on bodies) that are
+   * over its edge and have less than `want` of room up (a ceiling outside its span) back over it, by
+   * at most `step`. Whether anyone moved.
+   */
+  guideRiders(id: number, want: number, step: number): boolean;
   /**
    * The rope's say on a move (dx, dy) of the collider with this id, from the links after the last
    * step with one end carried by it (a body standing on it, directly or not) and the other not:
@@ -590,8 +601,15 @@ export class CoopProps {
       const len = Math.sqrt((d.dx ?? 0) * (d.dx ?? 0) + (d.dy ?? 0) * (d.dy ?? 0));
       const rate = len > 0 ? ((d.speed ?? PROPS.moverSpeed) / len) * COOP_DT : 1;
       // `waits`: off but still carrying something, or with someone right above it (a hop off it), it
-      // stays where it is; it goes back once empty.
-      const target = on ? 1 : d.waits === true && (m.load > 0 || this.someoneAbove(host, m.collider)) ? m.p : 0;
+      // stays where it is; it goes back once empty. A lift going up waits for a lighter load only at
+      // the top: part way up the shaft, a friend who stepped off it (under the corridor's ceiling,
+      // over its edge) stood in the corridor under its slab for good, and the riders could not get
+      // off (La montée); it now takes them back down, and the team boards again.
+      // There it waits only for a body over it that it does not carry (a hop on it, a friend
+      // hanging over it or standing on a lip over it).
+      const partWayUp = (d.dy ?? 0) < 0 && m.p < 1;
+      const holds = partWayUp ? this.someoneAbove(host, m.collider, true) : m.load > 0 || this.someoneAbove(host, m.collider);
+      const target = on ? 1 : d.waits === true && holds ? m.p : 0;
       let p = approach(m.p, target, rate);
       // A mover moved by weight never drags a rider by the rope past its stop (give aside): it waits
       // there for the friend at the other end to follow, and goes back while a rider's link is
@@ -606,7 +624,13 @@ export class CoopProps {
       // under the corridor's ceiling, Le Prompt's platform dropping him into the dip).
       const rise = -(d.dy ?? 0) * (p - m.p);
       if (m.need !== null && rise > 0) {
-        const room = host.landingRoom(m.collider.id, rise, d.waits === true);
+        let room = host.landingRoom(m.collider.id, rise, d.waits === true);
+        // A rider over its edge, head under the corridor's ceiling beside the shaft: the lift slides
+        // him back over it, then goes on (La montée: the last friend's hop onto the column at 5
+        // players landed him over its edge in 10 of 45 places, and the lift stopped there for good).
+        if (room < rise && d.waits === true && host.guideRiders(m.collider.id, rise, PROPS.liftGuideSpeed * COOP_DT)) {
+          room = host.landingRoom(m.collider.id, rise, true);
+        }
         if (room < rise) p = m.p + ((p - m.p) * room) / rise;
       }
       m.p = p;
@@ -633,11 +657,16 @@ export class CoopProps {
     return 0;
   }
 
-  /** A body (not inside the door) over the collider's span, its feet at most `moverWaitReach` above its top. */
-  private someoneAbove(host: PropsHost, c: BoxCollider): boolean {
+  /**
+   * A body (not inside the door) over the collider's span, its feet at most `moverWaitReach` above
+   * its top; with `offIt`, only one it does not carry (in the air, or on something else).
+   */
+  private someoneAbove(host: PropsHost, c: BoxCollider, offIt = false): boolean {
+    const on = offIt ? host.standersOn(c.id) : [];
     for (let i = 0; i < host.bodies.length; i++) {
       const b = host.bodies[i]!;
       if (host.isInside(i) || b.x >= c.x + c.w || b.x + b.width <= c.x) continue;
+      if (offIt && on.some((s) => s === i || host.ridesOn(i, s))) continue;
       const feet = b.y + b.height;
       if (feet <= c.y + EPS && feet >= c.y - PROPS.moverWaitReach) return true;
     }

@@ -174,6 +174,17 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
   private startX: number[] = [];
   /** ... and its x when the step began, before its support carried it. */
   private beginX: number[] = [];
+  /**
+   * Bodies a rising freight lift carried this step before anyone's own move (carryRisingPiles):
+   * where they were, how far they went, what their head hit on the way.
+   */
+  private preCarried: boolean[] = [];
+  private preX: number[] = [];
+  private preY: number[] = [];
+  private preDx: number[] = [];
+  private preDy: number[] = [];
+  private preHead: number[] = [];
+  private preCarrying = false;
   /** Body centres when the step began, then before the rope's solve: where the rope's wraps sweep from. */
   private ropeX: number[] = [];
   private ropeY: number[] = [];
@@ -389,7 +400,9 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       if (c.node < 0 || c.off) continue;
       const s = this.supportOf(c.node);
       if (s && s.kind === "collider" && s.id === id) {
-        if (riders) room = Math.min(room, this.nodeRoom(c.node, room, 1));
+        // Its pile rises with it: a friend over its head who stands on another rider (two side by
+        // side, a third on one of them and over the other) goes up too (carryRisingPiles).
+        if (riders) room = Math.min(room, this.nodeRoom(c.node, room, 1, id));
         continue;
       }
       // A body in the air, falling, just above it: about to land on it.
@@ -402,6 +415,26 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       room = Math.max(0, gap);
     }
     return Math.max(0, room);
+  }
+
+  guideRiders(id: number, want: number, step: number): boolean {
+    const lift = this.colliderById(id);
+    if (!lift || lift.off) return false;
+    let moved = false;
+    for (let i = 0; i < this.bodies.length; i++) {
+      if (this.inside[i] || !this.bodyChainOn(i, id)) continue;
+      const b = this.bodies[i]!;
+      const left = lift.x - b.x;
+      const right = b.x + b.width - (lift.x + lift.w);
+      const over = Math.max(left, right);
+      if (over <= EPS) continue;
+      // Only one the terrain stops (its head under a ceiling outside the shaft).
+      const room = -sweepY(this.level.collision, NO_COLLIDERS, -1, b.x, b.y, b.width, b.height, -want, -1);
+      if (room >= want) continue;
+      const dx = (left > right ? 1 : -1) * Math.min(over, step);
+      if (this.moveStack(i, dx, 0).dx !== 0) moved = true;
+    }
+    return moved;
   }
 
   moverRope(id: number, dx: number, dy: number, out: MoverRope): void {
@@ -439,21 +472,28 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     }
   }
 
-  /** How far everything standing directly or not on `base` can rise, at most `want`. */
-  private pileRoomAbove(base: number, want: number, depth: number): number {
+  /**
+   * How far everything standing directly or not on `base` can rise, at most `want`. With `lift`
+   * (a collider id), nodes carried by it, directly or not, rise with it and stop nothing.
+   */
+  private pileRoomAbove(base: number, want: number, depth: number, lift = -1): number {
     let room = want;
     if (depth > this.nodeCount) return room;
     for (let node = 0; node < this.nodeCount && room > 0; node++) {
-      if (node === base) continue;
+      // Carried up with a freight lift's pile already (top first), it has made its way.
+      if (node === base || (this.preCarrying && this.preCarried[node] === true)) continue;
       const s = this.supportOf(node);
       if (!s || s.kind !== "collider" || this.colliderById(s.id)?.node !== base) continue;
-      room = Math.min(room, this.nodeRoom(node, room, depth + 1));
+      room = Math.min(room, this.nodeRoom(node, room, depth + 1, lift));
     }
     return Math.max(0, room);
   }
 
-  /** How far node (a body or a crate) can rise with its pile, at most `want`: terrain, then solid things above. */
-  private nodeRoom(node: number, want: number, depth: number): number {
+  /**
+   * How far node (a body or a crate) can rise with its pile, at most `want`: terrain, then solid
+   * things above (but those carried by `lift`, as for pileRoomAbove).
+   */
+  private nodeRoom(node: number, want: number, depth: number, lift = -1): number {
     const n = this.bodies.length;
     const body = node < n ? this.bodies[node]! : null;
     const crate = body ? null : this.props.crates[node - n]!;
@@ -468,9 +508,76 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       const gap = y - (c.y + c.h);
       if (gap < -EPS || gap >= room) continue;
       if (c.node >= 0 && this.ridesOn(c.node, node)) continue;
+      if (lift >= 0 && c.node >= 0 && this.carriedBy(c.node, lift)) continue;
       room = Math.max(0, gap);
     }
-    return this.pileRoomAbove(node, room, depth);
+    return this.pileRoomAbove(node, room, depth, lift);
+  }
+
+  /** Node stands on the collider with this id, directly or on things standing on it. */
+  private carriedBy(node: number, id: number): boolean {
+    let cur = node;
+    for (let guard = 0; guard <= this.nodeCount; guard++) {
+      const s = this.supportOf(cur);
+      if (!s || s.kind !== "collider") return false;
+      if (s.id === id) return true;
+      const owner = this.colliderById(s.id)?.node ?? -1;
+      if (owner < 0) return false;
+      cur = owner;
+    }
+    return false;
+  }
+
+  /**
+   * A freight lift going up with its riders (a `waits` mover moved by weight, landingRoom with
+   * riders) carries its whole pile of bodies up before anyone's own move: a body may stand on one
+   * rider with its feet also over another's head (two friends side by side, a third on one of them
+   * and over the other), and the bottom-up order carried that other rider into the straddler's
+   * feet still where they were (or where its own step had just dropped them, walking off its
+   * friend's head): he stayed behind and the lift went up through him (La montée). Here the pile
+   * goes up top first, and stepBody then carries each body only by what its support did on top of
+   * that. Only these lifts: elsewhere every body is carried in its own step, bottom-up.
+   */
+  private carryRisingPiles(): void {
+    const n = this.bodies.length;
+    for (const m of this.props.movers) {
+      const lift = m.collider;
+      if (m.def.waits !== true || m.need === null || lift.dy >= 0) continue;
+      const pile: number[] = [];
+      for (const i of this.order) if (i < n && !this.inside[i] && !this.preCarried[i] && this.bodyChainOn(i, lift.id)) pile.push(i);
+      if (pile.length === 0) continue;
+      // Top first: nothing a body is carried into has stayed where it was, and what stands on it
+      // has gone up already (riderRoom leaves it out).
+      pile.sort((a, b) => this.bodies[a]!.y - this.bodies[b]!.y || a - b);
+      this.preCarrying = true;
+      for (const i of pile) {
+        const b = this.bodies[i]!;
+        this.preCarried[i] = true;
+        this.preX[i] = b.x;
+        this.preY[i] = b.y;
+        b.headCollider = -1;
+        const got = b.moveBy(lift.dx, lift.dy);
+        this.preDx[i] = got.dx;
+        this.preDy[i] = got.dy;
+        this.preHead[i] = b.headCollider;
+        this.syncCollider(i);
+      }
+      this.preCarrying = false;
+    }
+  }
+
+  /** Body i stands on the collider with this id, directly or on bodies standing on it. */
+  private bodyChainOn(i: number, id: number): boolean {
+    let cur = i;
+    for (let guard = 0; guard <= this.bodies.length; guard++) {
+      const s = this.supportOf(cur);
+      if (!s || s.kind !== "collider") return false;
+      if (s.id === id) return true;
+      const owner = this.colliderById(s.id)?.node ?? -1;
+      if (owner < 0 || owner >= this.bodies.length) return false;
+      cur = owner;
+    }
+    return false;
   }
 
   onPull(i: number, by: number, dx: number, dy: number): void {
@@ -681,6 +788,8 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     this.markRope();
 
     this.props.moveKinematic(this);
+    this.preCarried.fill(false);
+    this.carryRisingPiles();
 
     const stepped = new Array<boolean>(this.nodeCount).fill(false);
     for (const node of this.order) {
@@ -749,22 +858,27 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
   private stepBody(i: number): void {
     const b = this.bodies[i]!;
     const c = this.colliders[i]!;
+    const pre = this.preCarried[i] === true;
     this.startY[i] = b.y;
     this.startX[i] = b.x;
-    this.beginX[i] = b.x;
-    b.headCollider = -1;
+    this.beginX[i] = pre ? this.preX[i]! : b.x;
+    b.headCollider = pre ? this.preHead[i]! : -1;
     if (this.inside[i]) {
       c.dx = 0;
       c.dy = 0;
       return;
     }
-    const x0 = b.x;
-    const y0 = b.y;
+    const x0 = pre ? this.preX[i]! : b.x;
+    const y0 = pre ? this.preY[i]! : b.y;
     const s = b.support;
     let carrier: BoxCollider | null = null;
     if (s && s.kind === "collider") {
       carrier = this.colliderById(s.id);
-      if (carrier && (carrier.dx !== 0 || carrier.dy !== 0)) b.moveBy(carrier.dx, carrier.dy);
+      if (carrier) {
+        // Carried up with a freight lift's pile already: only what its support did on top of that.
+        const [cdx, cdy] = pre ? this.ownMove(carrier) : [carrier.dx, carrier.dy];
+        if (cdx !== 0 || cdy !== 0) b.moveBy(cdx, cdy);
+      }
     }
     // Carried head first into a solid thing (a lift under a switch block): that counts as a hit too.
     const carriedHead = b.headCollider;
@@ -791,17 +905,30 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
    */
   private carryLateRiders(i: number, stepped: readonly boolean[]): void {
     const c = this.colliders[i]!;
-    if (c.dx === 0 && c.dy === 0) return;
+    // Carried up with a freight lift's pile, it landed on body i where the lift had put it.
+    const [dx, dy] = this.preCarried[i] === true ? this.ownMove(c) : [c.dx, c.dy];
+    if (dx === 0 && dy === 0) return;
     const n = this.bodies.length;
     for (let j = 0; j < this.nodeCount; j++) {
       if (j === i || !stepped[j]) continue;
       const s = this.supportOf(j);
       if (!s || s.kind !== "collider" || s.id !== i) continue;
       if (j < n) {
-        this.bodies[j]!.moveBy(c.dx, c.dy);
+        this.bodies[j]!.moveBy(dx, dy);
         this.syncCollider(j);
-      } else this.props.moveCrate(this, this.props.crates[j - n]!, c.dx, c.dy);
+      } else this.props.moveCrate(this, this.props.crates[j - n]!, dx, dy);
     }
+  }
+
+  /**
+   * What a support did this step on top of carrying its pile up with a freight lift
+   * (carryRisingPiles): nothing for the lift itself, a pre-carried body's own move.
+   */
+  private ownMove(carrier: BoxCollider): [number, number] {
+    const k = carrier.node;
+    if (k >= 0 && k < this.bodies.length && this.preCarried[k] === true) return [carrier.dx - this.preDx[k]!, carrier.dy - this.preDy[k]!];
+    for (const m of this.props.movers) if (m.collider === carrier) return [0, 0];
+    return [carrier.dx, carrier.dy];
   }
 
   private enterDoor(i: number): void {
