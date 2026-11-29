@@ -5,23 +5,26 @@
  *
  * 1. « Il pèse combien, votre projet ? » (x 1-12, the 3-high start room, floor top 13): the project
  *    p (a 1x3 crate, need 2, weight 2) fills the room's height, so nobody gets past it; Ruben pushes
- *    it (he pushes like two) onto pan l (x 11), against the crate stop. Pan l sinks 4 (the project's
- *    top is then a notch 1 under the floor) and pan r (x 13-14) rises flush with the crawl: a bridge.
+ *    it (he pushes like two) onto pan l (x 11), against the crate stop at x 12. Pan l sinks 4 (the
+ *    project's top is then a notch 1 under the floor) and pan r (x 13-15) rises from the bottom of
+ *    its pit flush with the floor: a bridge.
  * 2. « Et Ruben, il passe comment ? »: Ruben weighs the project's 2. Alone on pan r he ties it and
- *    sinks 4 into its pit; with a friend on the project (3 against 2) the bridge holds him. The
- *    crawl after pan r is 1 high (nobody hops over the pan) and 2 long (nobody hauls Ruben out of the
- *    pit: the rope does not reach that far), and pan r `waits` while a body is in the air above it
- *    (a Ruben hopping on the spot no longer lets the project raise it under him). F0, the far end
- *    of the chain, stands on the project; Ruben crosses first, the others follow in chain order,
- *    F0 last: the queue in the crawl is the chain, Ruben at the front.
- * 3. « Ça vole haut, votre projet ? » (x 17-20): Ruben walks out of the mouth (x 17, 1 high) and
- *    drops onto pad A (x 18; the pillar over the seesaw's cap stops him there). His neighbour takes
- *    the mouth and jumps into the switch k above it: the shelf h goes, the heavy question c (need 6)
- *    falls 5 onto pad B (x 20, in its own shaft) and throws Ruben 8. The rope to the anchor caps the
- *    flight (feet 8.3, the desk's top is 9); Ruben steers left onto the jury's desk, onto the key.
- *    The question weighs 6 so that Ruben, falling back after a miss, lifts it under 1.5: no endless
- *    seesaw. Then Ruben hauls his neighbour up the face beside the mouth, the two of them the next
- *    one, F0 last, and everyone goes through the door at the desk's far end.
+ *    pan r drops back 4 under him; with a friend on the project (3 against 2) the bridge holds him.
+ *    Over pan r the room is 2 high only at x 13, then the crawl (x 14-18) is 1 high: nobody hops over
+ *    the pan. Pan r is `hover` (a body in the air just over it still weighs on it, so hopping on it
+ *    or hanging from the rope over it does not let the project raise it) and fast (`speed` 20: no
+ *    moment to run across it while it sinks). F0, the far end of the chain, stands on the project;
+ *    Ruben crosses first, the others follow in chain order, F0 last: the queue in the crawl is the
+ *    chain, Ruben at the front.
+ * 3. « Ça vole haut, votre projet ? » (x 19-22): Ruben walks out of the mouth (x 19, 1 high, the
+ *    switch k over it) and drops onto pad A (x 20; the pillar x 21 over the seesaw's middle stops
+ *    him there). His neighbour takes the mouth and jumps into k: the shelf h goes, the heavy
+ *    question c (need 6) falls 6 onto pad B (x 22, in its own shaft) and throws Ruben up the shaft
+ *    over A. The rope to the queue caps the flight (feet 8.3, the desk's top is 9); Ruben steers
+ *    left onto the jury's desk, by the key. The question weighs 6 so that Ruben, falling back after
+ *    a miss, lifts it under 2: no endless seesaw, and no second shot (restart). Then Ruben hauls
+ *    his neighbour up the shaft, the two of them the next one, F0 last, and everyone goes through
+ *    the door at the desk's far end.
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -57,8 +60,8 @@ export const coop10b: CoopLevelDef = {
   legend: {
     // 1. The project: Ruben pushes it alone onto pan l (2 against nothing: pan r rises 4).
     p: { kind: "crate", need: 2, weight: 2, label: "Projet" },
-    // 2. The jury's balance: the heavier side goes the whole way (4). Pan r holds still while
-    //    someone is in the air above it.
+    // 2. The jury's balance: the heavier side goes the whole way (4). Pan r counts a body in the air
+    //    just over it and moves fast.
     l: { kind: "pan", balance: "jury", step: 4, travel: 4 },
     r: { kind: "pan", balance: "jury", step: 4, travel: 4, speed: 20, hover: true },
     // 3. The question on its shelf, released by the switch above the mouth; the seesaw under it.
