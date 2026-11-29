@@ -18,6 +18,7 @@ import {
   linkMarks,
   plateLabel,
   seesawPose,
+  seesawRestTop,
   terminalBelow,
   variantWallCells,
   wireCurve,
@@ -107,6 +108,17 @@ describe("rigs", () => {
     expect((a.x + b.x) / 2).toBeCloseTo(pose.pivot.x);
     expect((a.y + b.y) / 2).toBeCloseTo(27.3);
     expect(pose.pivot.x).toBe(56.5);
+  });
+
+  it("a seesaw with `sink` is drawn that much lower, pads and pivot", () => {
+    const w = thing("w");
+    const sunk = { ...w, def: { kind: "seesaw" as const, travel: 0.2, sink: 0.45 } };
+    expect(seesawRestTop(sunk)).toBeCloseTo(w.y + 0.45);
+    const a = seesawPose(w, 0.2, 1);
+    const b = seesawPose(sunk, 0.2, 1);
+    expect(b.left.y - a.left.y).toBeCloseTo(0.45);
+    expect(b.right.y - a.right.y).toBeCloseTo(0.45);
+    expect(b.pivot.y - a.pivot.y).toBeCloseTo(0.45);
   });
 
   it("the balance beam hangs under the ceiling, above the pans at their highest", () => {

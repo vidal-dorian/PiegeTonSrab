@@ -44,7 +44,7 @@ export const coop10b: CoopLevelDef = {
     "########.D........K...c##", // 8
     "####################.#h##", // 9
     "#.......p....#######.#.##", // 10
-    "#.......p....######k.#.##", // 11
+    "#.......p....###...k.#.##", // 11
     "#.S.....p...|........#.##", // 12
     "###########l#...####www##", // 13
     "###########.#...#########", // 14
@@ -62,7 +62,7 @@ export const coop10b: CoopLevelDef = {
     p: { kind: "crate", need: 2, weight: 2, label: "Projet" },
     // 2. The jury's balance: the heavier side goes the whole way (4). Pan r counts a body in the air
     //    just over it and moves fast.
-    l: { kind: "pan", balance: "jury", step: 4, travel: 4 },
+    l: { kind: "pan", balance: "jury", step: 4, travel: 4, hover: true },
     r: { kind: "pan", balance: "jury", step: 4, travel: 4, speed: 20, hover: true },
     // 3. The question on its shelf, released by the switch above the mouth; the seesaw under it.
     k: { kind: "switch" },
