@@ -7,7 +7,7 @@
  * spawn) and up. Each climb is a train: the one in front climbs onto the head of the one behind him
  * (Ruben at 2 players), jumps up and walks on, hauling the next, who hauls the next: the team comes
  * up one body at a time and stays in rope order. Rows are y (top 0); "top 22" means feet at y 22.
- * No death is possible anywhere: no hazard, and every column has a floor.
+ * No death before the last beat: no hazard, and every column but the trou de mémoire's has a floor.
  *
  * 1. Le hall (x 58-69, floor top 25): the muret of 3 (its face at x 58, top 22, 11 flat cells on it).
  * 2. La cage d'escalier (x 33-57): the stairwell's gap (x 45-46, its floor 1 under the rim) at the
@@ -25,10 +25,17 @@
  *    steps onto it and drops onto the freight lift P, 3 below; the friends drop onto his head one
  *    by one (Ruben is always the base). P leaves with the whole team's weight on it (need W) and
  *    goes up the shaft (x 16-17) 13 cells; it waits while anyone is still on it or just above it.
- * 5. La salle du jury (x 3-15, top 6, 3 above the lift at the top): off the column into the room,
- *    top first, each one hauling the next; Ruben, at the bottom, is hauled up last (« On te hisse,
- *    Ruben ! »). The room's lip g over the shaft keeps an idle anchor from sliding into it while
- *    Ruben hangs there. The key on the way, the door at the far end.
+ * 5. La salle du jury (floor x 6-15, top 6, 3 above the lift at the top): off the column into the
+ *    room, top first, each one hauling the next; Ruben, at the bottom, is hauled up last (« On te
+ *    hisse, Ruben ! »). The room's lip g over the shaft keeps an idle anchor from sliding into it
+ *    while Ruben hangs there.
+ * 6. Le trou de mémoire (x 3-4): the level's only deadly place, a catch pit down to the map's
+ *    bottom (the kill line 23 under its rim), behind a curb 1 high (x 5, its top a grip), with the
+ *    USB key in it at (4, 7), 1 under the room's floor. F0 jumps over the curb (« Rattrape-moi
+ *    ! »): the rope catches him and he takes the key on the way down; everyone walks back, hauling
+ *    him up over the curb, and he opens the door (x 8) on the way. The curb is what holds an anchor:
+ *    neither his idle slide nor a falling chain drags him over it (on a flat rim's grip end the
+ *    second one dragged him off), so only the whole team jumping in dies.
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -41,32 +48,33 @@ export const coop10a: CoopLevelDef = {
     "#######################################################################",
     "###...............#####################################################",
     "###...............#####################################################",
-    "###D..............#####################################################",
-    "###D.....K........#####################################################",
-    "###############g..#####################################################",
-    "################..#####################################################",
-    "################..#####################################################",
-    "################..#####################################################",
-    "################..#####################################################",
-    "################..#####################################################",
-    "################..###############............##########################",
-    "################..###############............##########################",
-    "################..###############.....................................#",
-    "################..###############.....................................#",
-    "################..###############.....................................#",
-    "############..................#.......................................#",
-    "############..........................................................#",
-    "################hh###########fff############g.........................#",
-    "################..###########...#############.........................#",
-    "################..###########...#############.........................#",
-    "################PP###########################..###########............#",
-    "##########################################################............#",
-    "##########################################################......S.....#",
-    "#######################################################################",
-    "#######################################################################",
+    "###.....D.........#####################################################",
+    "###..g..D.........#####################################################",
+    "###..##########g..#####################################################",
+    "###.K###########..#####################################################",
+    "###..###########..#####################################################",
+    "###..###########..#####################################################",
+    "###..###########..#####################################################",
+    "###..###########..#####################################################",
+    "###..###########..###############............##########################",
+    "###..###########..###############............##########################",
+    "###..###########..###############.....................................#",
+    "###..###########..###############.....................................#",
+    "###..###########..###############.....................................#",
+    "###..#######..................#.......................................#",
+    "###..#######..........................................................#",
+    "###..###########hh###########fff############g.........................#",
+    "###..###########..###########...#############.........................#",
+    "###..###########..###########...#############.........................#",
+    "###..###########PP###########################..###########............#",
+    "###..#####################################################............#",
+    "###..#####################################################......S.....#",
+    "###..##################################################################",
+    "###..##################################################################",
   ],
   legend: {
-    // 2. and 5. Non-slip floor's ends over the gap and over the shaft: an idle anchor never slides off them.
+    // 2. and 5. Non-slip floor's ends over the gap and over the shaft, 6. the curb's top: an idle
+    // anchor never slides off them.
     g: { kind: "grip" },
     // 3. The footbridge under repair: it holds one friend, not Ruben, not two friends.
     f: { kind: "fragile" },
@@ -84,7 +92,9 @@ export const coop10a: CoopLevelDef = {
     { x: 38.6, y: 16.2, text: "Passerelle en travaux : un à la fois" },
     { x: 24, y: 16.3, text: "Monte-charge : poids lourds uniquement" },
     { x: 12.6, y: 16.3, text: "Tout le monde dedans !" },
-    { x: 11, y: 2.6, text: "On te hisse, Ruben !" },
-    { x: 6, y: 3.2, text: "Salle du jury", print: true },
+    { x: 14, y: 2.6, text: "On te hisse, Ruben !" },
+    { x: 8.8, y: 3.3, text: "Salle du jury", print: true },
+    { x: 4.3, y: 2.5, text: "Trou de mémoire", print: true },
+    { x: 7.5, y: 7.4, text: "Rattrape-moi !" },
   ],
 };

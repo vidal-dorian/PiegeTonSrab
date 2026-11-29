@@ -8,10 +8,11 @@
  * footbridge needs. The footbridge one at a time, Ruben last (it breaks, he is hauled out of the
  * dip); over the hatch the friends first (it holds them), then Ruben breaks it and lands on the
  * freight lift under it; the friends drop onto his head one by one, nearest first; up the
- * shaft; off the column into the jury's room, top first, each one hauling the next, Ruben last.
+ * shaft; off the column into the jury's room, top first, each one hauling the next, Ruben last;
+ * F0 steps into the trou de mémoire, his anchor lowers him to the key and the team hauls him up.
  * Map, beats and numbers: docs/coop-levels/coop10a.md.
  */
-import { cond, enter, friends, idle, jumpTo, mount, roleIndex, roleOf, seq, standsOn, walk, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, idle, jumpTo, mount, roleIndex, roleOf, seq, standsOn, wait, walk, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import { COOP_DT } from "../coopTuning";
 import type { CoopWorld } from "../world";
@@ -77,11 +78,21 @@ const HATCH_X1 = 18;
 const PIT_FLOOR = 22;
 /** The friends' places past the hatch: k = 0 right past it, then further left (F0 furthest). */
 const deadEnd = (k: number) => HATCH_X0 - 0.5 - 0.95 * k;
-/** Beat 5: the jury's room (top 6, x 3-15), the door at x 3; the lift's top at 9 once up. */
+/** Beat 5: the jury's room (top 6, x 6-15 over the floor), the door at x 8; the lift's top at 9 once up. */
 const JURY_TOP = 6;
 /** The room's lip over the shaft (its corner at x 16). */
 const JURY_LIP = 16;
-const JURY_END = 5;
+/** Where the haul off the column ends: short of the trou de mémoire's curb. */
+const JURY_END = 7;
+/**
+ * Beat 6: the trou de mémoire, a catch pit at x 3-4 (bottomless) behind a curb 1 high at x 5 (its
+ * top 5, a grip; its face at x 6); the key at (4, 7), in the pit 1 under the room's floor.
+ */
+const CURB_FACE = 6;
+/** Standing against the curb (centre): F0 before he jumps; his anchor lowering him. */
+const AT_CURB = CURB_FACE + 0.45;
+/** Where the haul out of the pit ends (short of the shaft, x 16). */
+const MEMORY_HAUL = 14;
 
 /** Whether the role stands clear of the footbridge on its near side (its box right of x 32). */
 const offNear = (r: Role) => (w: CoopWorld) => body(w, r).x >= BRIDGE_X1 + 0.002 && body(w, r).grounded;
@@ -280,17 +291,60 @@ function liftShaft(n: number): Phase[] {
   return phases;
 }
 
-/** Beat 5, la salle du jury: off the column into the room, top first, each one hauling the next; Ruben last; the key, the door. */
-function jury(n: number): Phase[] {
+/** The one who holds F0 on the rope: his neighbour (F1, or Ruben at 2 players). */
+const anchorOf = (n: number): Role => (n === 2 ? "R" : "F1");
+
+/** Beat 5, la salle du jury: off the column into the room, top first, each one hauling the next; Ruben last. */
+function juryHaul(): Phase {
+  return {
+    name: "5. « On te hisse, Ruben ! » off the column into the jury's room, Ruben hauled last",
+    do: { R: walk(JURY_END, { ...never, tol: 0.3 }), "*": () => walk(JURY_END, { tol: 0.3 }) },
+    until: after(0.3, cond.allAbove(JURY_TOP)),
+    timeout: 30,
+  };
+}
+
+/** Beat 6 up to the drop: F0 at the rim, his anchor right behind him, the others further back in rope order. */
+function memoryLineUp(n: number): Phase {
+  const order = ropeOrder(n);
+  return {
+    name: "6. the line at the trou de mémoire's curb, F0 in front",
+    do: Object.fromEntries(order.map((r, k) => [r, walk(AT_CURB + 1.0 * k, { ...never, tol: 0.15 })])),
+    until: after(0.2, cond.all(...order.map((r, k) => cond.near(r, AT_CURB + 1.0 * k, 0.25)))),
+    timeout: 10,
+  };
+}
+
+/** F0 jumps over the curb into the trou de mémoire. */
+const intoThePit = (): Goal => jumpTo(3.8);
+
+/**
+ * Beat 6, le trou de mémoire: F0 jumps over the curb into the catch pit (« Rattrape-moi ! »); the
+ * rope catches him, the key on the way down. Then everyone walks back, hauling him up over the
+ * curb; he opens the door on the way, and in they go.
+ */
+function memory(n: number): Phase[] {
   return [
+    memoryLineUp(n),
     {
-      name: "5. « On te hisse, Ruben ! » off the column into the jury's room, Ruben hauled last",
-      do: { R: walk(JURY_END, { ...never, tol: 0.3 }), "*": () => walk(JURY_END, { tol: 0.3 }) },
-      until: after(0.3, cond.allAbove(JURY_TOP)),
-      timeout: 30,
+      name: "6. « Rattrape-moi ! » F0 jumps into the trou de mémoire: caught, with the key",
+      do: { F0: intoThePit() },
+      until: after(0.3, (w) => w.props.keyCarrier === 0 && !body(w, "F0").grounded && feetOf(w, "F0") > JURY_TOP),
+      timeout: 6,
     },
-    { name: "5. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 },
+    {
+      name: "6. « Tire ! » everyone walks back, hauling F0 and the key up",
+      do: { F0: idle(), "*": (i) => walk(MEMORY_HAUL - 0.9 * (n - 1 - i), { ...never, tol: 0.3 }) },
+      until: after(0.2, cond.allAbove(JURY_TOP)),
+      timeout: 20,
+    },
+    { name: "6. everyone through the door (F0 opens it with the key)", do: { "*": () => enter() }, until: cond.won, timeout: 30 },
   ];
+}
+
+/** Beats 5 and 6: the jury's room. */
+function jury(n: number): Phase[] {
+  return [juryHaul(), ...memory(n)];
 }
 
 export const solution: CoopSolution = (n) => [...hall(n), ...stairwell(n), ...footbridge(n), overTheHatch(n), ...liftShaft(n), ...jury(n)];
@@ -543,5 +597,33 @@ export const recoveries: Record<string, CoopSolution> = {
     if (n === 2) phases.push({ name: "F0, on the lift's floor, climbs onto Ruben's head", do: { F0: mount("R", { side: -1 }) }, until: after(0.1, cond.on("F0", "R")), timeout: 8 });
     phases.push(...jury(n));
     return phases;
+  },
+
+  /**
+   * Beat 6: two in the trou de mémoire. From 3 players F0 and his anchor F1 jump in together; the
+   * next one, against the curb, holds both (the curb stops him being dragged in) and everyone walks
+   * back, hauling them up one after the other. At 2 players (two in is death) the wrong one goes
+   * in: F0 hops back over Ruben, Ruben jumps in and takes the key, F0 hauls him up and Ruben opens
+   * the door.
+   */
+  "two in the trou de mémoire (2 players: Ruben instead of F0)": (n) => {
+    const pre: Phase[] = [...hall(n), ...stairwell(n), ...footbridge(n), overTheHatch(n), ...liftShaft(n), juryHaul(), memoryLineUp(n)];
+    const m = memory(n);
+    const hauled = (who: Role[]) => (w: CoopWorld) => w.props.keyCarrier >= 0 && who.every((r) => !body(w, r).grounded && feetOf(w, r) > JURY_TOP);
+    if (n === 2) {
+      return [
+        ...pre,
+        { name: "F0 hops back over Ruben", do: { F0: jumpTo(AT_CURB + 2.5), R: walk(AT_CURB, { ...never, tol: 0.1 }) }, until: after(0.2, cond.all(cond.near("F0", AT_CURB + 2.5, 0.4), cond.near("R", AT_CURB, 0.2))), timeout: 6 },
+        { name: "MISTAKE: Ruben jumps into the trou de mémoire (he takes the key), F0 holds", do: { R: intoThePit() }, until: after(0.5, hauled(["R"])), timeout: 6 },
+        { name: "« Tire ! » F0 walks back, hauling Ruben up", do: { F0: walk(MEMORY_HAUL, { ...never, tol: 0.3 }), R: idle() }, until: after(0.2, cond.allAbove(JURY_TOP)), timeout: 20 },
+        m[m.length - 1]!,
+      ];
+    }
+    return [
+      ...pre,
+      { name: "MISTAKE: F0 and F1 jump into the trou de mémoire together", do: { F0: intoThePit(), F1: seq(wait(0.15), intoThePit()) }, until: after(0.8, hauled(["F0", "F1"])), timeout: 6 },
+      { name: "« Tire ! » everyone walks back, hauling F0 and F1 up", do: { F0: idle(), "*": (i) => walk(MEMORY_HAUL - 0.9 * (n - 1 - i), { ...never, tol: 0.3 }) }, until: after(0.2, cond.allAbove(JURY_TOP)), timeout: 25 },
+      m[m.length - 1]!,
+    ];
   },
 };
