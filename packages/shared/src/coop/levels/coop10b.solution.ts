@@ -1,9 +1,9 @@
 /**
  * Bot solution of "Soutenance 2/3 · Les questions du jury" (coop10b.ts) (draft).
  */
-import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
+import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RESTART, BIT_RIGHT } from "../inputBits";
 import { cond, enter, friends, hold, mount, roleIndex, seq, walk, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
-import { COOP_MOVEMENT } from "../coopTuning";
+import { COOP_DT, COOP_MOVEMENT } from "../coopTuning";
 import type { CoopWorld } from "../world";
 
 // --- Helpers ---------------------------------------------------------------------------------
@@ -111,13 +111,15 @@ function jumpUp(): Goal {
 const ON_PROJET = 11.5;
 const BETWEEN = 12.5;
 /** The crawl after pan r (x 15-16, 1 high, floor top 13); the mouth (x 17, switch above); pad A (x 18). */
-const MOUTH = 17.5;
-const PAD_A = 18.5;
+const MOUTH = 19.5;
+const PAD_A = 20.5;
 /** The jury's desk (top 9, x 8-17): where Ruben lands, the key (x 16), the door (x 9). */
-const LANDING = 17.0;
-const KEY = 16.5;
+const LANDING = 19.0;
+const KEY = 18.5;
 /** The leash: a body ahead keeps within this of its rope neighbour behind (along the floor). */
 const LEASH = 4.2;
+/** ... and of F0 standing in the project's notch (the notch holds him: the rope can stretch towards its stop). */
+const NOTCH_LEASH = 4.95;
 
 /** The queue's places, front first (the chain from Ruben's end): the mouth, then 0.85 apart. */
 const spot = (k: number) => MOUTH - 0.85 * k;
@@ -146,23 +148,31 @@ function traverse(n: number): Phase[] {
     { name: "2. F0 climbs onto the line's heads", do: { F0: mount(order[order.length - 2]!) }, until: (w) => feet(w, "F0") < 12.2 && body(w, "F0").grounded, timeout: 6 },
     { name: "2. F0 walks over the heads onto the project", do: { F0: walk(ON_PROJET, { ...never, tol: 0.1 }) }, until: cond.all(cond.near("F0", ON_PROJET, 0.15), (w) => Math.abs(feet(w, "F0") - 14) < 0.05), timeout: 6 },
   ];
-  // The crossing train: Ruben first, then his neighbour ... F1; nobody steps on pan r while Ruben is
-  // on it (he would tie the project and F0), each within the leash of the one behind.
-  const train: Phase["do"] = {};
+  phases.push(train(n, true));
+  return phases;
+}
+
+/**
+ * The crossing train (F0 on the project): Ruben first (hopping over F0 if `hop`, he is behind him),
+ * then his neighbour ... F1; nobody steps on pan r while Ruben is on it (he would tie the project and
+ * F0), each within the leash of the one behind.
+ */
+function train(n: number, hop: boolean): Phase {
+  const order = line(n);
+  const d: Phase["do"] = {};
   const crossers = order.slice(0, -1);
-  const targets = crossers.map((_, k) => (w: CoopWorld) => Math.min(spot(k), body(w, order[k + 1]!).cx + LEASH));
+  const targets = crossers.map((_, k) => (w: CoopWorld) => Math.min(spot(k), body(w, order[k + 1]!).cx + (order[k + 1] === "F0" ? NOTCH_LEASH : LEASH)));
   crossers.forEach((r, k) => {
     const leash = targets[k]!;
-    if (r === "R") train[r] = seq(hopOver(BETWEEN), go(leash));
-    else train[r] = go((w) => (body(w, "R").cx < 15.45 ? Math.min(leash(w), BETWEEN) : leash(w)));
+    if (r === "R") d[r] = hop ? seq(hopOver(BETWEEN), go(leash)) : go(leash);
+    else d[r] = go((w) => (body(w, "R").cx < 16.45 ? Math.min(leash(w), BETWEEN) : leash(w)));
   });
-  phases.push({
-    name: "2. Ruben hops over F0 and crosses pan r first, the others after him in chain order",
-    do: train,
-    until: (w) => crossers.every((r, k) => body(w, r).cx > 14.9 && body(w, r).grounded && Math.abs(body(w, r).cx - targets[k]!(w)) < 0.3),
+  return {
+    name: `2. Ruben ${hop ? "hops over F0 and " : ""}crosses pan r first, the others after him in chain order`,
+    do: d,
+    until: (w) => crossers.every((r, k) => body(w, r).cx > 15.9 && body(w, r).grounded && Math.abs(body(w, r).cx - targets[k]!(w)) < 0.3),
     timeout: 25,
-  });
-  return phases;
+  };
 }
 
 /**
@@ -190,7 +200,7 @@ function catapulte(n: number): Phase[] {
     ...before,
     { name: "3. Ruben walks out of the mouth onto pad A", do: { R: moveUp.R! }, until: cond.all(cond.near("R", PAD_A, 0.25), (w) => feet(w, "R") > 15.5), timeout: 8 },
     { name: `3. the queue moves up, F0 crosses last, ${nb} takes the mouth`, do: moveUp, until: cond.all(...order.slice(1).map((r, k) => cond.near(r, spot(k), 0.2))), timeout: 12 },
-    { name: `3. « Vas-y ! »: ${nb} jumps into the switch, the question falls, Ruben flies onto the desk`, do: { [nb]: jumpUp(), R: fly(LANDING) }, until: cond.all(cond.standsAbove("R", 9), (w) => body(w, "R").cx < 17.9), timeout: 6 },
+    { name: `3. « Vas-y ! »: ${nb} jumps into the switch, the question falls, Ruben flies onto the desk`, do: { [nb]: jumpUp(), R: fly(LANDING) }, until: cond.all(cond.standsAbove("R", 9), (w) => body(w, "R").cx < 19.9), timeout: 6 },
     { name: "3. Ruben picks up the key", do: { R: walk(KEY, never) }, until: cond.keyTaken, timeout: 4 },
   ];
 }
@@ -206,10 +216,216 @@ function hisse(n: number): Phase[] {
     // The ones up walk left (the last one up, h's neighbour, hauls); the next ones follow to the mouth.
     up.forEach((r, k) => (d[r] = walk(12.8 - 0.85 * (j - 1 - k), never)));
     order.slice(j + 1).forEach((r, k) => (d[r] = walk(MOUTH - 0.85 * (k + 1), never)));
-    phases.push({ name: `4. ${up[up.length - 1]} hauls ${h} up onto the desk`, do: d, until: cond.all(cond.standsAbove(h, 9), (w) => body(w, h).cx < 17.9), timeout: 12 });
+    phases.push({ name: `4. ${up[up.length - 1]} hauls ${h} up onto the desk`, do: d, until: cond.all(cond.standsAbove(h, 9), (w) => body(w, h).cx < 19.9), timeout: 12 });
   }
   phases.push({ name: "4. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 });
   return phases;
 }
 
 export const solution: CoopSolution = (n) => [...pousse(n), ...traverse(n), ...catapulte(n), ...hisse(n)];
+
+// --- Shortcuts that must fail --------------------------------------------------------------
+
+// Each one plays the solution up to the beat it tries to skip, then the attempt (the phases named
+// "ATTEMPT", which must fail), then what would finish the level had the attempt worked.
+
+/** Hop whenever grounded, leaning right (bunny hops); never ends by itself. */
+function hopRight(): Goal {
+  let held = 0;
+  return {
+    label: "hop on the spot, leaning right",
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (b.grounded && held === 0) {
+        held = 40;
+        return BIT_RIGHT | BIT_JUMP | BIT_JUMP_PRESS;
+      }
+      if (held > 0) held--;
+      return BIT_RIGHT | (held > 0 ? BIT_JUMP : 0);
+    },
+  };
+}
+
+/** Run right and jump once the centre passes x (a full jump, still leaning right); never ends by itself. */
+function runAndHop(x: number): Goal {
+  let t0 = -1;
+  return {
+    label: `run and hop at ${x}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (t0 < 0 && b.cx >= x && b.grounded) t0 = c.t;
+      if (t0 < 0) return BIT_RIGHT;
+      const k = c.t - t0;
+      return BIT_RIGHT | (k === 0 ? BIT_JUMP | BIT_JUMP_PRESS : k < 50 ? BIT_JUMP : 0);
+    },
+  };
+}
+
+/** Walk right off a ledge and jump at the first step in the air (coyote time), then steer left; never ends by itself. */
+function coyoteLeft(): Goal {
+  let air = -1;
+  return {
+    label: "coyote jump, steering left",
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (air < 0 && b.grounded) return BIT_RIGHT;
+      air++;
+      if (air === 0) return BIT_RIGHT | BIT_JUMP | BIT_JUMP_PRESS;
+      return BIT_JUMP | (air > 8 ? BIT_LEFT : BIT_RIGHT);
+    },
+  };
+}
+
+/** Jump straight up now (full), steering left after a moment; never ends by itself. */
+function jumpLeft(): Goal {
+  return { label: "jump, steering left", step: (c) => (c.t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : c.t < 50 ? BIT_JUMP : 0) | (c.t > 12 ? BIT_LEFT : 0) };
+}
+
+/** Ruben in the crawl beyond pan r (off it), on its floor. */
+const rubenAcross = (w: CoopWorld) => body(w, "R").cx > 16.0 && body(w, "R").grounded && feet(w, "R") <= 13.01;
+/** The role stands on the jury's desk (top 9, x 8-17). */
+const onDesk = (r: Role) => (w: CoopWorld) => cond.standsAbove(r, 9)(w) && body(w, r).cx < 19.95;
+
+/** Ruben climbs out of the project's notch onto the floor between the pans. */
+const rubenBetween: Phase = { name: "Ruben climbs out of the project's notch onto the floor between the pans", do: { R: go(() => BETWEEN, 0.15) }, until: cond.near("R", BETWEEN, 0.2), timeout: 6 };
+
+
+export const shortcuts: Record<string, CoopSolution> = {
+  /**
+   * Beat 2 alone: Ruben on pan r with only the project on pan l ties it, and the pan drops (20
+   * cells/s) into its pit, 4 deep; he hops on the spot, leaning right. Without `hover` the project
+   * raised the pan under him while he was in the air (he weighs nothing there) and he climbed into
+   * the crawl at every size; with it he still weighs on the pan while he hops over it.
+   */
+  "Ruben hops across pan r with only the project on pan l": (n) => {
+    const follow: Phase["do"] = { R: walk(14.0, { ...never, tol: 0.2 }) };
+    // His neighbour follows him to the floor between the pans (no rope holding him up), off the project.
+    follow[line(n)[1]!] = go(() => BETWEEN, 0.15);
+    return [
+      ...pousse(n),
+      rubenBetween,
+      { name: "Ruben walks onto pan r, his neighbour behind him: the pan drops with him", do: follow, until: (w) => feet(w, "R") > 16.9, timeout: 6 },
+      { name: "ATTEMPT: Ruben hops on the spot, leaning right, until he is in the crawl", do: { R: hopRight() }, until: rubenAcross, timeout: 10 },
+      ...catapulte(n),
+      ...hisse(n),
+    ];
+  },
+
+  /**
+   * The same with a run: Ruben runs onto pan r and jumps at once, leaning right (in the 1-high crawl
+   * a jump rides along the ceiling for a moment). At 2.5 cells/s the pan sank slowly enough for him to
+   * jump from its far end into the crawl (21 of 32 waits); at 20 cells/s it is gone under him before
+   * he gets there, and a 3-wide pan is longer than the ride along the ceiling.
+   */
+  "Ruben runs across pan r and hops into the crawl": (n) => [
+    ...pousse(n),
+    rubenBetween,
+    { name: "ATTEMPT: Ruben runs over pan r (it ties him and drops) and jumps", do: { R: runAndHop(13.3) }, until: rubenAcross, timeout: 6 },
+    ...catapulte(n),
+    ...hisse(n),
+  ],
+
+  /**
+   * Beat 3 without the catapult: the tallest stack on pad A (Ruben the base, the others walking out of
+   * the mouth onto the top head; the 1-high mouth stops a fifth from stepping up onto a head at 12.15)
+   * and the top jumps for the desk. The top's feet start at 13.05 at best: its jump peaks at 10.05,
+   * a cell under the desk (9).
+   */
+  "a tower on pad A to the jury's desk": (n) => {
+    const order = line(n);
+    const c = catapulte(n);
+    const phases: Phase[] = [...pousse(n), ...traverse(n), ...c.slice(0, n <= 4 ? 2 : 1)];
+    const climbers = order.slice(1, 4);
+    climbers.forEach((r, j) => {
+      const under = order[j]!;
+      const rest: Phase["do"] = {};
+      order.slice(j + 2).forEach((q, k) => (rest[q] = go(() => MOUTH - 0.85 * k)));
+      phases.push({ name: `${r} walks out of the mouth onto ${under}'s head (the stack on pad A)`, do: { [r]: walk(PAD_A, { drop: true, jump: "never", tol: 0.1 }), ...rest }, until: cond.on(r, under), timeout: 6 });
+    });
+    const top = climbers.length > 0 ? climbers[climbers.length - 1]! : ("R" as Role);
+    phases.push({ name: `ATTEMPT: the top of the stack, ${top}, jumps for the desk`, do: { [top]: jumpLeft() }, until: onDesk(top), timeout: 4 });
+    phases.push(...hisse(n));
+    return phases;
+  },
+
+  /** Beat 3 without the catapult: Ruben's neighbour walks out of the mouth and jumps at once (coyote), steering for the desk. A jump peaks 3 above the crawl (10), a cell under the desk. */
+  "a coyote jump from the mouth to the desk": (n) => {
+    const nb = line(n)[1]!;
+    return [
+      ...pousse(n),
+      ...traverse(n),
+      ...catapulte(n).slice(0, n <= 4 ? 3 : 2),
+      { name: `ATTEMPT: ${nb} jumps off the mouth's edge for the desk`, do: { [nb]: coyoteLeft() }, until: onDesk(nb), timeout: 3 },
+      ...hisse(n),
+    ];
+  },
+};
+
+// --- Recoveries: a mistake, then the way back, played to the end ---------------------------
+
+/** True once the phase has run for `s` seconds (a fresh timer per phase that uses it). */
+function timer(s: number): (w: CoopWorld) => boolean {
+  let t0 = -1;
+  return (w) => {
+    if (t0 < 0) t0 = w.tick;
+    return (w.tick - t0) * COOP_DT >= s;
+  };
+}
+
+/** Everyone holds R until the level restarts (from 3 players half the team must: all of them here). */
+function restart(): Phase {
+  return { name: "everyone holds R: the level restarts", do: { "*": () => ({ label: "hold R", step: () => BIT_RESTART }) }, until: (w) => w.attempt >= 2, timeout: 4 };
+}
+
+/** The friends line up again behind the project's notch (x 10.5 back), 0.85 apart, F0 at the back. */
+function regroup(n: number): Phase {
+  const fs = [...friends(n)].reverse(); // nb ... F0
+  const d: Phase["do"] = {};
+  fs.forEach((f, k) => (d[f] = go(() => 10.5 - 0.85 * k, 0.12)));
+  return { name: "the friends line up again behind the project", do: d, until: cond.all(...fs.map((f, k) => cond.near(f, 10.5 - 0.85 * k, 0.2))), timeout: 10 };
+}
+
+export const recoveries: Record<string, CoopSolution> = {
+  /**
+   * Beat 2, Ruben too early: he walks onto pan r before anyone stands on the project; it ties him and
+   * drops into its pit (4 deep, no way out alone), and pan l, level again, lifts the project back to
+   * the start room's ceiling (nobody can stand on it there). The friends, behind it, walk back: the
+   * rope (through the project) hauls Ruben up the pit's wall onto the floor between the pans; off pan
+   * r, the project wins again and sinks into its notch. Then the crossing as planned.
+   */
+  "Ruben steps onto pan r before anyone stands on the project": (n) => {
+    const back: Phase["do"] = { R: hold(-1) };
+    friends(n).forEach((f) => (back[f] = hold(-1)));
+    return [
+      ...pousse(n),
+      rubenBetween,
+      { name: "Ruben walks onto pan r, nobody on the project: the pan drops with him, the project rises back", do: { R: walk(14.0, { ...never, tol: 0.2 }) }, until: (w) => feet(w, "R") > 15.0 && w.props.balances[0]!.offset < 0.01, timeout: 6 },
+      { name: "a moment in the pit", do: {}, until: timer(1.5), timeout: 3 },
+      { name: "the friends walk back and haul Ruben out of the pit onto the floor between the pans", do: back, until: (w) => body(w, "R").cx < 12.95 && body(w, "R").grounded && feet(w, "R") <= 13.01, timeout: 10 },
+      { name: "off pan r, the project sinks into its notch again", do: {}, until: projetDown, timeout: 3 },
+      ...(n >= 4 ? [regroup(n)] : []),
+      { name: "F0 over the heads (or straight) onto the project", do: { F0: n >= 4 ? seq(mount("F1"), walk(ON_PROJET, { ...never, tol: 0.1 })) : walk(ON_PROJET, { tol: 0.1 }) }, until: cond.all(cond.near("F0", ON_PROJET, 0.15), (w) => Math.abs(feet(w, "F0") - 14) < 0.05), timeout: 8 },
+      train(n, false),
+      ...catapulte(n),
+      ...hisse(n),
+    ];
+  },
+
+  /**
+   * Beat 3, the shot missed (Ruben does not steer): he falls back onto pad A, the question stays on
+   * pad B (it bounces 1.9, not enough to fire again: no endless seesaw) and is spent. The team holds R
+   * and plays the level again.
+   */
+  "Ruben misses the desk: the question is spent, the team restarts": (n) => {
+    const nb = line(n)[1]!;
+    const upToShot = catapulte(n).filter((p) => !p.name.startsWith("3. « Vas-y") && !p.name.startsWith("3. Ruben picks"));
+    return [
+      ...pousse(n),
+      ...traverse(n),
+      ...upToShot,
+      { name: `${nb} jumps into the switch; Ruben does not steer and falls back onto pad A`, do: { [nb]: jumpUp() }, until: timer(3), timeout: 4 },
+      restart(),
+      ...solution(n),
+    ];
+  },
+};
