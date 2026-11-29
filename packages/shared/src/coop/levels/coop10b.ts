@@ -46,9 +46,9 @@ export const coop10b: CoopLevelDef = {
     "#.......p....#######.#.##", // 10
     "#.......p....######k.#.##", // 11
     "#.S.....p...|........#.##", // 12
-    "###########l#...####.#.##", // 13
-    "###########.#...####.#.##", // 14
-    "###########.#...####www##", // 15
+    "###########l#...####www##", // 13
+    "###########.#...#########", // 14
+    "###########.#...#########", // 15
     "###########.#...#########", // 16
     "###########.#rrr#########", // 17
     "#############...#########", // 18
@@ -67,8 +67,8 @@ export const coop10b: CoopLevelDef = {
     // 3. The question on its shelf, released by the switch above the mouth; the seesaw under it.
     k: { kind: "switch" },
     h: { kind: "shelf", group: "A" },
-    c: { kind: "crate", need: 6 },
-    w: { kind: "seesaw" },
+    c: { kind: "crate", need: 6, weight: 10 },
+    w: { kind: "seesaw", travel: 0.2, sink: 0.45 },
   },
   signs: [
     // 1. On the wall over the start room, and under its floor (clear of the name labels).

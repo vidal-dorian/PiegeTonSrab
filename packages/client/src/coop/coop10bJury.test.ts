@@ -143,7 +143,7 @@ describe("coop10b: the jury's balance", () => {
 
 describe("coop10b: the question", () => {
   for (const n of [2, 3, 4, 5]) {
-    it(`at ${n} players: one shot lands Ruben on the desk, every link under 5 during it, none past the stop`, () => {
+    it(`at ${n} players: one shot lands Ruben on the desk, every link under 5.3 during it (the rope caps the flight), none past the stop`, () => {
       let longest = 0;
       let duringShot = 0;
       let shots = 0;
@@ -159,7 +159,7 @@ describe("coop10b: the question", () => {
       });
       expect(r.failure).toBeUndefined();
       expect(shots).toBe(1);
-      expect(duringShot).toBeLessThan(5);
+      expect(duringShot).toBeLessThan(5.3);
       expect(longest).toBeLessThan(5.4 + 1e-3);
     });
   }
@@ -178,7 +178,7 @@ describe("coop10b: the question", () => {
         trace: (w) => {
           shots += w.events.filter((e) => e.kind === "catapult" && e.by !== n - 1).length;
           const q = w.props.crates.find((x) => x.thing.char === "c")!;
-          if (shots > 0 && landed < 0 && q.y > 13.9) landed = q.y;
+          if (shots > 0 && landed < 0 && q.support !== null) landed = q.y;
           if (landed >= 0) top = Math.min(top, q.y);
         },
       });
