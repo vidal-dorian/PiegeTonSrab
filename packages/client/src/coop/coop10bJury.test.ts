@@ -14,10 +14,13 @@
  *   never goes past its stop in the whole run. A miss fires once, the question bounces under 2, is
  *   back on its shelf 1.5 s after it dropped (a guided bar), the switch re-armed, and everything
  *   comes to rest.
+ * - Nobody sealed under the risen bridge: a friend landing on Ruben's head in the pit as pan r rises
+ *   never sends Ruben through it (the engine carries a rising pan's pile up before anyone's own
+ *   move).
  */
 import { describe, expect, it } from "vitest";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_DT, CoopWorld, coopLevelProblems, parseCoopLevel, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
-import { roleOf, runSolution, type CoopSolution, type Phase } from "@game/shared/coop/bots";
+import { jumpTo, mount, roleOf, runSolution, seq, walk, type CoopSolution, type Phase } from "@game/shared/coop/bots";
 import { coop10b } from "../../../shared/src/coop/levels/coop10b";
 import { recoveries, solution } from "../../../shared/src/coop/levels/coop10b.solution";
 
@@ -327,6 +330,99 @@ describe("coop10b: pan r's `stop` and `cap` (wave D2b: two bodies on the bridge)
       expect(crowd(coop10b), `n=${n}`).toBe(0);
       expect(crowd(withPanR({ cap: undefined })), `n=${n} without the cap`).toBeGreaterThan(0.5);
     }
+  });
+});
+
+describe("coop10b: nobody sealed under the risen bridge (wave D3)", () => {
+  it("3 players: the neighbour climbs onto Ruben's head in pan r's pit while F0 jumps back onto the project; pan r never rises through Ruben", () => {
+    // The skeptic's seal sweep (wave D2c): F0 walks off the project early and the bridge drops Ruben
+    // and his neighbour into the pit; then the neighbour climbs onto Ruben's head (the sign) while F0
+    // jumps back onto the risen project d s later. The stack counts 2 (`cap`), so pan r rises at
+    // speed 20 with them; the neighbour landing on Ruben's head in the step the pan rose left Ruben
+    // inside it, and it went on up through him: sealed in the pit's bottom row under the bridge
+    // (13 of these 111 cases before the engine carried a rising pan's pile up before anyone's own
+    // move, world.ts carryRisingPiles).
+    const n = 3;
+    const R = 2;
+    const NB = 1;
+    const phases = solution(n);
+    const k = phases.findIndex((p) => p.name.startsWith("2. Ruben hops"));
+    const w = runSolution(coop10b, n, () => phases.slice(0, k)).world;
+    const s0 = w.save();
+    const tf = 1.4;
+    let poses = 0;
+    let cases = 0;
+    let sealed = 0;
+    for (const rx of [14.2, 14.6, 15.0]) {
+      w.load(s0);
+      const hd = w.bodies.map(() => 0);
+      for (let t = 0; t < sec(5); t++) {
+        w.step(
+          w.bodies.map((b, i) => {
+            if (i === R) {
+              if (t === 12) return BIT_RIGHT | BIT_JUMP | BIT_JUMP_PRESS;
+              if (t < 62) return t > 12 ? BIT_RIGHT | BIT_JUMP : 0;
+              return b.cx < rx ? BIT_RIGHT : 0;
+            }
+            if (i === NB) {
+              if (t < 40) return 0;
+              if (hd[i]! > 0) return hd[i]!--, BIT_RIGHT | BIT_JUMP;
+              if (b.cx < rx - 0.9) {
+                if (b.grounded && Math.abs(b.vx) < 0.3 && t > 60) return (hd[i] = 40), BIT_RIGHT | BIT_JUMP | BIT_JUMP_PRESS;
+                return BIT_RIGHT;
+              }
+              return 0;
+            }
+            if (t < tf * 120) return 0;
+            if (t < tf * 120 + 40) return BIT_RIGHT | BIT_JUMP | (t === Math.ceil(tf * 120) ? BIT_JUMP_PRESS : 0);
+            return b.cx < 12.5 ? BIT_RIGHT : 0;
+          }),
+        );
+      }
+      const nbIn = w.bodies[NB]!.y + H > 15;
+      const f0Out = w.bodies[0]!.y + H <= 13.01 && w.bodies[0]!.cx < 13;
+      if (w.props.balances[0]!.offset > 0.6 || !nbIn || !f0Out) continue;
+      poses++;
+      const p0 = w.save();
+      for (let d = -0.3; d <= 1.2001; d += 1 / 24) {
+        w.load(p0);
+        cases++;
+        const a0 = w.attempt;
+        const gN = mount("R");
+        const gF = seq(walk(12.5, { jump: "never", tol: 0.1 }), jumpTo(11.5), walk(11.5, { jump: "never", tol: 0.1 }));
+        const cN = { w, i: NB, t: 0 };
+        const cF = { w, i: 0, t: 0 };
+        const nStart = Math.max(0, Math.round(-d * 120));
+        const fStart = Math.max(0, Math.round(d * 120));
+        let bad = false;
+        for (let t = 0; t < sec(7); t++) {
+          w.step(
+            w.bodies.map((_, i) => {
+              if (i === NB && t >= nStart) {
+                if (gN.done?.(cN)) return 0;
+                const v = gN.step(cN);
+                cN.t++;
+                return v;
+              }
+              if (i === 0 && t >= fStart) {
+                if (gF.done?.(cF)) return 0;
+                const v = gF.step(cF);
+                cF.t++;
+                return v;
+              }
+              return 0;
+            }),
+          );
+          const pan = w.props.balances[0]!.right.collider;
+          for (const b of w.bodies) if (b.x + b.width > 13.05 && b.x < 15.95 && b.y > pan.y + 0.01) bad = true;
+        }
+        expect(w.attempt).toBe(a0);
+        if (bad) sealed++;
+      }
+    }
+    expect(poses).toBe(3);
+    expect(cases).toBe(111);
+    expect(sealed).toBe(0);
   });
 });
 

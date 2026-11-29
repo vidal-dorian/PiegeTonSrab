@@ -343,6 +343,87 @@ describe("seesaw and balance", () => {
     expect(b.right.collider.y).toBe(7);
     expect(w.bodies[1]!.y + H).toBeCloseTo(7, 3);
   });
+
+  it("a pan going up never passes up through its rider when a friend lands on his head", () => {
+    // Ruben (body 1) sinks pan r (x 13-14, step 2, fast); a heavy crate falls onto pan l and pan r
+    // rises with him. Friend 0 is dropped over Ruben's head from heights swept finely enough that
+    // he lands on it during the rise. He steps before Ruben: the pan used to rise by the gap over
+    // Ruben's head, the friend fell into part of it first, Ruben was carried only up to the friend's
+    // feet and left inside the pan, which went on up through him (Soutenance 2/3: Ruben sealed
+    // under the bridge; 48 of these 60 heights). Now the pan's pile is carried up before anyone's
+    // own move (world.ts carryRisingPiles), as on a freight lift: the friend lands on Ruben's head.
+    const rows = room(32, 16, (set) => {
+      set(8, 8, "p");
+      set(9, 8, "p");
+      set(13, 8, "q");
+      set(14, 8, "q");
+      set(8, 1, "c");
+      // A ledge for the friend (close enough that the rope leaves Ruben alone).
+      for (let x = 18; x <= 20; x++) set(x, 8, "#");
+    });
+    const legend: Record<string, ThingDef> = {
+      p: { kind: "pan", balance: "b", step: 2, travel: 2, speed: 20 },
+      q: { kind: "pan", balance: "b", step: 2, travel: 2, speed: 20 },
+      c: { kind: "crate", need: 9, weight: 4 },
+    };
+    let landed = 0;
+    for (let k = 0; k < 60; k++) {
+      const w = world(def(rows, legend), 2, 1);
+      w.placeBody(0, 18.5, 8 - H);
+      w.placeBody(1, 13.5, 8 - H);
+      const b = w.props.balances[0]!;
+      const pan = b.right.collider;
+      // Pan r down with Ruben, the crate still falling: drop the friend as pan r starts up.
+      let s = 0;
+      while (b.offset <= b.lo + 1e-9 || s < sec(0.3)) {
+        w.step([]);
+        if (++s > sec(3)) break;
+      }
+      w.placeBody(0, 13.4, pan.y - H - H - 0.03 - k * 0.04);
+      for (let t = 0; t < sec(1.5); t++) {
+        w.step([]);
+        const r = w.bodies[1]!;
+        // Over the pan's span, Ruben's feet are never under its top.
+        if (r.x + r.width > pan.x && r.x < pan.x + pan.w) expect(r.y + H).toBeLessThanOrEqual(pan.y + 1e-6);
+      }
+      expect(w.bodies[1]!.y + H).toBeCloseTo(pan.y, 3);
+      if (w.bodies[0]!.support?.kind === "collider" && w.bodies[0]!.y + H > 1) landed++;
+    }
+    expect(landed).toBe(60);
+  });
+
+  it("a pan going up never passes up through its rider when a friend walks off a ledge over his head", () => {
+    // The same balance; friend 0 stands on a ledge (x 15-17, top 6) with his toe over Ruben's span
+    // and walks left off it from a swept step while pan q rises with Ruben. Stepping before Ruben he
+    // dropped a little into the room the pan had counted over Ruben's head (up to his own feet):
+    // 23 of these 80 starts left Ruben inside the pan, which went on through him (the pile is now
+    // carried up before anyone's own move, as on a freight lift).
+    const rows = room(32, 16, (set) => {
+      set(8, 8, "p");
+      set(9, 8, "p");
+      set(13, 8, "q");
+      set(14, 8, "q");
+      set(8, 1, "c");
+      for (let x = 15; x <= 17; x++) set(x, 6, "#");
+    });
+    const legend: Record<string, ThingDef> = {
+      p: { kind: "pan", balance: "b", step: 2, travel: 2, speed: 20 },
+      q: { kind: "pan", balance: "b", step: 2, travel: 2, speed: 20 },
+      c: { kind: "crate", need: 9, weight: 4 },
+    };
+    for (let k = 0; k < 80; k++) {
+      const w = world(def(rows, legend), 2, 1);
+      w.placeBody(0, 15.6, 6 - H);
+      w.placeBody(1, 13.7, 8 - H);
+      const pan = w.props.balances[0]!.right.collider;
+      for (let t = 0; t < sec(3); t++) {
+        w.step([t >= k ? BIT_LEFT : 0, 0]);
+        const r = w.bodies[1]!;
+        if (r.x + r.width > pan.x && r.x < pan.x + pan.w) expect(r.y + H, `k ${k} t ${t}`).toBeLessThanOrEqual(pan.y + 1e-6);
+      }
+      expect(w.bodies[1]!.y + H).toBeCloseTo(pan.y, 3);
+    }
+  });
 });
 
 describe("platforms, switch blocks, fragile floors", () => {

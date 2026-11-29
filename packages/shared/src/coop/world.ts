@@ -185,6 +185,8 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
   private preDy: number[] = [];
   private preHead: number[] = [];
   private preCarrying = false;
+  /** The kinematic colliders whose piles carryRisingPiles carried up this step. */
+  private readonly preLifts: BoxCollider[] = [];
   /** Body centres when the step began, then before the rope's solve: where the rope's wraps sweep from. */
   private ropeX: number[] = [];
   private ropeY: number[] = [];
@@ -540,9 +542,16 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
    */
   private carryRisingPiles(): void {
     const n = this.bodies.length;
-    for (const m of this.props.movers) {
-      const lift = m.collider;
-      if (m.def.waits !== true || m.need === null || lift.dy >= 0) continue;
+    const lifts = this.preLifts;
+    lifts.length = 0;
+    for (const m of this.props.movers) if (m.def.waits === true && m.need !== null && m.collider.dy < 0) lifts.push(m.collider);
+    // The rising pad of a seesaw and the rising pan of a balance too: a body stepping before the
+    // pile (falling onto Ruben's head, or walking off a ledge onto it) went into the room the pan had
+    // counted over his head, Ruben was carried only up to that body's feet and left inside the pan,
+    // and it went on up through him (Soutenance 2/3: sealed under the bridge).
+    for (const s of this.props.seesaws) for (const c of [s.left, s.right]) if (c.dy < 0) lifts.push(c);
+    for (const b of this.props.balances) for (const c of [b.left.collider, b.right.collider]) if (c.dy < 0) lifts.push(c);
+    for (const lift of lifts) {
       const pile: number[] = [];
       for (const i of this.order) if (i < n && !this.inside[i] && !this.preCarried[i] && this.bodyChainOn(i, lift.id)) pile.push(i);
       if (pile.length === 0) continue;
@@ -928,6 +937,7 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     const k = carrier.node;
     if (k >= 0 && k < this.bodies.length && this.preCarried[k] === true) return [carrier.dx - this.preDx[k]!, carrier.dy - this.preDy[k]!];
     for (const m of this.props.movers) if (m.collider === carrier) return [0, 0];
+    if (this.preLifts.includes(carrier)) return [0, 0];
     return [carrier.dx, carrier.dy];
   }
 

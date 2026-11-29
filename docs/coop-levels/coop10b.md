@@ -122,6 +122,15 @@ a friend who crossed first hops back over Ruben.
   3-high room the risen project filled the room and shut the floor between the pans in. A friend
   whose rope neighbour is still in the pit cannot climb onto it (the rope is too short), so at 2
   players F0 gets out forward instead (recovery).
+- **A friend landing on Ruben's head as the bridge rises** (wave D3, the skeptic's finding): in the
+  pit, Ruben with a friend on his head counts 2 (`cap`), so F0 back on the project raises the stack
+  at 20 cells/s. The friend's landing on Ruben's head during the rise (the sign's advice, while F0
+  jumps back onto the project) used to leave Ruben inside the pan, which then rose through him: he
+  fell to the pit's floor (18) and the bridge closed over him at 13. The engine now carries a rising
+  pan's pile up before anyone's own move (below): the pan carries Ruben and
+  the friend up until the friend's head meets the crawl's ceiling (Ruben's feet 13.8, the friend's
+  12.9), and stops there. The friend walks off his head into the crawl (the 1-high crawl fits him),
+  pan r then carries only Ruben's 2 against 3 and comes up flush: the plan goes on.
 - Pan r counts a body in the air just over it (`hover`): hopping on the tied pan, or hanging from
   the rope over it, does not let the project lift it under him (without the option Ruben climbed out
   of the pit by hopping on the spot).
@@ -357,6 +366,15 @@ the crawl and under the seesaw). Before it, beat 2's order: « F0, monte sur le 
   skeptic's other proposal) does not hold Ruben: a 1-wide pit is hopped across in the 1-high crawl
   (airborne 0.06 s, 0.4 cells; the fully-on stretch of a 1-wide pan is 0.2).
 
+- Sealed under the risen bridge (wave D3, the skeptic's refutation of D2b): Ruben in pan r's pit with
+  a friend landing on his head while F0 jumped back onto the project ended under the bridge (seal
+  sweep 39 of 592 at 3 players; random play from the drop poses 7 / 12 / 12 of 1020 / 1020 / 720 at
+  3 / 4 / 5 players), escaped only by the same glitch in reverse (25 of 300): a restart in practice.
+  The cause was the engine (a rising pan tunnelled through a body pushed into it), so the fix is the
+  engine's, not the level's: the map, the pans' `stop` and `cap` and the sign are unchanged. The
+  level-only routes (a gap under the stopped pan shorter than a body, a stack that cannot raise the
+  pan) were not needed: the engine route left every other level's check identical.
+
 ## Engine and client changes (each with tests)
 
 - **Pan option `speed`** (levelFormat.ts, props.ts): the balance's speed in cells/s (default
@@ -406,12 +424,56 @@ the crawl and under the seesaw). Before it, beat 2's order: « F0, monte sur le 
   on the project; without the cap more than half do).
 - Only coop10b uses these options: every other level's behaviour and snapshot is unchanged
   (`check-coop-level --all`, `check-level --all`, the golden test).
+- **A rising pan or pad carries its pile up first** (wave D3; world.ts `carryRisingPiles`, `ownMove`,
+  `preLifts`): the pile on the rising pad of a seesaw or the rising pan of a balance (bodies standing
+  on it, directly or on bodies) goes up top first before anyone's own move, as the freight lift's
+  does since 5ad7b73 (La montée); stepBody then carries each of them only by what its support did on
+  top of that. Bodies step after the kinematic props, in index order: a friend over Ruben stepped
+  first and moved into the room the pan had counted over Ruben's head (falling onto it; or, at 4
+  players, walking off the crawl's floor edge over it), Ruben was carried only up to that friend's
+  feet and left inside the pan, airborne, and the pan then rose through him (it skips a box it
+  overlaps). The kin of 66f8011 (a need mover going up never leaves a body inside it) for seesaws and
+  balances. Every level's `check-coop-level --all` block (coop01-coop10c, coop05's balance and
+  seesaw, coop10a's lift included) and `check-level --all` are identical apart from ms timings. A
+  first try that only counted a falling body where its next fall takes it (in the pan's room) fixed
+  the landings but not the walk-off (2 of 80 in the second test below; the 4-player random-play
+  case). Tests: `coopProps.test.ts` (« a pan going up never passes up through its rider when a
+  friend lands on his head »: 60 drop heights, 48 through without the fix; « … when a friend walks
+  off a ledge over his head »: 80 start steps, 23 through without the fix), `coop10bJury.test.ts`
+  (« nobody sealed under the risen bridge »: the skeptic's 3-player seal sweep for F0 leaving at
+  1.4 s, 111 cases, 13 sealed without the fix, 0 now).
 
 ## Probes
 
 Scripts in the session scratchpad (`c10b/` for the first version, `c10b/fix/` for wave D2,
 `c10b/fix3/` for wave D2b; the skeptic's own in `waveD2/coop10b/v/p/`), run from `packages/shared`
 with `npx tsx <probe> <worktree root>`:
+
+- Wave D3 (`waveD3/repair/probes/`, outputs in `waveD3/repair/out/`; the second skeptic's
+  `seal.mts`, `rndseal.mts`, `sealesc.mts`, `stack.mts`, `tunnel.mts`, `hang.mts`, `under.mts` and
+  the first skeptic's probes, re-run on the fixed tree): `seal.mts` (Ruben and his neighbour in the
+  pit, the neighbour onto Ruben's head while F0 jumps back onto the project d s later): someone
+  sealed under pan r 0 of 592 / 259 / 296 at 3 / 4 / 5 players (39 / 0 / 0 before). `rndseal.mts`
+  (random play from every « F0 leaves too early » drop pose, 20 s + 5 s idle): someone under pan r
+  0 of 1320 / 1020 / 1020 / 780 runs at 2 / 3 / 4 / 5 players (0 / 7 / 12 / 12 of 1320 / 1020 /
+  1020 / 720 still under it at the end before; at 5 players one more drop pose now), 0 deaths. `sealesc.mts` is moot: its pose is no longer sealed (Ruben stands on
+  pan r at 13.8 with the neighbour on his head under the crawl's ceiling, F0 on the project).
+  `sealend.mts` (new): from every end pose of `seal.mts` with Ruben still in the pit, everyone but
+  F0 holding → (hopping when blocked) has Ruben out or across in 586 of 586 at 3 players (the
+  neighbour walks off his head into the crawl, the bridge comes up); random play 22 % of 10 x 20 s
+  runs; at 5 players the probe's F0 never gets back onto the project (the bridge stays dropped,
+  offset 0.5, Ruben and F3 in the pit): random play gets Ruben out in 45 %, the crowded-pit way
+  out below (« everyone out forward ») applies. That 5-player pose is the same on db2b434 (random
+  play 42 % there), so the fix neither made nor changed it. The first skeptic's probes give the same
+  output as on db2b434, line for line: `crowd3` (drops 0 / 8 / 8 at 3, 0 / 2 / 2 at 4, 0 / 0 / 0
+  at 5 players for a pause of 0 / 0.5 / 1 s), `nbstep`, `jam`, `tower3`, `escape` (2-player
+  poses), `lock2`, `crowd2`, `sc` (the 4 shortcuts fail at 2-5 players, every recovery finishes,
+  same times), `pitrec`, `shot` (the timed press: 77 cases per size, 0 deaths, no failed retry,
+  longest link 5.40-5.42) and `rnd` (random play from every checkpoint, 300 runs each, then 30 s
+  idle: 0 deaths, no link resting past 5.5, the question home; still moving 0 / 0 / 56 / 0 of
+  2100 / 2100 / 2400 / 2400 at 2 / 3 / 4 / 5 players, all the known wall bob with a friend hanging in
+  Ruben's shaft under the desk's lip, as before). `trace.mts` and `rndtrace.mts` print the two
+  tunnelling steps (a landing; a friend walking off the crawl's floor edge over Ruben at 4 players).
 
 - Wave D2b, the skeptic's probes on the new tree: `crowd3.mts` (everyone holds → behind Ruben, F0
   staying on the project, 72 timings per row): drops 0 / 8 / 8 at 3 players (Ruben pausing 0 / 0.5 /
