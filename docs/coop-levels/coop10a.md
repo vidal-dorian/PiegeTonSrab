@@ -257,8 +257,18 @@ under his feet).
   abreast have no room. The way out is for the one beside the shaft to step off into the corridor:
   the lift goes back down and he drops in again onto a head. If that one is Ruben, two friends stand
   on the floor and he has no column left (nobody can carry him): one of them climbs onto the other
-  column first, as below, or a restart (R held). Random keys on the lift reach it in 6 of 1440 runs
-  (Probes); a team riding still never does.
+  column first, then Ruben drops in. The last skeptic (integration, 2026-11-29) found no single move
+  that frees it, but that sequence works: 6 of 6 when the one over the edge is a friend, and 15/18,
+  14/18, 8/24 and 16/24 tries for the four Ruben stalls, each failure landing back in the same stall
+  so the team just tries again; a restart (R held) is the last resort, not the only one. Random keys
+  on the lift reach it in 6 of 1440 runs (Probes); a team riding still never does.
+- **An eager step-off sinks the lift.** If the top friend walks or jumps into the jury's room before
+  the lift reaches the top, the lift's load drops and, part way, it goes back down with the other
+  riders (it waits for a lighter load only at the top, so nobody is left under its slab). Seen in up
+  to 14 of 16 walking cases and 15 of 16 jumping cases at 4-5 players (last skeptic, `early.ts`).
+  Not a soft-lock: 90 s idle tails give 0 deaths and 0 endless motion in 384 cases, and beat 5's
+  haul from the room then finishes in 16 of 16 cases at every size, about 7-9 s later. The one
+  moving case is the friend in the room sliding back to its lip over about 25 s, then at rest.
 - **Friends left behind in the pit, Ruben hauled back out.** If the team hauls Ruben back out of the
   pit after he broke the hatch, a friend can then drop in before him, and Ruben dropping onto a
   friend in the 2-wide pit slides off into the free column only if there is one. Not seen in random

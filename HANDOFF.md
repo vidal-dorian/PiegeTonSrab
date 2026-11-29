@@ -1372,6 +1372,102 @@ the wave):
   - Both branches are local only (plus git bundles in the session scratchpad); the container is
     ephemeral.
 
+M5 wave D2, the finale (2026-11-29; three lanes rebased on `bcb7088`, each designed, criticised, fixed
+and put through a last skeptic, then integrated on `worktree-wf_0e3b9941-bf8-17`):
+
+- coop10a « Soutenance 1/3 · La montée »: **in** (`b105589`, `ab18051`, `0e5b07c`, `542733c`, `d2a8359`,
+  `ce829b7`, `410c294` from `worktree-wf_d51aafcc-c6f-2`, cherry-picked as is). The stairwell up to the
+  jury's room: a muret and the stairwell's gap with a trust fall (towers and trains of hauls), a
+  footbridge under repair that holds one friend at a time and gives under Ruben (he is hauled out of
+  the dip), then the turnaround: the freight lift's hatch is a fragile floor that only Ruben breaks.
+  He drops onto the lift first, the friends drop onto his head, the lift (need W) carries the whole
+  team up, and they haul each other into the jury's room, Ruben last. It ends with « le trou de
+  mémoire », a catch pit (kill line 23 under the rim) where a friend falls in to fetch the key.
+  - Engine (coop only): `fragile.heavy` (props.ts `heaviestOn`: only the heaviest body's own weight
+    counts); a mover with a `need` going up never leaves a body inside it (world.ts `landingRoom`);
+    a lift with `need` + `waits` going up rises only as far as its riders can follow, carries its
+    whole pile up highest first (`carryRisingPiles`, `ownMove`), slides a rider over its edge back over
+    it with guide rails (`guideRiders`, `PROPS.liftGuideSpeed` 1.5 cells/s), and waits for a lighter
+    load only at the top (props.ts `moveKinematic`; coop06's horizontal tray unchanged). Client: the
+    heavy hatch has its own frames (a kettlebell marked "2", never the stress frame; thingLayout.ts,
+    thingViews.ts). rope.ts and coopController.ts untouched; every other level's bot run identical.
+  - Accepted (sheet "Accepted"): a 3-tower in the stairwell's gap instead of at the rim (3-5
+    players; the same idea, slower); any drop order onto the lift; the lift starting a little early
+    while the last friend is in the air over it; Ruben must be wholly on the hatch to break it.
+  - Open, from the last skeptic (not refuted): three side by side on the lift's floor stop it under
+    the corridor's ceiling (6 of 1440 random runs at the lift; a friend steps off and drops in again,
+    6 of 6; with Ruben the one over the edge, a friend climbs onto the other column, then Ruben drops
+    in, 8-16 of 18-24 tries each, a failure lands back in the same stall); an eager top friend who
+    steps into the room before the lift reaches the top sinks it with the others (up to 15 of 16 at
+    4-5 players; they come back up with the next haul, 7-9 s later, 0 deaths, 0 endless motion);
+    wall bobs, the known rope defect: 4 of 1280 random runs over beats 1-5 still move at 45 s, all at
+    5 players, each ended by a single move; beat 6 seed 31 at 5 players (two friends hanging in the
+    hatch's hole after random keys walked the team back down, 1 of 40); "friends left behind in the
+    pit" if the team hauls Ruben back out after he broke the hatch (not seen in random play). Bot
+    times 31.8 / 36.6 / 39.6 / 44.7 s, 10 shortcuts, 4 recoveries.
+- coop10c « Soutenance 3/3 · La démo »: **in** (`8b2635f`, `5ee29ad`, `fbfcdc8`, `84f53a1`, `d2be1bc`
+  from `worktree-wf_0e3b9941-bf8-3`; conflicts with coop10a in `levelFormat.ts` (terminal and fragile
+  types side by side: both kept), `levelList.ts` and `levels/solutions.ts` (coop10a then coop10c)).
+  Ruben's revenge and the campaign's end: La BU's airlock (no wall behind it now), Les Partiels'
+  staircase on one countdown, Le Prompt's power plate, a 7-deep, 8-wide floored pit, then the jury's
+  terminal where Ruben prompts and, for once, it works (« Bravo Ruben, ça, c'est un bon prompt. »);
+  the trap question's grille stays open (`keepOn`), the key is on the jury's desk. No deadly hazard
+  at all. Winning it shows « Semestre validé ! », the campaign's recap.
+  - Engine and client: terminal `rubenOnly` (only Ruben's prompt, not inverted; a friend's is refused
+    with the jury's line) and `keepOn` (once on, a press that would turn it off is refused; event
+    `refused: true`); shared `campaign.ts`, a per-room log of each cleared level and each player's raw
+    per-player totals, summed by name, carried by every `coopCleared` (also the card resent on a
+    reconnect), so the recap is the same on every screen across a reload or a late join; the finale's
+    recap card (`campaignRecap.ts`, `coopCleared.ts showFinale`, compact title list at 1280x720);
+    `CoopTitle.count` gone again. rope.ts, world.ts and coopController.ts untouched; the shared diff
+    adds no Math call.
+  - Accepted (sheet "Accepted"): a hit then towers or a haul at the staircase (Les Partiels' accepted
+    route); anyone may hit the airlock's switch; a friend at the jury's terminal before the plate is
+    full is refused, then the right way.
+  - Open, from the last skeptic (not refuted, low): the pit's left-wall bob in the crossed order (a
+    slack friend between Ruben's anchor and the pit), about 1 run in 1600, no worse than coop08 on
+    the same probe, and the same at every depth (the engine, "Wall bob"); paced x3 43.3 / 44.3 /
+    45.8 / 47.3 s, under the rules' 45 s at 2-3 players; transient overstretches while playing (6.90,
+    6.01; coop07 and coop08 reach 6.30 / 6.20 on the same probe), gone about 1 s after everyone stops;
+    the recap lives as long as the room. Bot times 14.5 / 14.7 / 15.2 / 15.7 s, 6 shortcuts, 5
+    recoveries.
+- coop10b « Soutenance 2/3 · Les questions du jury »: **left out** (refuted by its last skeptic,
+  medium). Its commits stay on `worktree-wf_d51aafcc-c6f-3` (`bf1d459` .. `db2b434`, rebased on
+  `bcb7088`). Its repair of the first skeptic's soft-lock (two bodies on the bridge; pan `stop` 0.5
+  and `cap` 2) worked, but opened a new trap: **Ruben can end up sealed under the risen bridge.** The
+  stop leaves a 1.2-high row under the resting pan r (Ruben is 0.9 tall), and the cap lets the pan
+  rise at 20 cells/s with Ruben plus a friend on his head; when that friend lands on Ruben's head as
+  F0 lands back on the project (the sign's « Grimpez sur sa tête ! » plus the sheet's own recovery
+  at 3-5 players, at the same moment), Ruben is pushed airborne for one step, the rising pan passes up
+  through him and the bridge closes over him. Scripted: 39 of 592 at 3 players; random play from the
+  designer's drop poses 7 / 12 / 12 of 1020 / 1020 / 720 at 3 / 4 / 5 players; the only way out is the
+  same tunnelling in reverse (25 of 300 random runs), so in practice a restart for a mistake players
+  will make, which the rules forbid. Suggested fixes: make the gap under the stopped pan shorter than
+  a body (fill or raise the pit's bottom row), or keep a stack from making the pan rise; the root
+  cause is a fast pan not pushing an airborne body it meets. Everything else checked out (bot times
+  11.2 / 14.1 / 15.9 / 17.9 s, race unchanged). Without it the campaign goes from « Niveau 10 ·
+  Soutenance 1/3 » to « Niveau 11 · Soutenance 3/3 »: the numbering skips the second part until it is
+  registered between them.
+- `COOP_PROTOCOL_VERSION` is 12: the coop10c lane's campaign log commit already bumped it 11 -> 12
+  (a `coopCleared` field), and the same bump covers the level list change. `docs/coop-levels.md`: both
+  levels in the level table, `fragile.heavy` and the waiting lift going up in the things table, and
+  "What the designers of the finale returned (M5 wave D2)". Sheets: coop10a "Accepted" gains the eager
+  step-off and the skeptic's numbers for the three-abreast recovery; coop10c "Open" the numbering.
+- Checks: `npm test` 932 / 932 in 63 files; typecheck; build; `check-coop-level --all` all good (every
+  level at 2-5 players; the shortcuts and recoveries run in `npm test`); `check-level --all` identical to `bcb7088` but for ms timings
+  (race mode unchanged). Bot times (2 / 3 / 4 / 5 players), every other level unchanged: coop01 25.4 /
+  26.0 / 27.2 / 28.4 s, coop02 14.5 / 25.6 / 30.7 / 35.9 s, coop03 16.2 / 17.9 / 19.2 / 21.9 s, coop04
+  20.9 / 22.8 / 24.1 / 26.8 s, coop05 15.7 / 17.5 / 20.2 / 23.5 s, coop06 22.6 / 33.0 / 38.1 / 47.4 s,
+  coop07 12.9 / 16.2 / 19.0 / 22.2 s, coop08 10.9 / 12.7 / 14.2 / 15.7 s, coop09 23.8 / 26.4 / 29.2 /
+  31.4 s, coop10a 31.8 / 36.6 / 39.6 / 44.7 s, coop10c 14.5 / 14.7 / 15.2 / 15.7 s.
+- Browser (server 2655, Vite 5655): dev-route screenshots of coop10a and coop10c at 2 and 5 players;
+  an online co-op game with 3 contexts (lobby, join by link and by a lower-case code, intro skipped),
+  level 1 won by replaying the bot's per-tick inputs through each player's own connection, then the
+  host picked « Les Partiels » (its first online run), « La montée » and « La démo » from the level
+  list, each won by the same replay: the same level, names and bodies on the 3 screens (authority
+  traces identical on every shared tick), and « Semestre validé ! » with the same recap on all 3
+  screens after La démo. No console errors.
+
 Status at the end of M4 (2026-11-26):
 
 - Done: step B is wired into the online screen (opt-in, `?predict=1`; step A stays the default because the

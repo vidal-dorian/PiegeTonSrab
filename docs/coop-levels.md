@@ -90,10 +90,10 @@ Units are cells and seconds. A body is 0.8 wide and 0.9 high.
 | `crate` | Its cells give its size (1x1 box, 1x2 PC tower, 3x1 server rack...). Moves only when a row of grounded players pressing towards it has a total strength of at least `need` (friend 1, Ruben 2), at 2.2 cells/s; never pushes anyone. Weighs `weight` (default: its need). Falls; can be stood on; stays on a head it falls on. Back home when it leaves the level or touches `~`. Stopped by `|`. |
 | `seesaw` | One row, odd width ≥ 3: two pads around a fixed middle cap. The heavier side goes down (0.75 below level, the other side 0.75 above); equal weights bring it back level. A fall of 1.5 or more onto the raised side snaps it and throws whoever stands on the other side up by 1.4 x fall x falling weight / launched weight, at most 8. The rope still holds the thrown friend (plan the targets within rope reach). |
 | `pan` | Two pans with the same `balance` id: the heavier drops `step` (1) cell per unit of weight difference, at most `travel` (2), at 2.5 cells/s. Weight counters are drawn on them. The rising pad or pan of a seesaw or balance never goes through anyone: it stops (and the other side with it) where what stands on it meets a ceiling, or under a body or crate landing on it. |
-| `mover` | A one-way platform (jump through from below) moving between its cells and +(dx, dy): on the clock (`period` s for a return trip, `phase`), or while `link` is on, or while it carries `need` (at `speed`, 2.5 cells/s). `arc: { px, py, degrees, period }` swings it like a lamp from a pivot cell. `waits` (with a link or a need): off but still carrying something, or with a body just above it (feet at most 4 above its top, over its span), it stays where it is and goes back once empty (Le RU's tray). `alone` (with a need): it counts the own weight of the heaviest body standing right on it (a friend 1, Ruben 2), and only while that body is there by itself: nothing when another body stands inside it, stands on its head, or is over the mover 0.5 to 4 above its top (on a lip over it, or in the air); a toe beside it does not count, and that body only counts with at most a corner correction (0.25) of it past a side (a Ruben half over the floor beside it is not riding it). So `need: 2` is Ruben by himself, never a tower or a crowd of friends (Le RU's dumbwaiter lift). A mover with a link nothing sets stays put: a one-way floor (Le RU's grille). A mover with a `need` never drags a rider's rope past its stop: it takes the link of a body standing on it (directly or not) at most `PROPS.moverRopeGive` (0.05) past the stop, so the stop then hauls the friend at the other end, waits there while he follows, and goes back while the link is further past it (something else stretched it). Movers without a need are unchanged (Le RU's lift). |
+| `mover` | A one-way platform (jump through from below) moving between its cells and +(dx, dy): on the clock (`period` s for a return trip, `phase`), or while `link` is on, or while it carries `need` (at `speed`, 2.5 cells/s). `arc: { px, py, degrees, period }` swings it like a lamp from a pivot cell. `waits` (with a link or a need): off but still carrying something, or with a body just above it (feet at most 4 above its top, over its span), it stays where it is and goes back once empty (Le RU's tray). `alone` (with a need): it counts the own weight of the heaviest body standing right on it (a friend 1, Ruben 2), and only while that body is there by itself: nothing when another body stands inside it, stands on its head, or is over the mover 0.5 to 4 above its top (on a lip over it, or in the air); a toe beside it does not count, and that body only counts with at most a corner correction (0.25) of it past a side (a Ruben half over the floor beside it is not riding it). So `need: 2` is Ruben by himself, never a tower or a crowd of friends (Le RU's dumbwaiter lift). A mover with a link nothing sets stays put: a one-way floor (Le RU's grille). A mover with a `need` never drags a rider's rope past its stop: it takes the link of a body standing on it (directly or not) at most `PROPS.moverRopeGive` (0.05) past the stop, so the stop then hauls the friend at the other end, waits there while he follows, and goes back while the link is further past it (something else stretched it). Movers without a need are unchanged (Le RU's lift). A mover with a `need` going up (dy < 0) never leaves a body inside it: it stops under a body landing on it (in the air, falling over its span). With `waits` as well (Soutenance 1/3's freight lift) it also rises only as far as what stands on it can follow, carries its whole pile up with it (highest first, world.ts `carryRisingPiles`), slides a lone rider over its edge whose head a ceiling beside the shaft stops back over it at `PROPS.liftGuideSpeed` (1.5 cells/s, its guide rails, `guideRiders`), and waits for a lighter load only at the top: part way, with a rider gone off it, it goes back down unless a body it does not carry is over it. Three side by side on a 2-wide lift do not fit: one is over its edge and the rails cannot slide him past his neighbour, so it stops. |
 | `switch` + `shelf` | Hitting the switch from below swaps the active shelf group (A at the start). A shelf cell turns solid only once nobody is in it (`spareHeads`: nor within 0.5 over a head, so it never appears on a head and a climber whose own shelf went a moment before his jump, within the coyote time, still goes up through it and lands on it; La BU's staircase). |
 | `terminal` | ↓ in front of it sets `link` on (or off). When Ruben uses it, it does the opposite and Claude answers something absurd (`reply`: the level's own answer to Ruben). Terminals with the same `together` act only if all are used within 1 s. `power`: it answers only while that link is on (a plate of that link held, or a terminal that set it); a press without power does nothing and Claude says so (Le Prompt's heavy plate). `rubenOnly`: only Ruben's prompt, not inverted; a friend's is refused (the jury's terminal). `keepOn`: once its link is on, a press that would turn it off is refused (Soutenance 3/3's trap question). ↓ works in the air, and a body touching two stacked terminals types the upper one; a terminal right over another is drawn standing on its monitor. |
-| `fragile` | Breaks under a weight of 2 or more (Ruben, or two friends), back at the restart. |
+| `fragile` | Breaks under a weight of 2 or more (Ruben, or two friends), back at the restart. `heavy`: it counts only the own weight of the heaviest body standing right on it and wholly on it (a friend 1, Ruben 2), not what that body carries or holds on the rope, nor how many stand on it: Ruben breaks it, with or without friends on his head; two friends, a friend tower or a friend holding Ruben on the rope never do. Drawn with a kettlebell marked "2", and it never shows the stress frame (Soutenance 1/3's hatch over the freight lift). |
 | `spikes` | `dir` up/down/left/right: a deadly strip 0.45 deep at the base of their cell. |
 | `wall` | Terrain present only for some team sizes (with `players`). |
 | `grip` | A non-slip floor's end: solid terrain like `#` (the rope wraps it); put on a floor's last cell, an idle anchor's slide never takes him off it (it stops with 0.1 of his feet on the cell); up to there he slides as on any floor, so a slide that sets a friend down still does. Walking off is unchanged. Drawn as an orange striped band on top. Put it where an idle team could stand with somebody hanging over that end (Le Labo Réseau's lip). Not a thing: no collider, nothing switches it. |
@@ -233,6 +233,70 @@ closed and accepted, deadly moments, Ruben's moment, communication moment.
 | 7 | La BU | [coop07.md](coop-levels/coop07.md) |
 | 8 | Le Prompt | [coop08.md](coop-levels/coop08.md) |
 | 9 | Les Partiels | [coop09.md](coop-levels/coop09.md) |
+| 10a | Soutenance 1/3 · La montée | [coop10a.md](coop-levels/coop10a.md) |
+| 10c | Soutenance 3/3 · La démo | [coop10c.md](coop-levels/coop10c.md) |
+
+### What the designers of the finale returned (M5 wave D2, 2026-11-29)
+
+The finale was planned in three parts. Soutenance 1/3 (coop10a) and 3/3 (coop10c) are in; 2/3
+(coop10b, « Les questions du jury ») was refuted by its last skeptic and stays on its branch (see
+HANDOFF "M5 wave D2"), so the campaign goes from La montée straight to La démo.
+
+**Soutenance 1/3 · La montée (coop10a), second fix stage.** Every point of the skeptic was
+reproduced; the main stall is fixed, one rarer one is accepted and written up in the sheet.
+
+- **The freight lift stalled with the whole team on it: fixed** (world.ts). With two riders side by
+  side and a third straddling both heads, the riders' rule gave room 0 (the straddler's feet stopped
+  the one under them, as he does not stand on him). Letting the lift rise with the usual bottom-up
+  step order then carried that rider into the straddler's feet and the lift went up through him.
+  Now `nodeRoom` ignores bodies the same lift carries, and `carryRisingPiles` carries every body on
+  the lift up right after it moves, highest first; `stepBody` and `carryLateRiders` carry each body
+  only by its support's own move (`ownMove`). Only movers with `need` and `waits` going up do this.
+- **A rider over the lift's edge stuck under the corridor's ceiling: fixed with guide rails.** At 5
+  players the last friend hops onto a column that tops out 0.6 over the corridor's floor; landing
+  over the edge stopped the lift 0.5 up for good in 22 of 112 hops. `guideRiders` slides him back
+  over the lift at 1.5 cells/s, then it goes on: 0 of 112.
+- **A lift stopped part way could not be boarded again: fixed** (props.ts `moveKinematic`). Whoever
+  stepped off part way stood under its slab for good. A lift going up that waits now holds a
+  lighter load only at the top; part way it goes back down. coop06's horizontal tray is unchanged.
+- **Three side by side on the lift's floor: accepted** (sheet, "Accepted"). A body can walk onto the
+  lift while its floor is level with the corridor; three abreast do not fit and the rails cannot
+  slide the one over the edge. A friend there steps off and drops in again; with Ruben there, a
+  friend climbs onto the other column, then Ruben drops in (the last skeptic: 8-16 of 18-24 tries
+  each, a failure lands back in the same stall). 6 of 1440 random runs at the lift.
+- **Wall bobs: the known rope defect** (HANDOFF "Wall bob"), not fixable here: 4 of 1280 random runs
+  over beats 1-5 still move at 45 s, all at 5 players (two bodies hanging at both holes' faces, or
+  Ruben at the dip's face); a single move by one body ends each. Natural poses (paused hauls, idle
+  tails) show none.
+
+Last skeptic (not refuted): 0 stalls in drops, straddles, mid-shaft cuts and 2352 cuts into the
+ascent; 0 deaths and 0 endless motion in 408 idle tails. One behaviour change it pointed out: a top
+friend who steps or jumps into the jury's room before the lift reaches the top sinks it with the
+others (it no longer waits part way); they come back up with the next haul, 7-9 s later, never a
+soft-lock (sheet, "Accepted").
+
+**Soutenance 3/3 · La démo (coop10c), fix stage.** Two of the skeptic's three defects are fixed, the
+third is the engine's wall bob, measured and documented.
+
+- **A link resting at 5.70 after a friend shut the trap question's grille again: fixed with
+  `keepOn`** (a new terminal option): once its link is on, a press that would turn it off is refused
+  (`refused: true`, Claude answers with the jury's line « Désolé, je n'écoute que Ruben. C'est sa
+  soutenance. »). The twin terminal went. This is now a rule above: prefer a grille that never shuts
+  again once open.
+- **Ruben bobbing for ever at the pit's left wall (4 players): not fixed, the engine.** The crossed
+  order (a friend between Ruben's anchor and the pit with a slack link) holds Ruben against a
+  friend's side. The same poses placed by hand bob at the old depth too, and in a plain room at
+  every depth; in the natural order nothing moves. Random play: about 1 run in 1600, no worse than
+  coop08 on the same probe.
+- **An airlock bob with a link at 5.45: fixed** by removing the wall that shut behind the switch:
+  the team spawns in the airlock and nothing shuts between tied bodies (rule above).
+- Also: the finale's recap card uses a compact list of titles at 1280x720; the campaign's recap
+  comes from the server's log of raw per-player totals (shared `campaign.ts`), the same on every
+  screen and across a reload or a late join.
+
+Last skeptic (not refuted, low): 0 deaths in 6000 random runs, no resting link past 5.5 (worst
+5.45), 3 endless pit bobs (the engine's), the countdown forgiving the friends from -0.35 s to
++0.25 s around Ruben, a lone jump out of the pit 0 of 441, the whole team out of the pit in 4.5-7.6 s.
 
 ### What the designers of Le RU and Le Prompt returned (M5 wave C, 2026-11-28)
 

@@ -411,4 +411,6 @@ Scripts in `waveD2/coop10c/probes/` in the session's scratchpad (`lib.mts` and):
   coop08). Engine (HANDOFF, "Wall bob"); no change of depth avoids it. It is the third part of a finale whose two other
   parts carry the rope and the weights; a richer jury room is the integrator's call.
 - The recap lives as long as the room: a server restart, or a room that empties, loses it.
-- In the level list the finale is « Niveau 10 » until coop10a and coop10b are registered before it.
+- In the level list the finale is « Niveau 11 · Soutenance 3/3 », right after « Niveau 10 · Soutenance
+  1/3 »: coop10b (Soutenance 2/3) was left out at the wave D2 integration (HANDOFF "M5 wave D2"), so
+  the numbering skips the second part until it is registered between them.
