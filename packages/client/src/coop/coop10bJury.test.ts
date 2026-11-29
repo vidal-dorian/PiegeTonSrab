@@ -12,7 +12,7 @@
  *   everything comes to rest.
  */
 import { describe, expect, it } from "vitest";
-import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
+import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_DT, CoopWorld, coopLevelProblems, parseCoopLevel, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
 import { roleOf, runSolution, type CoopSolution, type Phase } from "@game/shared/coop/bots";
 import { coop10b } from "../../../shared/src/coop/levels/coop10b";
 import { recoveries, solution } from "../../../shared/src/coop/levels/coop10b.solution";
@@ -77,6 +77,39 @@ describe("pan options", () => {
     };
     expect(ticks({})).toBeGreaterThanOrEqual(sec(0.75)); // 2 cells at PROPS.panSpeed 2.5
     expect(ticks({ speed: 20 })).toBeLessThanOrEqual(sec(0.15));
+  });
+});
+
+describe("seesaw `sink`", () => {
+  /** A closed 16 x 10 room, floor top 8; seesaw w on row 8 (x 6-8) in a 1-deep trench, sink and travel given. */
+  function trench(sink: number | undefined, travel = 0.2): CoopWorld {
+    const g: string[][] = Array.from({ length: 10 }, (_, y) => Array.from({ length: 16 }, (_, x) => (y === 0 || y >= 9 || x === 0 || x === 15 || (y === 8 && (x < 6 || x > 8)) ? "#" : ".")));
+    g[7]![2] = "S";
+    g[8]![6] = g[8]![7] = g[8]![8] = "w";
+    const def: CoopLevelDef = { id: "t", name: "t", rows: g.map((r) => r.join("")), legend: { w: { kind: "seesaw", travel, ...(sink === undefined ? {} : { sink }) } } };
+    return new CoopWorld(parseCoopLevel(def, 2), [0, 1].map((i) => ({ name: `P${i}`, isRuben: i === 1 })));
+  }
+
+  it("the plank rests `sink` under its row's top and tilts `travel` around that", () => {
+    const w = trench(0.45);
+    const s = w.props.seesaws[0]!;
+    expect(s.left.y).toBeCloseTo(8.45);
+    expect(s.right.y).toBeCloseTo(8.45);
+    expect(s.cap.y).toBeCloseTo(8.45);
+    w.placeBody(1, 6.1, 8.45 - H); // Ruben on the left pad
+    w.placeBody(0, 2.5, 8 - H);
+    for (let k = 0; k < sec(1.5); k++) w.step([]);
+    expect(s.left.y).toBeCloseTo(8.65);
+    expect(s.right.y).toBeCloseTo(8.25);
+    expect(w.bodies[1]!.y + H).toBeCloseTo(8.65);
+    // Without it the plank rests on the row's top.
+    expect(trench(undefined).props.seesaws[0]!.left.y).toBe(8);
+  });
+
+  it("a sink outside [0, 1) is a format problem", () => {
+    const def = (sink: number): CoopLevelDef => ({ ...coop10b, legend: { ...coop10b.legend, w: { kind: "seesaw", travel: 0.2, sink } } });
+    expect(coopLevelProblems(def(0.45), 2).join(" ")).not.toMatch(/sink/);
+    expect(coopLevelProblems(def(1), 2).join(" ")).toMatch(/sink must be in \[0, 1\)/);
   });
 });
 

@@ -208,17 +208,18 @@ function catapulte(n: number): Phase[] {
 }
 
 /** The end: Ruben hauls his neighbour up, the two of them the next one, ... F0 last; everyone through the door. */
-function hisse(n: number): Phase[] {
-  const order = line(n);
+function hisse(n: number, order: Role[] = line(n)): Phase[] {
   const phases: Phase[] = [];
   for (let j = 1; j < order.length; j++) {
     const h = order[j]!;
     const up = order.slice(0, j);
     const d: Phase["do"] = { [h]: hold(1) };
-    // The ones up walk left (the last one up, h's neighbour, hauls); the next ones follow to the mouth.
+    // The ones up walk left (h's neighbour in the chain hauls); the next ones follow to the mouth.
     up.forEach((r, k) => (d[r] = walk(12.8 - 0.85 * (j - 1 - k), never)));
     order.slice(j + 1).forEach((r, k) => (d[r] = walk(MOUTH - 0.85 * (k + 1), never)));
-    phases.push({ name: `4. ${up[up.length - 1]} hauls ${h} up onto the desk`, do: d, until: cond.all(cond.standsAbove(h, 9), (w) => body(w, h).cx < 19.9), timeout: 12 });
+    const i = roleIndex(h, n);
+    const hauler = up.find((r) => Math.abs(roleIndex(r, n) - i) === 1) ?? up[up.length - 1]!;
+    phases.push({ name: `4. ${hauler} hauls ${h} up onto the desk`, do: d, until: cond.all(cond.standsAbove(h, 9), (w) => body(w, h).cx < 20.3), timeout: 12 });
   }
   phases.push({ name: "4. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 });
   return phases;
@@ -397,7 +398,75 @@ function regroup(n: number): Phase {
   return { name: "the friends line up again behind the project", do: d, until: cond.all(...fs.map((f, k) => cond.near(f, 10.5 - 0.85 * k, 0.2))), timeout: 10 };
 }
 
+/**
+ * The question with the roles swapped: Ruben's neighbour, ahead of him in the crawl, walks onto pad A,
+ * Ruben takes the mouth and jumps into the switch, the neighbour flies onto the desk and takes the key,
+ * then he hauls Ruben up, and the others after them.
+ */
+function catapulteInverse(n: number): Phase[] {
+  const order = line(n);
+  const nb = order[1]!;
+  const queue: Role[] = [nb, "R", ...order.slice(2)];
+  const moveUp: Phase["do"] = { [nb]: walk(PAD_A, { drop: true, jump: "never", tol: 0.15 }) };
+  queue.slice(1).forEach((r, k) => (moveUp[r] = go(() => spot(k), 0.2)));
+  return [
+    { name: `${nb} walks out of the mouth onto pad A, Ruben behind him takes the mouth`, do: moveUp, until: cond.all(cond.near(nb, PAD_A, 0.25), (w) => feet(w, nb) > 13.55, ...queue.slice(1).map((r, k) => cond.near(r, spot(k), 0.2))), timeout: 12 },
+    { name: `« Vas-y ! »: Ruben jumps into the switch, the question falls, ${nb} flies onto the desk`, do: { R: jumpUp(), [nb]: fly(LANDING) }, until: cond.all(cond.standsAbove(nb, 9), (w) => body(w, nb).cx < 19.9), timeout: 6 },
+    { name: `${nb} picks up the key`, do: { [nb]: walk(KEY, never) }, until: cond.keyTaken, timeout: 4 },
+    ...hisse(n, queue),
+  ];
+}
+
 export const recoveries: Record<string, CoopSolution> = {
+  /**
+   * Beat 2 out of order: Ruben's neighbour hops over him and crosses pan r alone (1 against the
+   * project's 2: the bridge holds a friend), then Ruben steps on it with nobody on the project and
+   * drops with it into the pit. At 2 players the neighbour, beyond the pit, walks on and hauls him out
+   * of it forward (the rope pattern of the first levels; accepted, see the sheet); from 3 players F0
+   * walks onto the project and the pan brings Ruben back up. Either way the neighbour is now ahead
+   * of Ruben in the crawl: he takes pad A and Ruben jumps into the switch (the question throws the
+   * neighbour; accepted, see the sheet).
+   */
+  "a friend crosses before Ruben (at 2 players Ruben then drops into the pit)": (n) => {
+    const order = line(n);
+    const nb = order[1]!;
+    if (n === 2) {
+      return [
+        ...pousse(n),
+        { name: "F0 hops over Ruben to the floor between the pans", do: { F0: hopOver(BETWEEN), R: hold(-1) }, until: cond.near("F0", BETWEEN, 0.3), timeout: 6 },
+        { name: "F0 crosses pan r alone (the bridge holds a friend) into the crawl", do: { F0: go(() => 16.6), R: go(() => 12.1) }, until: cond.all(cond.near("F0", 16.6, 0.2), cond.near("R", 12.1, 0.3)), timeout: 8 },
+        { name: "Ruben walks onto pan r, nobody on the project: it drops with him into the pit", do: { R: walk(14.5, { ...never, tol: 0.2 }) }, until: (w) => feet(w, "R") > 16.5, timeout: 6 },
+        { name: "F0 walks on and hauls Ruben out of the pit forward", do: { F0: hold(1), R: hold(1) }, until: rubenAcross, timeout: 8 },
+        ...catapulteInverse(n),
+      ];
+    }
+    // From 3 players, F0 on the project as planned: nb hops over Ruben and crosses first. Ruben
+    // follows him past pan r into the crawl's 2-high stretch (x 16-18), the next one in the chain
+    // steps onto pan r behind him (at 3 players F0 himself, off the project), and nb hops back over
+    // Ruben: the queue is in chain order again, Ruben at the front, and the plan goes on.
+    const third = order[2]!; // nb's other neighbour (F0 at 3 players)
+    const middle = order.slice(3, -1); // between third and F0 (5 players: F1)
+    const close: Phase["do"] = { R: go(() => 12.6, 0.1), [nb]: go((w) => Math.min(16.4, body(w, third).cx + 5.3), 0.1) };
+    if (n >= 4) close[third] = go(() => 11.1, 0.1);
+    middle.forEach((r, k) => (close[r] = go(() => 10.25 - 0.85 * k, 0.12)));
+    const past: Phase["do"] = { R: go(() => 16.5, 0.08), [nb]: go((w) => Math.min(17.6, body(w, "R").cx + LEASH), 0.1) };
+    const onPan: Phase["do"] = { R: go(() => 17.55, 0.1), [nb]: go((w) => Math.min(18.5, body(w, third).cx + 5.0), 0.1), [third]: go(() => 15.0, 0.12) };
+    middle.forEach((r) => (onPan[r] = go(() => 12.5, 0.12)));
+    return [
+      ...pousse(n),
+      ...traverse(n).slice(0, 2),
+      { name: `${nb} hops over Ruben to the floor between the pans`, do: { [nb]: hopOver(BETWEEN) }, until: cond.near(nb, BETWEEN, 0.3), timeout: 6 },
+      { name: `${nb} crosses pan r first (the bridge holds), the others close up`, do: close, until: cond.all(cond.near("R", 12.6, 0.15), (w) => body(w, nb).cx > 15.95, ...(n >= 4 ? [(w: CoopWorld) => body(w, third).cx > 10.9 && body(w, third).grounded] : [])), timeout: 10 },
+      { name: `Ruben follows ${nb} past pan r`, do: past, until: cond.all(cond.near("R", 16.5, 0.12), (w) => body(w, nb).cx > 17.2), timeout: 8 },
+      { name: `${third} steps onto pan r behind Ruben, ${nb} moves on`, do: onPan, until: cond.all(cond.near("R", 17.55, 0.15), cond.near(nb, 18.5, 0.2), cond.near(third, 15.0, 0.2)), timeout: 10 },
+      { name: `${nb} hops back over Ruben: Ruben at the front again`, do: { [nb]: hopOver(16.6) }, until: cond.all(cond.near(nb, 16.6, 0.3), (w) => body(w, nb).cx < body(w, "R").cx), timeout: 6 },
+      train(n, false),
+      ...catapulte(n),
+      ...hisse(n),
+    ];
+  },
+
+
   /**
    * Beat 2, Ruben too early: he walks onto pan r before anyone stands on the project; it ties him and
    * drops into its pit (4 deep, no way out alone), and pan l, level again, lifts the project back to

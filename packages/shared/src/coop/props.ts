@@ -213,6 +213,14 @@ export interface BalanceState {
   /** Pans that also weigh the bodies in the air just above them (ThingDef pan `hover`). */
   hoverL: boolean;
   hoverR: boolean;
+  /**
+   * `hover` pans: the weight of what straddles the edge of the pan (or of what it carries) and a
+   * floor flush with it, and the part of it that stands on the pan's side (counted in loadL/R).
+   */
+  edgeL: number;
+  edgeR: number;
+  edgeInL: number;
+  edgeInR: number;
 }
 
 export interface MoverState {
@@ -483,6 +491,10 @@ export class CoopProps {
         speed: Math.max(l.def.speed ?? PROPS.panSpeed, r.def.speed ?? PROPS.panSpeed),
         hoverL: l.def.hover === true,
         hoverR: r.def.hover === true,
+        edgeL: 0,
+        edgeR: 0,
+        edgeInL: 0,
+        edgeInR: 0,
       });
     }
     this.latches = this.latchLinks.map(() => false);
@@ -520,6 +532,7 @@ export class CoopProps {
       b.offset = 0;
       b.loadL = 0;
       b.loadR = 0;
+      b.edgeL = b.edgeR = b.edgeInL = b.edgeInR = 0;
     }
     for (const m of this.movers) {
       m.p = 0;
@@ -576,7 +589,18 @@ export class CoopProps {
       if (s.snap !== 0 && s.t === s.snap) s.snap = 0;
     }
     for (const b of this.balances) {
-      const target = clamp(b.step * (b.loadL - b.loadR), -b.travel, b.travel);
+      let target = clamp(b.step * (b.loadL - b.loadR), -b.travel, b.travel);
+      // `hover` pans: something straddling the edge of a pan (or of what it carries) and a floor
+      // flush with it stands on one or the other. When counting it and not counting it would move
+      // the balance opposite ways (or one way and not at all), the balance holds where it is: moving
+      // would hand that weight to the floor and then back, a swap every step, for ever (a dither).
+      if (b.edgeL > 0 || b.edgeR > 0) {
+        const l0 = b.loadL - b.edgeInL;
+        const r0 = b.loadR - b.edgeInR;
+        const none = clamp(b.step * (l0 - r0), -b.travel, b.travel);
+        const all = clamp(b.step * (l0 + b.edgeL - r0 - b.edgeR), -b.travel, b.travel);
+        if (Math.sign(none - b.offset) !== Math.sign(all - b.offset)) target = b.offset;
+      }
       let offset = approach(b.offset, target, b.speed * COOP_DT);
       // Offset up: the right pan rises; down: the left one does.
       const rise = Math.abs(offset - b.offset);
@@ -646,6 +670,68 @@ export class CoopProps {
       if (feet <= c.y + EPS && feet >= c.y - PROPS.moverWaitReach) w += host.weightOf(i);
     }
     return w;
+  }
+
+  /**
+   * What straddles the edge of the pan or of a collider in the stack it carries (a crate, a body)
+   * and a floor flush with that top: terrain, or a collider outside the stack. Bodies and crates,
+   * grounded, each with what it carries. Returns [its weight, the part of it in the pan's load].
+   */
+  private edgeWeight(host: PropsHost, pan: BoxCollider): [number, number] {
+    const nb = host.bodies.length;
+    const onPan = new Set<number>(host.standersOn(pan.id));
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const c of host.colliders) {
+        if (c.off || c.node < 0 || !onPan.has(c.node)) continue;
+        for (const m of host.standersOn(c.id)) if (!onPan.has(m)) onPan.add(m), (grew = true);
+      }
+    }
+    const tops: BoxCollider[] = [pan];
+    for (const c of host.colliders) if (!c.off && c.node >= 0 && onPan.has(c.node)) tops.push(c);
+    const grid = this.level.terrain;
+    let all = 0;
+    let counted = 0;
+    const nodes = nb + this.crates.length;
+    for (let node = 0; node < nodes; node++) {
+      let x: number, y: number, w: number, h: number;
+      if (node < nb) {
+        if (host.isInside(node) || !host.isGrounded(node)) continue;
+        const b = host.bodies[node]!;
+        [x, y, w, h] = [b.x, b.y, b.width, b.height];
+      } else {
+        const c = this.crates[node - nb]!;
+        if (c.support === null) continue;
+        [x, y, w, h] = [c.collider.x, c.collider.y, c.collider.w, c.collider.h];
+      }
+      const feet = y + h;
+      const top = tops.find((t) => t.node !== node && Math.abs(feet - t.y) <= CONTACT_PROBE && x < t.x + t.w - EPS && x + w > t.x + EPS);
+      if (!top) continue;
+      // Part of it beyond that top, over a floor at the same height.
+      let floor = false;
+      const row = Math.round(feet);
+      if (Math.abs(feet - row) <= CONTACT_PROBE) {
+        const [x0, x1] = cellSpan(x, w);
+        for (let cx = x0; cx <= x1 && !floor; cx++) {
+          if (cx + 1 > top.x + EPS && cx < top.x + top.w - EPS) continue;
+          floor = isSolidCell(grid, cx, row);
+        }
+      }
+      if (!floor) {
+        for (const c of host.colliders) {
+          if (c.off || c === top || c.node === node || (c.node >= 0 && onPan.has(c.node)) || tops.includes(c)) continue;
+          if (Math.abs(feet - c.y) <= CONTACT_PROBE && x < c.x + c.w - EPS && x + w > c.x + EPS) {
+            floor = true;
+            break;
+          }
+        }
+      }
+      if (!floor) continue;
+      const wt = host.weightOf(node);
+      all += wt;
+      if (onPan.has(node)) counted += wt;
+    }
+    return [all, counted];
   }
 
   /** Put every kinematic collider where its state says, recording the move in dx/dy. */
@@ -855,6 +941,8 @@ export class CoopProps {
     for (const b of this.balances) {
       b.loadL = host.loadOn(b.left.collider.id) + (b.hoverL ? this.hoverWeight(host, b.left.collider) : 0);
       b.loadR = host.loadOn(b.right.collider.id) + (b.hoverR ? this.hoverWeight(host, b.right.collider) : 0);
+      [b.edgeL, b.edgeInL] = b.hoverL ? this.edgeWeight(host, b.left.collider) : [0, 0];
+      [b.edgeR, b.edgeInR] = b.hoverR ? this.edgeWeight(host, b.right.collider) : [0, 0];
     }
     for (const m of this.movers) m.load = m.def.alone === true ? loneWeightOn(host, m.collider) : host.loadOn(m.collider.id);
 
@@ -1145,7 +1233,10 @@ export class CoopProps {
     for (const p of this.plates) out.push(p.hold, p.active ? 1 : 0, p.load);
     for (const g of this.gates) out.push(g.open ? 1 : 0, g.blocked ? 1 : 0, g.anim);
     for (const s of this.seesaws) out.push(s.t, s.snap, s.loadL, s.loadR);
-    for (const b of this.balances) out.push(b.offset, b.loadL, b.loadR);
+    for (const b of this.balances) {
+      out.push(b.offset, b.loadL, b.loadR);
+      if (b.hoverL || b.hoverR) out.push(b.edgeL, b.edgeR, b.edgeInL, b.edgeInR);
+    }
     for (const m of this.movers) out.push(m.p, m.load);
     for (const s of this.shelves) out.push(s.solid ? 1 : 0);
     for (const t of this.terminals) out.push(t.usedAt, t.usedBy);
@@ -1191,6 +1282,12 @@ export class CoopProps {
       b.offset = next();
       b.loadL = next();
       b.loadR = next();
+      if (b.hoverL || b.hoverR) {
+        b.edgeL = next();
+        b.edgeR = next();
+        b.edgeInL = next();
+        b.edgeInR = next();
+      }
     }
     for (const m of this.movers) {
       m.p = next();
