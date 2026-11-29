@@ -113,6 +113,61 @@ describe("seesaw `sink`", () => {
   });
 });
 
+describe("pan option `hover`: a straddled edge holds the balance", () => {
+  /**
+   * A closed 24 x 14 room, floor top 8. Pan l (x 8) is in the floor, pan r (x 11-12) at the bottom
+   * of a 4-deep pit; a 1x1 crate of weight 2 on pan l sinks it and raises pan r flush with the floor.
+   */
+  function edgeRoom(hover: boolean): CoopWorld {
+    const g: string[][] = Array.from({ length: 14 }, (_, y) => Array.from({ length: 24 }, (_, x) => (y === 0 || y >= 13 || x === 0 || x === 23 || (y >= 8 && !((x === 8 || x === 11 || x === 12) && y <= 12)) ? "#" : ".")));
+    g[7]![2] = "S";
+    g[8]![8] = "l";
+    g[12]![11] = g[12]![12] = "r";
+    for (let y = 9; y <= 11; y++) g[y]![11] = g[y]![12] = ".";
+    for (let y = 9; y <= 12; y++) g[y]![8] = ".";
+    g[8]![8] = "l";
+    g[7]![8] = "c";
+    const def: CoopLevelDef = {
+      id: "t",
+      name: "t",
+      rows: g.map((r) => r.join("")),
+      legend: {
+        l: { kind: "pan", balance: "b", step: 4, travel: 4, speed: 20, hover },
+        r: { kind: "pan", balance: "b", step: 4, travel: 4, speed: 20, hover },
+        c: { kind: "crate", need: 9, weight: 2 },
+      },
+    };
+    return new CoopWorld(parseCoopLevel(def, 3), [0, 1, 2].map((i) => ({ name: `P${i}`, isRuben: i === 2 })));
+  }
+
+  /** Friend A on pan r, friend B with 0.25 of him over its right edge (on the floor beyond): the offsets seen in the last 2 of 4 s. */
+  function straddle(hover: boolean): { min: number; max: number } {
+    const w = edgeRoom(hover);
+    w.placeBody(2, 3.5, 8 - H); // Ruben far away on the floor
+    for (let k = 0; k < sec(1); k++) w.step([]);
+    const b = w.props.balances[0]!;
+    expect(b.offset).toBe(4); // the crate down, pan r flush
+    w.placeBody(0, 11.6, 8 - H);
+    w.placeBody(1, 13.15, 8 - H);
+    let min = 4;
+    let max = 0;
+    for (let k = 0; k < sec(4); k++) {
+      w.step([]);
+      if (k >= sec(2)) {
+        min = Math.min(min, b.offset);
+        max = Math.max(max, b.offset);
+      }
+    }
+    return { min, max };
+  }
+
+  it("with it the balance rests; without it it swaps the straddler's weight every step for ever", () => {
+    expect(straddle(true)).toEqual({ min: 4, max: 4 });
+    const bare = straddle(false);
+    expect(bare.max - bare.min).toBeGreaterThan(0.1);
+  });
+});
+
 /** The world after running `phases` up to (not including) the first whose name starts with `upTo`, or to the end if `upTo` is null. */
 function after(n: number, phases: Phase[], upTo: string | null): CoopWorld {
   const k = upTo === null ? phases.length : phases.findIndex((p) => p.name.startsWith(upTo));
@@ -230,7 +285,7 @@ describe("coop10b: the question", () => {
       expect(shots, `n=${n}`).toBe(1);
       expect(moved, `n=${n}: still moving 7-9 s after the miss`).toBeLessThan(0.05);
       expect(landed - top, `n=${n}: the question's bounce`).toBeLessThan(2);
-      expect(w.deaths ?? 0).toBe(0);
+      expect(w.attempt, `n=${n}: nobody died`).toBe(1);
     }
   });
 });

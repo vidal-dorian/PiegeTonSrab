@@ -10,21 +10,25 @@
  *    its pit flush with the floor: a bridge.
  * 2. « Et Ruben, il passe comment ? »: Ruben weighs the project's 2. Alone on pan r he ties it and
  *    pan r drops back 4 under him; with a friend on the project (3 against 2) the bridge holds him.
- *    Over pan r the room is 2 high only at x 13, then the crawl (x 14-18) is 1 high: nobody hops over
- *    the pan. Pan r is `hover` (a body in the air just over it still weighs on it, so hopping on it
- *    or hanging from the rope over it does not let the project raise it) and fast (`speed` 20: no
- *    moment to run across it while it sinks). F0, the far end of the chain, stands on the project;
- *    Ruben crosses first, the others follow in chain order, F0 last: the queue in the crawl is the
- *    chain, Ruben at the front.
+ *    Over pan r the crawl is 1 high (nobody hops over the pan, nor out of its pit). Both pans are
+ *    `hover` (a body in the air just over a pan still weighs on it, so hopping on pan r or in the
+ *    notch does not let the balance move; and something straddling a pan's edge and the floor holds
+ *    the balance instead of dithering) and pan r is fast (`speed` 20: no moment to run across it
+ *    while it sinks). F0, the far end of the chain, stands on the project; Ruben crosses first, the
+ *    others follow in chain order, F0 last: the queue in the crawl is the chain, Ruben at the front.
+ *    The crawl is 2 high over x 16-18, where a friend who crossed first hops back over Ruben.
  * 3. « Ça vole haut, votre projet ? » (x 19-22): Ruben walks out of the mouth (x 19, 1 high, the
- *    switch k over it) and drops onto pad A (x 20; the pillar x 21 over the seesaw's middle stops
- *    him there). His neighbour takes the mouth and jumps into k: the shelf h goes, the heavy
- *    question c (need 6) falls 6 onto pad B (x 22, in its own shaft) and throws Ruben up the shaft
- *    over A. The rope to the queue caps the flight (feet 8.3, the desk's top is 9); Ruben steers
- *    left onto the jury's desk, by the key. The question weighs 6 so that Ruben, falling back after
- *    a miss, lifts it under 2: no endless seesaw, and no second shot (restart). Then Ruben hauls
- *    his neighbour up the shaft, the two of them the next one, F0 last, and everyone goes through
- *    the door at the desk's far end.
+ *    switch k over it) and steps down 0.45 onto pad A (x 20; the seesaw `sink`s 0.45 under its row,
+ *    travel 0.2; the pillar x 21 over its middle stops him there). He cannot walk back up into the
+ *    1-high mouth, and on pad A his head is over the mouth's floor: his neighbour, in the mouth, is
+ *    blocked beside him and never overhangs his shaft. « Vas-y ! »: the neighbour jumps into k, the
+ *    shelf h goes, the heavy question c (need 6, weight 10) falls onto pad B (x 22, in its own shaft)
+ *    and throws Ruben up the shaft over A. The rope to the neighbour caps the flight (feet 7.9-8.4,
+ *    the desk's top is 9); Ruben, holding left, lands on the jury's desk by the key. The question
+ *    weighs 10 so that Ruben, falling back after a miss, bounces it 1.5 at most: no endless seesaw,
+ *    and one question only (a miss means a restart). Raised, pad A is 0.25 under the mouth's floor:
+ *    Ruben hauls his neighbour out of the mouth and up the shaft, the two of them the next one, F0
+ *    last, and everyone goes through the door at the desk's far end.
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -60,11 +64,12 @@ export const coop10b: CoopLevelDef = {
   legend: {
     // 1. The project: Ruben pushes it alone onto pan l (2 against nothing: pan r rises 4).
     p: { kind: "crate", need: 2, weight: 2, label: "Projet" },
-    // 2. The jury's balance: the heavier side goes the whole way (4). Pan r counts a body in the air
-    //    just over it and moves fast.
+    // 2. The jury's balance: the heavier side goes the whole way (4). Both pans count a body in the
+    //    air just over them and hold at a straddled edge; pan r moves fast.
     l: { kind: "pan", balance: "jury", step: 4, travel: 4, hover: true },
     r: { kind: "pan", balance: "jury", step: 4, travel: 4, speed: 20, hover: true },
-    // 3. The question on its shelf, released by the switch above the mouth; the seesaw under it.
+    // 3. The question on its shelf, released by the switch above the mouth; the seesaw under it, its
+    //    plank 0.45 under its row (pad A level 13.45, Ruben on it 13.65, raised 13.25).
     k: { kind: "switch" },
     h: { kind: "shelf", group: "A" },
     c: { kind: "crate", need: 6, weight: 10 },
@@ -82,7 +87,7 @@ export const coop10b: CoopLevelDef = {
     // 3. Over the pit; by the mouth (under the crawl); under the seesaw.
     { x: 15.5, y: 1.6, text: "Question 3 : ça vole haut ?" },
     { x: 19.6, y: 6.6, text: "Une seule question !" },
-    { x: 16.0, y: 14.5, text: "Au bout : saute dans le bloc" },
-    { x: 19.0, y: 17.2, text: "Ruben : pas de saut, tire à gauche" },
+    { x: 16.0, y: 14.9, text: "Au bout : saute dans le bloc\nquand Ruben dit « Vas-y ! »\npuis ne bouge plus" },
+    { x: 19.0, y: 17.2, text: "Ruben : pas de saut, tiens ←" },
   ],
 };

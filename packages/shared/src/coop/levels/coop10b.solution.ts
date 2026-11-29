@@ -1,5 +1,6 @@
 /**
- * Bot solution of "Soutenance 2/3 · Les questions du jury" (coop10b.ts) (draft).
+ * Bot solution of "Soutenance 2/3 · Les questions du jury" (coop10b.ts): the plan at 2-5 players,
+ * the shortcuts that must fail and the recoveries that must finish (docs/coop-levels/coop10b.md).
  */
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RESTART, BIT_RIGHT } from "../inputBits";
 import { cond, enter, friends, hold, mount, roleIndex, seq, standsOn, walk, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
@@ -17,7 +18,7 @@ const projetDown = (w: CoopWorld) => projet(w).x > 10.99 && w.props.balances[0]!
 /** The chain, Ruben's end first: Ruben, his neighbour ... F0 (the order of the queue in the room). */
 const line = (n: number): Role[] => ["R", ...[...friends(n)].reverse()];
 
-/** Low rooms where a body may jump (the start room and the room after pan r); never in pan r's crawl or the mouth. */
+/** Where a walking bot may hop over a blocker: the start room only (never over pan r, in the crawl or in the mouth, under the switch). */
 function mayJump(x: number): boolean {
   return x < 12.95;
 }
@@ -110,10 +111,10 @@ function jumpUp(): Goal {
 /** Beat 1-2: the project's place on pan l (x 11), the floor cell between the pans (x 12). */
 const ON_PROJET = 11.5;
 const BETWEEN = 12.5;
-/** The crawl after pan r (x 15-16, 1 high, floor top 13); the mouth (x 17, switch above); pad A (x 18). */
+/** The crawl after pan r (x 16-18, floor top 13, 2 high); the mouth (x 19, 1 high, switch above); pad A (x 20, 0.45 lower). */
 const MOUTH = 19.5;
 const PAD_A = 20.5;
-/** The jury's desk (top 9, x 8-17): where Ruben lands, the key (x 16), the door (x 9). */
+/** The jury's desk (top 9, x 8-19): where Ruben lands, the key (x 18), the door (x 9). */
 const LANDING = 19.0;
 const KEY = 18.5;
 /** The leash: a body ahead keeps within this of its rope neighbour behind (along the floor). */
