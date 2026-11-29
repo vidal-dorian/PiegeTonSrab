@@ -208,9 +208,11 @@ export interface BalanceState {
   offset: number;
   loadL: number;
   loadR: number;
-  /** Pans whose balance holds still while a body is in the air just above them (ThingDef pan `waits`). */
-  waitsL: boolean;
-  waitsR: boolean;
+  /** Cells/s (ThingDef pan `speed`, else PROPS.panSpeed). */
+  speed: number;
+  /** Pans that also weigh the bodies in the air just above them (ThingDef pan `hover`). */
+  hoverL: boolean;
+  hoverR: boolean;
 }
 
 export interface MoverState {
@@ -477,8 +479,9 @@ export class CoopProps {
         offset: 0,
         loadL: 0,
         loadR: 0,
-        waitsL: l.def.waits === true,
-        waitsR: r.def.waits === true,
+        speed: Math.max(l.def.speed ?? PROPS.panSpeed, r.def.speed ?? PROPS.panSpeed),
+        hoverL: l.def.hover === true,
+        hoverR: r.def.hover === true,
       });
     }
     this.latches = this.latchLinks.map(() => false);
@@ -572,11 +575,8 @@ export class CoopProps {
       if (s.snap !== 0 && s.t === s.snap) s.snap = 0;
     }
     for (const b of this.balances) {
-      // `waits`: a body in the air just over such a pan (a rider hopping on it, one hauled off it)
-      // weighs nothing yet; the balance holds still until he lands or is gone.
-      if ((b.waitsL && this.airborneAbove(host, b.left.collider)) || (b.waitsR && this.airborneAbove(host, b.right.collider))) continue;
       const target = clamp(b.step * (b.loadL - b.loadR), -b.travel, b.travel);
-      let offset = approach(b.offset, target, PROPS.panSpeed * COOP_DT);
+      let offset = approach(b.offset, target, b.speed * COOP_DT);
       // Offset up: the right pan rises; down: the left one does.
       const rise = Math.abs(offset - b.offset);
       if (rise > 0) {
@@ -635,15 +635,16 @@ export class CoopProps {
     return false;
   }
 
-  /** A body in the air (not inside the door) over the collider's span, its feet at most `moverWaitReach` above its top. */
-  private airborneAbove(host: PropsHost, c: BoxCollider): boolean {
+  /** Weight of the bodies in the air (not inside the door) over the collider's span, feet at most `moverWaitReach` above its top. */
+  private hoverWeight(host: PropsHost, c: BoxCollider): number {
+    let w = 0;
     for (let i = 0; i < host.bodies.length; i++) {
       const b = host.bodies[i]!;
       if (host.isInside(i) || host.isGrounded(i) || b.x >= c.x + c.w || b.x + b.width <= c.x) continue;
       const feet = b.y + b.height;
-      if (feet <= c.y + EPS && feet >= c.y - PROPS.moverWaitReach) return true;
+      if (feet <= c.y + EPS && feet >= c.y - PROPS.moverWaitReach) w += host.weightOf(i);
     }
-    return false;
+    return w;
   }
 
   /** Put every kinematic collider where its state says, recording the move in dx/dy. */
@@ -851,8 +852,8 @@ export class CoopProps {
       s.loadR = host.loadOn(s.right.id);
     }
     for (const b of this.balances) {
-      b.loadL = host.loadOn(b.left.collider.id);
-      b.loadR = host.loadOn(b.right.collider.id);
+      b.loadL = host.loadOn(b.left.collider.id) + (b.hoverL ? this.hoverWeight(host, b.left.collider) : 0);
+      b.loadR = host.loadOn(b.right.collider.id) + (b.hoverR ? this.hoverWeight(host, b.right.collider) : 0);
     }
     for (const m of this.movers) m.load = m.def.alone === true ? loneWeightOn(host, m.collider) : host.loadOn(m.collider.id);
 
