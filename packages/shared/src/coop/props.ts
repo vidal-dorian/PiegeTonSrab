@@ -295,6 +295,12 @@ export interface PropsHost {
    */
   liftRoom(id: number, want: number): number;
   /**
+   * How far a mover can rise, at most `want`: it stops under a body landing on it (in the air and
+   * falling, over its span) and, with `riders`, rises only as far as what stands on it can follow
+   * (as for liftRoom). Bodies standing on something else, or hanging still, do not stop it.
+   */
+  landingRoom(id: number, want: number, riders: boolean): number;
+  /**
    * The rope's say on a move (dx, dy) of the collider with this id, from the links after the last
    * step with one end carried by it (a body standing on it, directly or not) and the other not:
    * `room`, the share of the move that takes none of them further than PROPS.moverRopeGive past
@@ -592,6 +598,17 @@ export class CoopProps {
       // further past it. A kinematic drag froze a friend held against a wall, the rope stretched 27 %
       // past its stop for ever (Le RU's lintel lock).
       if (m.need !== null && len > 0) p = m.p + this.ropeStep(host, m, p - m.p, rate);
+      // Going up, a mover moved by weight stops under a body landing on it, and one that `waits` (for
+      // its riders) also rises only as far as what stands on it can follow. Rising into a falling
+      // body, or under a rider whose head a friend's feet stopped, put that body's feet under its
+      // one-way top, and it fell through into the pocket under the freight lift (La montée). Other
+      // movers still leave a rider who cannot follow (Le RU's lift going on from under Ruben pinned
+      // under the corridor's ceiling, Le Prompt's platform dropping him into the dip).
+      const rise = -(d.dy ?? 0) * (p - m.p);
+      if (m.need !== null && rise > 0) {
+        const room = host.landingRoom(m.collider.id, rise, d.waits === true);
+        if (room < rise) p = m.p + ((p - m.p) * room) / rise;
+      }
       m.p = p;
     }
     this.placeKinematic(host.levelTick);
@@ -1318,16 +1335,6 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /**
- * A mover with `alone`: the own weight of the heaviest body standing right on it (a friend 1, Ruben
- * COOP.rubenMass), and nothing when that body is over its edge (more than a corner correction past
- * a side) or not there by itself: another body stands inside it
- * (Ruben landed on a friend), stands on it, or is over the mover's span with its feet between
- * PROPS.aloneClear and PROPS.moverWaitReach above its top, standing or in the air (on the lip of
- * the well over the lift, jumping off that body's head, about to land on it). Bodies beside it (a
- * toe on the mover, at its level) do not count. A need of 2 is then Ruben by himself, with nobody
- * over him.
- */
-/**
  * A `heavy` fragile floor's load: the own weight of the heaviest body standing right on it (a
  * friend 1, Ruben 2), whatever it carries or holds on the rope, and only a body standing wholly
  * on it: one with a foot on the floor beside it would stay up when it gives, and the hole would
@@ -1345,6 +1352,16 @@ function heaviestOn(host: PropsHost, c: BoxCollider): number {
   return most;
 }
 
+/**
+ * A mover with `alone`: the own weight of the heaviest body standing right on it (a friend 1, Ruben
+ * COOP.rubenMass), and nothing when that body is over its edge (more than a corner correction past
+ * a side) or not there by itself: another body stands inside it
+ * (Ruben landed on a friend), stands on it, or is over the mover's span with its feet between
+ * PROPS.aloneClear and PROPS.moverWaitReach above its top, standing or in the air (on the lip of
+ * the well over the lift, jumping off that body's head, about to land on it). Bodies beside it (a
+ * toe on the mover, at its level) do not count. A need of 2 is then Ruben by himself, with nobody
+ * over him.
+ */
 function loneWeightOn(host: PropsHost, c: BoxCollider): number {
   const n = host.bodies.length;
   const on = host.standersOn(c.id).filter((node) => node < n && !host.isInside(node));

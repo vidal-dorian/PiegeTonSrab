@@ -358,6 +358,35 @@ describe("platforms, switch blocks, fragile floors", () => {
     expect(w.bodies[0]!.x).toBeCloseTo(14.6, 2);
   });
 
+  it("a lift going up never lets a body landing on it through: it stops under it and carries it", () => {
+    // A 4-wide lift (top 11) over the floor (top 12): the 0.6 pocket under it is shorter than a
+    // body. Friend 0 stands on its left half and starts it (need 1); friend 1 drops onto its right
+    // half from heights swept finely enough that some landings start a step within the lift's rise
+    // of its top. The lift used to rise into those, and the body fell through into the pocket.
+    // (A rider who cannot follow it is La montée's test: coop10aMontee.test.ts.)
+    const rows = room(20, 14, (set) => {
+      for (let x = 8; x <= 11; x++) set(x, 11, "P");
+    });
+    const legend: Record<string, ThingDef> = { P: { kind: "mover", need: 1, dy: -6, speed: 3, waits: true } };
+    let landed = 0;
+    for (let k = 0; k < 60; k++) {
+      const w = world(def(rows, legend), 2);
+      stand(w, 0, 8.1, 11);
+      w.placeBody(1, 10.6, 11 - H - 0.2 - k * 0.0137);
+      const lift = w.props.movers[0]!.collider;
+      for (let s = 0; s < sec(1.5); s++) {
+        w.step([]);
+        const b = w.bodies[1]!;
+        // Never inside the lift's slab from above: its feet stay at or over the top.
+        if (b.x + b.width > lift.x && b.x < lift.x + lift.w) expect(b.y + H).toBeLessThanOrEqual(lift.y + 1e-6);
+      }
+      expect(w.props.movers[0]!.p).toBeGreaterThan(0.3);
+      expect(w.bodies[1]!.y + H).toBeCloseTo(lift.y, 3);
+      if (w.bodies[1]!.support?.kind === "collider") landed++;
+    }
+    expect(landed).toBe(60);
+  });
+
   it("hitting a switch block from below swaps the A and B shelves; a shelf turns solid only once free", () => {
     // Switch at (10, 6); A shelf at x 14-16 on row 7; B cells at x 12-13 on row 9 (just above the floor).
     const rows = room(32, 12, (set) => {

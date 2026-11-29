@@ -380,6 +380,30 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     return Math.max(0, room);
   }
 
+  landingRoom(id: number, want: number, riders: boolean): number {
+    const lift = this.colliderById(id);
+    if (!lift || lift.off) return want;
+    let room = want;
+    for (const c of this.colliders) {
+      if (room <= 0) break;
+      if (c.node < 0 || c.off) continue;
+      const s = this.supportOf(c.node);
+      if (s && s.kind === "collider" && s.id === id) {
+        if (riders) room = Math.min(room, this.nodeRoom(c.node, room, 1));
+        continue;
+      }
+      // A body in the air, falling, just above it: about to land on it.
+      if (c.node >= this.bodies.length) continue;
+      const b = this.bodies[c.node]!;
+      if (b.grounded || b.vy <= 0) continue;
+      if (!spansOverlap(c.x, c.w, lift.x, lift.w) || boxesOverlap(c.x, c.y, c.w, c.h, lift)) continue;
+      const gap = lift.y - (c.y + c.h);
+      if (gap < -EPS || gap >= room) continue;
+      room = Math.max(0, gap);
+    }
+    return Math.max(0, room);
+  }
+
   moverRope(id: number, dx: number, dy: number, out: MoverRope): void {
     out.room = Number.POSITIVE_INFINITY;
     out.over = 0;
