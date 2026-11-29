@@ -69,7 +69,10 @@ export type ThingDef =
    * (PROPS.panSpeed; set on either pan, the faster wins). `hover`: a body in the air over that pan,
    * its feet at most PROPS.moverWaitReach above it, still weighs on it (with what it carries).
    * Without it a pan rises under a rider who hops on it or hangs from the rope above it (he weighs
-   * nothing in the air), so a rider tied with the other pan climbs out by hopping on the spot.
+   * nothing in the air), so a rider tied with the other pan climbs out by hopping on the spot. And
+   * something straddling the edge of a `hover` pan (or of what it carries) and a floor flush with
+   * it holds the balance where it is when counting it and not counting it would move the balance
+   * opposite ways; without that the balance hands its weight to the floor and back every step.
    */
   | { kind: "pan"; balance: string; travel?: number; step?: number; speed?: number; hover?: boolean; players?: PlayersSpec }
   /**
