@@ -243,6 +243,11 @@ export interface BalanceRig {
   /** Where the beam is hung from (the ceiling above its middle). */
   hangX: number;
   hangTop: number;
+  /**
+   * False when terrain stands between the beam and both pans (pans set in a floor, under a ceiling:
+   * Les questions du jury): then only the pans are drawn, no beam and no ropes through the walls.
+   */
+  open: boolean;
 }
 
 /** Rope from each wheel down to the ring above its pan, cells under the pan's top. */
@@ -260,7 +265,14 @@ export function balanceRig(level: Level, left: CoopThing, right: CoopThing, trav
   for (let x = Math.floor(leftX); x <= Math.floor(rightX); x++) ceiling = Math.max(ceiling, ceilingAbove(level, x, highest));
   const beamY = Math.max(ceiling + 0.45, Math.min(highest - 2.1, highest - PAN_BRIDLE - 0.4));
   const hangX = (leftX + rightX) / 2;
-  return { beamY, leftX, rightX, hangX, hangTop: ceilingAbove(level, Math.floor(hangX), beamY) };
+  // Closed only when terrain cuts both ropes (La Salle's pulley runs one rope down a shaft beside a wall).
+  const blocked = (pan: CoopThing) => {
+    const x = Math.floor(pan.x + pan.w / 2);
+    for (let row = Math.floor(beamY); row < pan.y; row++) if (isSolidCell(level, x, row)) return true;
+    return false;
+  };
+  const open = !(blocked(left) && blocked(right));
+  return { beamY, leftX, rightX, hangX, hangTop: ceilingAbove(level, Math.floor(hangX), beamY), open };
 }
 
 // --- Cells ----------------------------------------------------------------------------------------

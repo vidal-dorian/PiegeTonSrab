@@ -80,14 +80,14 @@ export const coop10b: CoopLevelDef = {
     { x: 4.6, y: 8.5, text: "Question 1 :" },
     { x: 4.6, y: 9.3, text: "il pèse combien, votre projet ?" },
     { x: 6.5, y: 14.5, text: "Ruben pousse comme deux" },
-    // 2. Over the crawl, and under pan r's pit.
-    { x: 12.5, y: 4.6, text: "Question 2 :" },
-    { x: 12.5, y: 5.4, text: "et Ruben, il passe comment ?" },
-    { x: 10.5, y: 19.5, text: "Ruben pèse autant que le projet" },
-    // 3. Over the pit; by the mouth (under the crawl); under the seesaw.
-    { x: 15.5, y: 1.6, text: "Question 3 : ça vole haut ?" },
+    // 2. Under the start room's floor, beside pan r's pit.
+    { x: 6.5, y: 16.6, text: "Question 2 :" },
+    { x: 6.5, y: 17.4, text: "et Ruben, il passe comment ?" },
+    { x: 6.5, y: 18.6, text: "Ruben pèse autant que le projet" },
+    // 3. In the jury's room; by the mouth (under the crawl); under the seesaw.
+    { x: 13.5, y: 5.6, text: "Question 3 : ça vole haut ?" },
     { x: 19.6, y: 6.6, text: "Une seule question !" },
-    { x: 16.0, y: 14.9, text: "Au bout : saute dans le bloc\nquand Ruben dit « Vas-y ! »\npuis ne bouge plus" },
-    { x: 19.0, y: 17.2, text: "Ruben : pas de saut, tiens ←" },
+    { x: 20.3, y: 14.9, text: "Au bout : saute dans le bloc\nquand Ruben dit « Vas-y ! »\npuis ne bouge plus" },
+    { x: 20.3, y: 17.2, text: "Ruben : pas de saut, tiens ←" },
   ],
 };

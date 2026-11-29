@@ -331,6 +331,7 @@ export class ThingViews {
       const hx = rig.hangX * C;
       const ht = rig.hangTop * C;
       a.add(`beam-${b.left.index}`, lx - 22, ht - 4, rx - lx + 48, by - ht + 34, (ctx) => {
+        if (!rig.open) return;
         ctx.strokeStyle = INK_CSS;
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -796,6 +797,7 @@ export class ThingViews {
         [b.left.thing, ly],
         [b.right.thing, ry],
       ] as const) {
+        if (!v.rig.open) continue;
         const cx = (pan.x + pan.w / 2) * C;
         const ring = (y - PAN_BRIDLE) * C;
         back.lineStyle(2.5, INK, 1);

@@ -125,6 +125,23 @@ describe("rigs", () => {
     expect(rig.hangTop).toBe(17);
     expect(rig.beamY).toBeGreaterThan(17.4);
     expect(rig.beamY).toBeLessThan(25.5 - 1.5);
+    expect(rig.open).toBe(true);
+  });
+
+  it("pans set in a floor under a ceiling get no beam or ropes (Les questions du jury)", () => {
+    const def = COOP_LEVELS.find((d) => d.id === "coop10b")!;
+    const jury = parseCoopLevel(def, 2);
+    const pan = (c: string) => jury.things.find((t) => t.char === c)!;
+    expect(balanceRig(jury.terrain, pan("l"), pan("r"), 4).open).toBe(false);
+    // Every other level's balance hangs in the open.
+    for (const d of COOP_LEVELS.filter((x) => x.id !== "coop10b")) {
+      const lv = parseCoopLevel(d, 2);
+      const pans = lv.things.filter((t) => t.def.kind === "pan");
+      for (let i = 0; i + 1 < pans.length; i += 2) {
+        const travel = pans[i]!.def.kind === "pan" ? ((pans[i]!.def as { travel?: number }).travel ?? 2) : 2;
+        expect(balanceRig(lv.terrain, pans[i]!, pans[i + 1]!, travel).open, d.id).toBe(true);
+      }
+    }
   });
 });
 
