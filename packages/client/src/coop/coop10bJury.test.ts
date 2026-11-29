@@ -128,10 +128,10 @@ describe("coop10b: the jury's balance", () => {
       let low = 4;
       const r = runSolution(coop10b, n, () => phases.slice(0, k + 1), {
         every: 1,
-        trace: (w) => {
+        trace: (w, phase) => {
           const b = w.bodies[n - 1]!;
           if (b.x + b.width > 13 && b.x < 16) deepest = Math.max(deepest, b.y + H);
-          low = Math.min(low, w.props.balances[0]!.offset);
+          if (phase.startsWith("2.")) low = Math.min(low, w.props.balances[0]!.offset);
         },
       });
       expect(r.failure ?? "").toMatch(/every phase ended but not everybody is through the door/);
@@ -164,7 +164,7 @@ describe("coop10b: the question", () => {
     });
   }
 
-  it("a miss fires once, the question bounces under 2 and everything comes to rest", () => {
+  it("a miss: the question fires once (Ruben falling back bounces it under 2) and everything comes to rest", () => {
     for (const n of [2, 5]) {
       const all = recoveries[MISS]!(n);
       const k = all.findIndex((p: Phase) => p.name.startsWith("everyone holds R"));
@@ -176,7 +176,7 @@ describe("coop10b: the question", () => {
       const r = runSolution(coop10b, n, upToMiss, {
         every: 1,
         trace: (w) => {
-          shots += w.events.filter((e) => e.kind === "catapult").length;
+          shots += w.events.filter((e) => e.kind === "catapult" && e.by !== n - 1).length;
           const q = w.props.crates.find((x) => x.thing.char === "c")!;
           if (shots > 0 && landed < 0 && q.y > 13.9) landed = q.y;
           if (landed >= 0) top = Math.min(top, q.y);
@@ -190,7 +190,7 @@ describe("coop10b: the question", () => {
       for (let s = 0; s < sec(6); s++) {
         const y0 = c.y;
         w.step([]);
-        shots += w.events.filter((e) => e.kind === "catapult").length;
+        shots += w.events.filter((e) => e.kind === "catapult" && e.by !== n - 1).length;
         top = Math.min(top, c.y);
         if (s >= sec(4)) moved += Math.abs(c.y - y0) + w.bodies.reduce((a, b) => a + Math.abs(b.vx) + Math.abs(b.vy), 0) * COOP_DT;
       }

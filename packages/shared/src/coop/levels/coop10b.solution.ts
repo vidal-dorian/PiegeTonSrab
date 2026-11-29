@@ -165,7 +165,9 @@ function train(n: number, hop: boolean): Phase {
   crossers.forEach((r, k) => {
     const leash = targets[k]!;
     if (r === "R") d[r] = hop ? seq(hopOver(BETWEEN), go(leash)) : go(leash);
-    else d[r] = go((w) => (body(w, "R").cx < 16.45 ? Math.min(leash(w), BETWEEN) : leash(w)));
+    // Until Ruben is across, the others queue up to the floor between the pans, 0.85 apart (not
+    // all at once at the stop: blocked walkers would hop onto each other's heads).
+    else d[r] = go((w) => (body(w, "R").cx < 16.45 ? Math.min(leash(w), BETWEEN - 0.85 * (k - 1)) : leash(w)));
   });
   return {
     name: `2. Ruben ${hop ? "hops over F0 and " : ""}crosses pan r first, the others after him in chain order`,
