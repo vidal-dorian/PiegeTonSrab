@@ -214,7 +214,7 @@ const up2 = (k: number, j: number) => LAND2 + 1.0 * (k - j);
 const HAUL2 = 8.2;
 
 /** When to step onto the springs of well 2: its saw then is in its recess while the thrown one enters floor 2. */
-const SAW_GO = { lo: 0.74, hi: 0.8 };
+const SAW_GO = { lo: 0.8, hi: 0.85 };
 
 /**
  * Beat 3, la cage: the clock saw sweeps across the top of spring well 2, right where a thrown body
@@ -359,6 +359,8 @@ const HATCH_X1 = 36;
 const PIT_FLOOR = 18;
 const JURY_TOP = 5;
 const JURY_END = 42.5;
+/** When the last friend drops onto the column: the lift then passes the shaft's saw while it is in its recess. */
+const LIFT_GO = { lo: 0.53, hi: 0.6 };
 /** The friends' places past the hatch: k = 0 right past it, then further right. */
 const deadEnd = (k: number) => HATCH_X1 + 0.5 + 0.95 * k;
 
@@ -450,7 +452,8 @@ function freightLift(n: number): Phase[] {
         "*": () =>
           decide((w, i) => {
             const m = order(w).indexOf(i);
-            if (m === k) return walk(HATCH, { drop: true, tol: 0.1 });
+            // The last one drops in (and the lift leaves) when the shaft's saw has just gone back.
+            if (m === k) return k === nf - 1 ? waitAt(w.bodies[i]!.cx, sawBetween("v", LIFT_GO.lo, LIFT_GO.hi), walk(HATCH, { drop: true, tol: 0.1 })) : walk(HATCH, { drop: true, tol: 0.1 });
             if (m > k) return walk(w.bodies[i]!.cx > HATCH ? deadEnd(m - k - 1) : HATCH_X0 - 0.45 - 0.95 * (m - k - 1), { ...never, tol: 0.1 });
             return idle();
           }),
@@ -472,5 +475,287 @@ function freightLift(n: number): Phase[] {
 
 export const solution: CoopSolution = (n) => [...hall(n), ...bridge(n), ...sawWell(n), ...spikedWall(n), ...memory(n), ...lastBridge(n), ...freightLift(n)];
 
-export const shortcuts: Record<string, CoopSolution> = {};
-export const recoveries: Record<string, CoopSolution> = {};
+// --- Shortcuts: each one plays the solution up to the move it tries (named "ATTEMPT", which must
+// fail: it times out, or someone dies), then nothing: had the attempt worked, the rest of the level
+// would be the same. -----------------------------------------------------------------------------
+
+/** Jump again and again (a lone player trying a step that is too high), steering towards dir (0: on the spot). */
+function hopTowards(dir: 1 | 0 | -1): Goal {
+  const period = Math.round(0.9 / COOP_DT);
+  return {
+    label: `hop ${dir > 0 ? "right" : dir < 0 ? "left" : "on the spot"}`,
+    step(c) {
+      const k = c.t % period;
+      return (k === 0 ? BIT_JUMP | BIT_JUMP_PRESS : k < 50 ? BIT_JUMP : 0) | (dir > 0 ? BIT_RIGHT : dir < 0 ? BIT_LEFT : 0);
+    },
+  };
+}
+
+/** Run towards x from where the body stands and jump at the edge (a long jump over a gap). */
+function longJump(edgeX: number, landX: number): Goal {
+  return seq(walk(edgeX, { ...never, tol: 0.25 }), jumpTo(landX));
+}
+
+/** Everything up to the end of beat n (1-7). */
+const upTo = (beat: number) => (n: number) => {
+  const beats = [hall, bridge, sawWell, spikedWall, memory, lastBridge, freightLift];
+  return beats.slice(0, beat).flatMap((b) => b(n));
+};
+
+export const shortcuts: Record<string, CoopSolution> = {
+  /** Beat 2: F0 runs along floor 1 and jumps for the far side of the well (7 wide): he falls short and hangs in it. */
+  "a friend jumps over the stairwell's well (no bridge)": (n) => [
+    ...upTo(1)(n),
+    {
+      name: "everyone over the fosse, F0 in front near the rim",
+      do: Object.fromEntries(chain(n).map((r, k) => [r, walk(31.8 + 0.9 * k, { tol: 0.2 })])),
+      until: after(0.2, cond.all(...chain(n).map((r, k) => cond.near(r, 31.8 + 0.9 * k, 0.3)))),
+      timeout: 12,
+    },
+    {
+      name: "ATTEMPT: F0 runs and jumps over the well from its rim",
+      do: { F0: longJump(30.4, 20.0) },
+      until: (w) => cond.standsAbove("F0", FLOOR1)(w) && body(w, "F0").cx < 22.6,
+      timeout: 5,
+    },
+  ],
+
+  /** Beat 3: Ruben, last on floor 1, steps onto the springs while the saw is out over the shaft: nobody holds him, he flies into it. */
+  "Ruben's free throw while the saw is out": (n) => {
+    const s = sawWell(n);
+    const order = chain(n);
+    const d: Phase["do"] = { R: waitAt(MOUTH2, sawBetween("s", 0.3, 0.35), spring(SHAFT2, FLOOR2, LAND2)) };
+    for (let j = 0; j < n - 1; j++) d[order[j]!] = walk(up2(n - 1, j), { ...never, tol: 0.2 });
+    return [...upTo(2)(n), ...s.slice(0, n - 1), { name: "ATTEMPT: Ruben onto the springs as the saw comes out", do: d, until: cond.standsAbove("R", FLOOR2), timeout: 8 }];
+  },
+
+  /** Beat 3: a friend held by the one at the mouth steps onto the springs while the saw is out: the saw is where he steers into floor 2. */
+  "a held throw while the saw is out": (n) => {
+    const order = chain(n);
+    const d: Phase["do"] = { F0: waitAt(MOUTH2, sawBetween("s", 0.38, 0.43), spring(SHAFT2, FLOOR2, LAND2)) };
+    for (let j = 1; j < n; j++) d[order[j]!] = walk(line2(j), { ...never, tol: 0.15 });
+    return [...upTo(2)(n), { name: "ATTEMPT: F0 onto the springs as the saw comes out, held by the next one", do: d, until: cond.standsAbove("F0", FLOOR2), timeout: 8 }];
+  },
+
+  /** Beat 4: F0 alone at the foot of the spiked face (3 high) jumps again and again, between the spikes: a lone jump tops at exactly 3. */
+  "a lone friend jumps up the spiked face": (n) => {
+    const sw = spikedWall(n);
+    return [
+      ...upTo(3)(n),
+      sw[0]!,
+      { name: "F0 to the foot of the face, clear of the spikes", do: { F0: walk(11.0, { ...never, tol: 0.1 }) }, until: after(0.2, cond.near("F0", 11.0, 0.15)), timeout: 6 },
+      { name: "ATTEMPT: F0 hops at the face while the spikes are in", do: { F0: when(spikesBetween("p", 0.4, 0.45), hopTowards(1)) }, until: cond.standsAbove("F0", FLOOR3), timeout: 3.5 },
+    ];
+  },
+
+  /** Beat 4: Ruben climbs onto the base's head to be the top of the tower: nobody can carry him. */
+  "Ruben on top of the tower at the spiked face": (n) => {
+    const sw = spikedWall(n);
+    const base: Role = n === 2 ? "F0" : "F1";
+    return [
+      ...upTo(3)(n),
+      sw[0]!,
+      ...(n === 2 ? [{ name: "F0 to the foot of the face, Ruben left of him", do: { F0: walk(BASE4, { ...never, tol: 0.1 }), R: walk(BASE4 - 1.0, { ...never, tol: 0.15 }) }, until: after(0.2, cond.near("F0", BASE4, 0.15)), timeout: 6 } as Phase] : []),
+      { name: `ATTEMPT: Ruben climbs onto ${base}'s head`, do: { R: mount(base, { side: -1 }) }, until: after(0.3, cond.on("R", base)), timeout: 6 },
+    ];
+  },
+
+  /** Beat 4: the one up hauls Ruben (or the next) while the spikes are out: pressed against the face, he dies. */
+  "a haul up the spiked face while the spikes are out": (n) => {
+    const sw = spikedWall(n);
+    const order = chain(n);
+    const d: Phase["do"] = { F0: waitAt(13.0, spikesBetween("p", 0.05, 0.1), walk(block(0), { ...never, tol: 0.3 })) };
+    return [...upTo(3)(n), ...sw.slice(0, 3), { name: `ATTEMPT: F0 hauls ${order[1]} up the face while the spikes are out`, do: d, until: after(0.2, cond.standsAbove(order[1]!, FLOOR3)), timeout: 8 }];
+  },
+
+  /** Beat 5: F0 steps into the well as the saw sweeps back towards its left wall: it reaches him at the key. */
+  "into the well as its saw comes back": (n) => {
+    const m = memory(n);
+    return [
+      ...upTo(4)(n),
+      m[0]!,
+      {
+        name: "ATTEMPT: F0 steps into the well as the saw comes back across",
+        do: { F0: waitAt(RIM5, cond.all(sawBetween("w", 0.3, 0.35), cond.gateOpen("c")), walk(23.45, { ...never, drop: true, tol: 0.2 })), "*": idle() },
+        until: (w) => w.props.keyCarrier === 0 && cond.standsAbove("F0", FLOOR3)(w),
+        timeout: 8,
+      },
+    ];
+  },
+
+  /** Beat 6: one friend alone on the timer plate by the notch: it needs 2 (Ruben, or two friends); no bridge. */
+  "one friend on the heavy timer plate": (n) => {
+    // The friend nearest the plate (Ruben's neighbour; F0 at 2 players, who first trades places with Ruben).
+    const lone: Role = n === 2 ? "F0" : chain(n)[n - 2]!;
+    const away: Phase["do"] = n === 2 ? { R: walk(18.5, { ...never, tol: 0.2 }) } : { R: walk(12.5, { ...never, tol: 0.15 }) };
+    return [
+      ...upTo(5)(n),
+      {
+        name: "Ruben steps away from the plate",
+        do: away,
+        until: after(0.3, cond.all(cond.gateOpen("c"), n === 2 ? cond.near("R", 18.5, 0.3) : cond.near("R", 12.5, 0.2))),
+        timeout: 10,
+      },
+      { name: `ATTEMPT: ${lone} alone on the timer plate`, do: { [lone]: walk(PLATE6, { tol: 0.1 }) }, until: (w) => !cond.gateOpen("c")(w), timeout: 6 },
+    ];
+  },
+
+  /** Beat 6: F0 runs along the block and jumps for floor 4 over the well's top (7 wide, plus the gap at its rim): too far. */
+  "a friend jumps over the well's top (no bridge)": (n) => [
+    ...upTo(5)(n),
+    {
+      name: "the others make room behind F0",
+      do: Object.fromEntries(chain(n).slice(1).map((r, k) => [r, walk(16.5 - 1.0 * k, { ...never, tol: 0.2 })])),
+      until: after(0.2, cond.all(...chain(n).slice(1).map((r, k) => cond.near(r, 16.5 - 1.0 * k, 0.3)))),
+      timeout: 10,
+    },
+    { name: "F0 backs up for a run-up", do: { F0: walk(17.6, { ...never, tol: 0.2 }) }, until: cond.near("F0", 17.6, 0.3), timeout: 6 },
+    {
+      name: "ATTEMPT: F0 runs and jumps over the well's top",
+      do: { F0: longJump(22.4, 31.0) },
+      until: (w) => cond.standsAbove("F0", FLOOR3)(w) && body(w, "F0").cx > 29.9,
+      timeout: 5,
+    },
+  ],
+
+  /**
+   * Beat 7: the friends try to open the hatch without Ruben: all of them on it, the others on the
+   * first one's head (a tower), hopping. It counts only the heaviest one's own weight: it holds.
+   */
+  "the friends break the hatch without Ruben": (n) => {
+    // By distance from the hatch: A (Ruben's neighbour, nearest), then B, then C.
+    const order = chain(n);
+    const A = order[n - 2]!;
+    const B = n >= 3 ? order[n - 3]! : null;
+    const C = n >= 4 ? order[n - 4]! : null;
+    const fr = friends(n);
+    const stack: Phase[] = [{ name: `${A} back onto the hatch's left half`, do: { [A]: walk(HATCH_X0 + 0.45, { ...never, tol: 0.08 }) }, until: after(0.2, cond.near(A, HATCH_X0 + 0.45, 0.1)), timeout: 8 }];
+    if (B) stack.push({ name: `${B} onto the hatch's right half, beside ${A}`, do: { [B]: walk(HATCH_X1 - 0.45, { ...never, tol: 0.08 }) }, until: after(0.2, cond.near(B, HATCH_X1 - 0.45, 0.1)), timeout: 8 });
+    if (B && C) stack.push({ name: `${C} climbs onto ${B}'s head on the hatch`, do: { [C]: mount(B, { side: 1 }) }, until: after(0.1, cond.on(C, B)), timeout: 8 });
+    return [...upTo(6)(n), ...stack, { name: "ATTEMPT: the friends on the hatch hop, Ruben stays back", do: Object.fromEntries(fr.map((q) => [q, hopTowards(0)])), until: broken("h"), timeout: 5 }];
+  },
+
+  /** Beat 7: Ruben on the lift and all but one friend on his head; the last one stays in the corridor: the lift waits for W. */
+  "the lift without the whole team": (n) => {
+    const ph = freightLift(n);
+    return [...upTo(6)(n), ...ph.slice(0, ph.length - 4), { name: "ATTEMPT: the lift leaves with F0 still in the corridor", do: {}, until: (w) => w.props.movers.some((m) => m.thing.char === "P" && m.p > 0.05), timeout: 5 }];
+  },
+
+  /** Beat 7: the last friend drops onto the column while the shaft's saw is about to sweep across: the column rides into it. */
+  "the lift rides into the shaft's saw": (n) => {
+    const ph = freightLift(n);
+    const nf = n - 1;
+    let ord: number[] | null = null;
+    const order = (w: CoopWorld) => (ord ??= friendsByHatch(w));
+    const last: Phase = {
+      name: "ATTEMPT: the last friend drops in as the shaft's saw comes out, and the column rides up into it",
+      do: {
+        "*": () =>
+          decide((w, i) => {
+            const m = order(w).indexOf(i);
+            return m === nf - 1 ? waitAt(w.bodies[i]!.cx, sawBetween("v", 0.05, 0.1), walk(HATCH, { drop: true, tol: 0.1 })) : idle();
+          }),
+      },
+      until: liftAt(1),
+      timeout: 12,
+    };
+    return [...upTo(6)(n), ...ph.slice(0, 1 + nf - 1), last];
+  },
+
+  /** Beat 7: at the top, the friends get off into the jury room and stand by the lip; Ruben, alone on the lift 3 under it, hops at the wall. */
+  "Ruben climbs into the jury room alone": (n) => {
+    const fr = friends(n);
+    const off: Phase["do"] = {};
+    fr.forEach((q, k) => (off[q] = walk(37.0 + 0.95 * (fr.length - 1 - k), { tol: 0.1 })));
+    const ph = freightLift(n);
+    return [
+      ...upTo(6)(n),
+      ...ph.slice(0, ph.length - 2),
+      { name: "the friends get off into the room and stand by the lip", do: off, until: after(0.3, cond.all(...fr.map((q) => cond.standsAbove(q, JURY_TOP)))), timeout: 15 },
+      { name: "ATTEMPT: Ruben hops at the room's wall, the friends stand still", do: { R: hopTowards(1) }, until: cond.standsAbove("R", JURY_TOP), timeout: 6 },
+    ];
+  },
+};
+
+// --- Recoveries: a mistake and the way back, played to the end. -------------------------------
+
+/** Push a direction (bracing against the rope) for a while. */
+function holdFor(dir: -1 | 1, seconds: number): Goal {
+  const steps = Math.round(seconds / COOP_DT);
+  return { label: `hold ${dir > 0 ? "right" : "left"} ${seconds}s`, step: () => dirBits(dir), done: (c) => c.t >= steps };
+}
+
+/** Everything after beat n (1-7). */
+const from = (beat: number) => (n: number) => {
+  const beats = [hall, bridge, sawWell, spikedWall, memory, lastBridge, freightLift];
+  return beats.slice(beat - 1).flatMap((b) => b(n));
+};
+
+export const recoveries: Record<string, CoopSolution> = {
+  /**
+   * Beat 2: the presser, hauled out of the fosse, dawdles: the bridge opens before he is over. The
+   * ones over are walking on: the rope drags him into the well and catches him (a catch pit), and
+   * they haul him up its left wall onto floor 1.
+   */
+  "the presser dawdles: the bridge opens under him": (n) => {
+    const b = bridge(n);
+    const order = chain(n);
+    const presser = order[n - 2]!;
+    const go: Phase["do"] = {};
+    order.forEach((r, k) => (go[r] = walk(line2(k), { tol: 0.2 })));
+    go[presser] = when(cond.standsAbove(presser, FLOOR1), seq(holdFor(1, n === 3 ? 2.0 : 2.6), walk(line2(n - 2), { tol: 0.2 })));
+    return [
+      ...hall(n),
+      ...b.slice(0, b.length - 1),
+      {
+        name: `MISTAKE: ${presser} dawdles once out of the fosse: the bridge opens, he falls into the well and is hauled up its far side`,
+        do: go,
+        until: after(0.3, cond.all(...order.map((r, k) => cond.near(r, line2(k), 0.35)))),
+        timeout: 30,
+      },
+      ...from(3)(n),
+    ];
+  },
+
+  /**
+   * Beat 7: Ruben's neighbour waits on the hatch's right half when Ruben steps onto its left half
+   * (when the shaft's saw has just gone back): it gives, both land on the lift side by side. The
+   * others drop in on their heads (the last one timed with the saw); at the top the friend on the
+   * lift's floor is hauled up like Ruben (at 2 players he climbs onto Ruben's head first).
+   */
+  "a friend on the hatch when Ruben breaks it": (n) => {
+    const fr = friends(n);
+    const nb = fr[n - 2]!;
+    const rest = fr.slice(0, -1);
+    const lb = lastBridge(n);
+    const fl = freightLift(n);
+    const phases: Phase[] = [
+      ...upTo(5)(n),
+      ...lb,
+      { name: `${nb} steps back onto the hatch's right half`, do: { [nb]: walk(HATCH_X1 - 0.45, { ...never, tol: 0.05 }) }, until: after(0.1, cond.near(nb, HATCH_X1 - 0.45, 0.08)), timeout: 4 },
+      {
+        name: `MISTAKE: Ruben steps onto the hatch's left half: it gives under him, ${nb} falls in too`,
+        do: { R: waitAt(HATCH_X0 - 0.45, rest.length === 0 ? sawBetween("v", LIFT_GO.lo, LIFT_GO.hi) : () => true, walk(HATCH_X0 + 0.45, { ...never, drop: true, tol: 0.05 })) },
+        until: after(0.1, (w) => broken("h")(w) && body(w, "R").grounded && body(w, nb).grounded && (w.props.movers.some((m) => m.thing.char === "P" && m.p > 1e-6) || (feetOf(w, "R") > PIT_FLOOR - 0.05 && feetOf(w, nb) > PIT_FLOOR - 0.05))),
+        timeout: 8,
+      },
+    ];
+    for (let k = rest.length - 1; k >= 0; k--) {
+      const q = rest[k]!;
+      const d: Phase["do"] = { [q]: k === 0 ? waitAt(deadEnd(0), sawBetween("v", LIFT_GO.lo, LIFT_GO.hi), walk(HATCH_X1 - 0.45, { drop: true, tol: 0.1 })) : walk(HATCH_X1 - 0.45, { drop: true, tol: 0.1 }) };
+      for (let m = 0; m < k; m++) d[rest[m]!] = walk(deadEnd(k - 1 - m), { ...never, tol: 0.1 });
+      phases.push({
+        name: `${q} drops in, onto a head${k === 0 ? " (when the shaft's saw has gone back)" : ""}`,
+        do: d,
+        until: after(0.2, (w) => body(w, q).grounded && (w.props.movers.some((m) => m.thing.char === "P" && m.p > 1e-6) || feetOf(w, q) > 16.05)),
+        timeout: 10,
+      });
+    }
+    phases.push(fl[fl.length - 3]!);
+    if (n === 2) phases.push({ name: "F0, on the lift's floor, climbs onto Ruben's head", do: { F0: mount("R", { side: 1 }) }, until: after(0.1, cond.on("F0", "R")), timeout: 8 });
+    phases.push(fl[fl.length - 2]!, fl[fl.length - 1]!);
+    return phases;
+  },
+};
+
+
