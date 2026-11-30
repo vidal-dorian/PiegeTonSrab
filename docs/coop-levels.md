@@ -88,7 +88,7 @@ Units are cells and seconds. A body is 0.8 wide and 0.9 high.
 | `plate` | In the floor (its cells replace floor cells). Active while it carries `need` (`exact`: exactly). Weight = everything standing on it, with what stands on them and the friends hanging from them on the rope (`standing`: without the hanging friends, only what stands; L'Amphi's bench). `need` can be `"W"`, `"W-1"`, `"W-2"`: the team's weight (friends 1, Ruben 2) minus some. Stays active 0.15 s after its weight goes (`latch`: once active, it stays active until the restart; La BU's turnstile mat). |
 | `gate` | Solid unless its `link` is on (`inverted`: the other way round). A link is on when any plate of that link is active, or a terminal set it. Never closes on a body or a crate. |
 | `crate` | Its cells give its size (1x1 box, 1x2 PC tower, 3x1 server rack...). Moves only when a row of grounded players pressing towards it has a total strength of at least `need` (friend 1, Ruben 2), at 2.2 cells/s; never pushes anyone. Weighs `weight` (default: its need). Falls; can be stood on; stays on a head it falls on. Back home when it leaves the level or touches `~`. Stopped by `|`. `rack: { link, after, say? }`: a guided bar, back home `after` s after it left it, wherever it is (its link's terminal latch off and its gates shut first; on a shelf, it waits until the shelf's cells are free and swaps the shelves back, re-arming the switch); `say` is Claude's line then (Les Partiels' barbell, the jury's question). |
-| `seesaw` | One row, odd width ≥ 3: two pads around a fixed middle cap. The heavier side goes down (0.75 below level, the other side 0.75 above); equal weights bring it back level. A fall of 1.5 or more onto the raised side snaps it and throws whoever stands on the other side up by 1.4 x fall x falling weight / launched weight, at most 8. The rope still holds the thrown friend (plan the targets within rope reach). |
+| `seesaw` | One row, odd width ≥ 3: two pads around a fixed middle cap. The heavier side goes down (0.75 below level, the other side 0.75 above); equal weights bring it back level. A fall of 1.5 or more onto the raised side snaps it and throws whoever stands on the other side up by 1.4 x fall x falling weight / launched weight, at most 8. The rope still holds the thrown friend (plan the targets within rope reach). `sink` (0 to 1): the whole plank rests that much under the top of its row, so that with `travel` equal to it the raised side is flush with a floor of that row's height and level is a small step down from it (the jury's pad A: Ruben steps down onto it from the mouth, a friend hauled back over it walks on). |
 | `pan` | Two pans with the same `balance` id: the heavier drops `step` (1) cell per unit of weight difference, at most `travel` (2), at 2.5 cells/s (`speed` on either pan: that many cells/s). Weight counters are drawn on them. The rising pad or pan of a seesaw or balance never goes through anyone: it stops (and the other side with it) where what stands on it meets a ceiling, or under a body or crate landing on it (a rising pad or pan carries its pile up before anyone's own move, top first, as a freight lift does: a friend landing on Ruben's head, or walking off a ledge onto it, as the pan rises never leaves Ruben inside it; Soutenance 2/3). `hover`: a body in the air just over the pan (feet at most 4 above it) still weighs on it, and something straddling its edge and a flush floor holds the balance where it is. `stop`: the lowest this pan goes, cells above its row's top (a stop under it; the beam holds the other pan at most that high). `cap`: the most weight the pan counts; past it its counter reads « 2 max » (the jury's bridge counts at most Ruben's 2, so friends crowding onto it behind him do not tie it). `beam: false` (drawing only): no beam or ropes, only the pans (pans set in floors). |
 | `mover` | A one-way platform (jump through from below) moving between its cells and +(dx, dy): on the clock (`period` s for a return trip, `phase`), or while `link` is on, or while it carries `need` (at `speed`, 2.5 cells/s). `arc: { px, py, degrees, period }` swings it like a lamp from a pivot cell. `waits` (with a link or a need): off but still carrying something, or with a body just above it (feet at most 4 above its top, over its span), it stays where it is and goes back once empty (Le RU's tray). `alone` (with a need): it counts the own weight of the heaviest body standing right on it (a friend 1, Ruben 2), and only while that body is there by itself: nothing when another body stands inside it, stands on its head, or is over the mover 0.5 to 4 above its top (on a lip over it, or in the air); a toe beside it does not count, and that body only counts with at most a corner correction (0.25) of it past a side (a Ruben half over the floor beside it is not riding it). So `need: 2` is Ruben by himself, never a tower or a crowd of friends (Le RU's dumbwaiter lift). A mover with a link nothing sets stays put: a one-way floor (Le RU's grille). A mover with a `need` never drags a rider's rope past its stop: it takes the link of a body standing on it (directly or not) at most `PROPS.moverRopeGive` (0.05) past the stop, so the stop then hauls the friend at the other end, waits there while he follows, and goes back while the link is further past it (something else stretched it). Movers without a need are unchanged (Le RU's lift). A mover with a `need` going up (dy < 0) never leaves a body inside it: it stops under a body landing on it (in the air, falling over its span). With `waits` as well (Soutenance 1/3's freight lift) it also rises only as far as what stands on it can follow, carries its whole pile up with it (highest first, world.ts `carryRisingPiles`), slides a lone rider over its edge whose head a ceiling beside the shaft stops back over it at `PROPS.liftGuideSpeed` (1.5 cells/s, its guide rails, `guideRiders`), and waits for a lighter load only at the top: part way, with a rider gone off it, it goes back down unless a body it does not carry is over it. Three side by side on a 2-wide lift do not fit: one is over its edge and the rails cannot slide him past his neighbour, so it stops. |
 | `switch` + `shelf` | Hitting the switch from below swaps the active shelf group (A at the start). A shelf cell turns solid only once nobody is in it (`spareHeads`: nor within 0.5 over a head, so it never appears on a head and a climber whose own shelf went a moment before his jump, within the coyote time, still goes up through it and lands on it; La BU's staircase). Switch `perJump`: a body that hit it hits it again only after standing on something (one hit per jump; a friend held up against it on the rope hits it once). |
@@ -234,13 +234,59 @@ closed and accepted, deadly moments, Ruben's moment, communication moment.
 | 8 | Le Prompt | [coop08.md](coop-levels/coop08.md) |
 | 9 | Les Partiels | [coop09.md](coop-levels/coop09.md) |
 | 10a | Soutenance 1/3 · La montée | [coop10a.md](coop-levels/coop10a.md) |
+| 10b | Soutenance 2/3 · Les questions du jury | [coop10b.md](coop-levels/coop10b.md) |
 | 10c | Soutenance 3/3 · La démo | [coop10c.md](coop-levels/coop10c.md) |
+
+### What the designer of Soutenance 2/3 returned (M5 wave D3, 2026-11-29)
+
+Soutenance 2/3 (coop10b) is in, between La montée and La démo: the campaign now reads « Niveau 10 ·
+Soutenance 1/3 », « Niveau 11 · Soutenance 2/3 », « Niveau 12 · Soutenance 3/3 ». Its sheet
+([coop10b.md](coop-levels/coop10b.md)) has the beats, the shortcuts, the recoveries and every probe.
+
+- **Ruben sealed under the risen bridge: fixed in the engine** (the wave D2 skeptic's refutation),
+  the level itself unchanged. Bodies move after the pans, one at a time in player order; the rising
+  pan worked out the room over Ruben's head and rose that far, but a friend who moves before him
+  could step into part of that room first: by landing on his head, or (a second case found at 4
+  players) by walking off the edge of the crawl's floor over him. Ruben was then carried only up to
+  the friend's feet, ended a few hundredths inside the pan, in the air, and the pan kept rising
+  through him. Now world.ts `carryRisingPiles` also lifts whatever stands on a rising seesaw pad or
+  balance pan before anyone moves, highest body first (the freight lift's rule of Soutenance 1/3
+  applied to pans and pads; `ownMove` returns no move for those lifts). Only coop05, coop09 and
+  coop10b have pans or seesaws; every other level's bot run is identical.
+- A first try, counting a falling friend at where his next step takes him, fixed the landing but not
+  the walk-off (2 of 80 still went through), so it was dropped. The level-only routes (a gap under
+  the stopped pan shorter than a body, a stack that cannot raise the pan) were not needed.
+- Tests, each failing without the fix: a friend lands on the head of Ruben riding a rising pan (48 of
+  60 drop heights went through before) and a friend walks off a ledge over him (23 of 80 start times)
+  in `coopProps.test.ts`; the skeptic's 3-player seal sweep in `coop10bJury.test.ts` (13 of 111
+  sealed before, 0 now).
+- New things and options since wave D2, all opt-in (things table above): pan `speed`, `hover`,
+  `stop`, `cap`, `beam: false`; seesaw `sink`; switch `perJump`; crate `rack.say` and a rack whose
+  home rests on shelves.
+
+Last skeptics (two, neither refuted):
+
+- Sealing and tunnelling: 0 sealed of 592 / 259 / 296 cases at 3 / 4 / 5 players (39 / 0 / 0
+  before), 0 of 1320 / 1020 / 1020 / 780 random runs left under pan r at 2-5 players, 0 bodies under
+  it in 405 tunnel cases; aggressive random play and straddle, stack and notch sweeps (tens of
+  thousands of cases at 2-5 players) found no body overlapping a pan, pad, crate, switch, shelf or
+  solid cell by more than 0.03, and 0 deaths. A transient 0.03 side overlap of a friend with the
+  switch is older than the fix. The old sealed pose is now Ruben on pan r at 13.8 with a friend on
+  his head under the crawl's ceiling; random play gets him back above the pan 300 of 300 times.
+- Regressions: race mode identical; coop10a and coop09 random play identical run by run (5000 and
+  8640 runs); coop05 0 deaths added or removed, 92 of 6200 runs differ both ways with the same
+  totals (coop05's endless motion in 20-25 % of its 4-5 player random runs is older and out of
+  scope). The earlier coop10b probes give line-for-line the same output; all 4 shortcuts still fail
+  and every recovery finishes. No new shortcut: pan r only rises with someone on the project, and
+  riding it lifts the stack to 13.8, under the crawl's ceiling.
+- Nits: the coop10b `cap` test takes about 4 s under load, close to the 5 s timeout, like
+  coop02IdleAnchor.
 
 ### What the designers of the finale returned (M5 wave D2, 2026-11-29)
 
-The finale was planned in three parts. Soutenance 1/3 (coop10a) and 3/3 (coop10c) are in; 2/3
-(coop10b, « Les questions du jury ») was refuted by its last skeptic and stays on its branch (see
-HANDOFF "M5 wave D2"), so the campaign goes from La montée straight to La démo.
+The finale was planned in three parts. Soutenance 1/3 (coop10a) and 3/3 (coop10c) came in here; 2/3
+(coop10b, « Les questions du jury ») was refuted by its last skeptic and stayed on its branch (see
+HANDOFF "M5 wave D2"). It joined the campaign between them after its repair (wave D3, above).
 
 **Soutenance 1/3 · La montée (coop10a), second fix stage.** Every point of the skeptic was
 reproduced; the main stall is fixed, one rarer one is accepted and written up in the sheet.

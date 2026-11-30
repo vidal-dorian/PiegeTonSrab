@@ -1432,7 +1432,7 @@ and put through a last skeptic, then integrated on `worktree-wf_0e3b9941-bf8-17`
     the recap lives as long as the room. Bot times 14.5 / 14.7 / 15.2 / 15.7 s, 6 shortcuts, 5
     recoveries.
 - coop10b « Soutenance 2/3 · Les questions du jury »: **left out** (refuted by its last skeptic,
-  medium). Its commits stay on `worktree-wf_d51aafcc-c6f-3` (`bf1d459` .. `db2b434`, rebased on
+  medium; repaired and integrated since: see the next entry, "M5 wave D3, Soutenance 2/3 repaired"). Its commits stay on `worktree-wf_d51aafcc-c6f-3` (`bf1d459` .. `db2b434`, rebased on
   `bcb7088`). Its repair of the first skeptic's soft-lock (two bodies on the bridge; pan `stop` 0.5
   and `cap` 2) worked, but opened a new trap: **Ruben can end up sealed under the risen bridge.** The
   stop leaves a 1.2-high row under the resting pan r (Ruben is 0.9 tall), and the cap lets the pan
@@ -1445,9 +1445,8 @@ and put through a last skeptic, then integrated on `worktree-wf_0e3b9941-bf8-17`
   will make, which the rules forbid. Suggested fixes: make the gap under the stopped pan shorter than
   a body (fill or raise the pit's bottom row), or keep a stack from making the pan rise; the root
   cause is a fast pan not pushing an airborne body it meets. Everything else checked out (bot times
-  11.2 / 14.1 / 15.9 / 17.9 s, race unchanged). Without it the campaign goes from « Niveau 10 ·
-  Soutenance 1/3 » to « Niveau 11 · Soutenance 3/3 »: the numbering skips the second part until it is
-  registered between them.
+  11.2 / 14.1 / 15.9 / 17.9 s, race unchanged). Without it the campaign went from « Niveau 10 ·
+  Soutenance 1/3 » to « Niveau 11 · Soutenance 3/3 » until wave D3 registered it between them.
 - `COOP_PROTOCOL_VERSION` is 12: the coop10c lane's campaign log commit already bumped it 11 -> 12
   (a `coopCleared` field), and the same bump covers the level list change. `docs/coop-levels.md`: both
   levels in the level table, `fragile.heavy` and the waiting lift going up in the things table, and
@@ -1467,6 +1466,82 @@ and put through a last skeptic, then integrated on `worktree-wf_0e3b9941-bf8-17`
   list, each won by the same replay: the same level, names and bodies on the 3 screens (authority
   traces identical on every shared tick), and « Semestre validé ! » with the same recap on all 3
   screens after La démo. No console errors.
+
+M5 wave D3, Soutenance 2/3 repaired (2026-11-29; the coop10b lane repaired on its branch
+`worktree-wf_d51aafcc-c6f-3`, rebased on `de706bb`, put through two last skeptics, then integrated on
+`worktree-wf_28a7327e-cfb-4`; wave E was not launched):
+
+- coop10b « Soutenance 2/3 · Les questions du jury »: **in**, between La montée and La démo
+  (`2584c70` .. `9a60a4a` cherry-picked as is: `b979091`, `7c75b2c`, `d9a00ec`, `32ac956`, `c2c2297`,
+  `5be178e`, `50f38d2`, `95891b6`, `b9b4489`, `47dd577`, `dab2724`). The weights in the spotlight,
+  one question of the jury per weight puzzle: Ruben pushes the project (a crate of 2) onto a balance
+  pan and the other pan rises into a bridge; Ruben weighs the project's 2, so a friend stands on the
+  project while he crosses (the bridge counts at most 2, `cap`); the jury's heavy question falls on a
+  seesaw and throws Ruben onto the desk, where he takes the key and hauls everyone up. The question
+  re-arms 1.5 s after it fell, nothing kills.
+  - **The defect** (wave D2's last skeptic): Ruben could end up sealed under the risen bridge when a
+    friend landed on his head in pan r's pit as F0 jumped back onto the project (39 of 592 scripted
+    timings at 3 players; 7 / 12 / 12 of 1020 / 1020 / 720 random runs from the drop poses at 3 / 4 /
+    5 players), the only way out being the same tunnelling in reverse: a restart in practice.
+  - **The fix is in the engine, not the level** (the preferred route, the cause being the engine's):
+    bodies move after the pans, one at a time in player order, and the rising pan
+    rose as far as the room over Ruben's head allowed; a friend moving before Ruben could step into
+    part of that room first (landing on his head, or walking off the crawl's floor over him at 4
+    players), so Ruben was carried only up to the friend's feet and the pan went on rising through
+    him. world.ts `carryRisingPiles` now also lifts whatever stands on a rising seesaw pad or balance
+    pan before anyone moves, highest body first (coop10a's freight-lift rule, `ownMove` returning no
+    move for those lifts). The map, `stop`, `cap` and the sign are unchanged. A first try (a falling
+    friend counted at his next position) missed the walk-off case (2 of 80) and was dropped; the
+    level-only routes (a shorter gap under the stopped pan, a stack that cannot raise it) were not
+    needed. Three new tests fail without the fix (48 of 60 landings, 23 of 80 walk-offs, 13 of 111
+    seal-sweep cases went through before; 0 now). rope.ts and coopController.ts untouched; the props.ts
+    changes since `de706bb` are all opt-in (pan `speed`, `hover`, `stop`, `cap`, `beam`; seesaw `sink`;
+    switch `perJump`; crate `rack.say`, a rack homed on shelves); the shared diff adds no Math call.
+  - **Numbers** after the fix: sealed 0 of 592 / 259 / 296 at 3 / 4 / 5 players; under pan r after
+    random play 0 of 1320 / 1020 / 1020 / 780 at 2-5 players; 0 bodies under it in 405 tunnel cases;
+    0 deaths. Bot times 11.2 / 14.1 / 15.9 / 17.9 s, 4 shortcuts (all fail at 2-5 players), 8
+    scripted recoveries (all finish).
+  - Accepted (sheet "Accepted"): a friend crosses before Ruben, and at 2 players the forward haul; a
+    friend flies instead of Ruben; a friend on Ruben's head in pan r's pit (the way out of the
+    counterweight leaving early).
+  - Open (sheet "Open"): the wall bob, the known rope defect (random play: a body left hanging under
+    a lip with its anchor stopped; 56 of 2400 runs still moving at 4 players, none in a pose of the
+    plan or a recovery, each ended by a move); the old sealed pose is now Ruben standing on pan r at
+    13.8 with a friend on his head under the crawl's ceiling, left by a step (random play 300 of 300);
+    at 5 players a probe pose with the bridge down and Ruben and a friend in the pit (the same on the
+    previous tree) is left by the sign's « everyone out forward »; the 1-2 s crowded-pit poses need a
+    deliberate way out (the sign under the pit).
+  - **Last skeptics, both not refuted.** Sealing and tunnelling (severity none): every earlier seal,
+    tunnel, stack and hang probe at 0; aggressive random play, straddle, stack and notch sweeps at 2-5
+    players (tens of thousands of cases) found no body overlapping a pan, pad, crate, switch, shelf or
+    solid cell past 0.03, 0 deaths; one transient 0.03 side overlap with switch k is older than the
+    fix; every pose left with the bridge down and friends in the pit recovers by the sign (1088 / 806 /
+    2 at 3 / 4 / 5 players). Regressions (severity none, two nits): race identical; coop10a and coop09
+    random play identical run by run; coop05 92 of 6200 runs differ both ways with the same totals and
+    0 deaths added (coop05's endless motion in 20-25 % of its 4-5 player random runs predates this
+    change); earlier coop10b probes line-for-line the same; no new shortcut (pan r only rises with
+    someone on the project, riding it stops at 13.8 under the crawl's ceiling); tests close to the 5 s
+    timeout under load (the coop10b `cap` test takes about 4 s, like coop02IdleAnchor).
+- `COOP_PROTOCOL_VERSION` 12 -> 13 (the level list and the level format change). The level list is
+  coop01 .. coop09, coop10a, coop10b, coop10c: « Niveau 10 · Soutenance 1/3 », « Niveau 11 ·
+  Soutenance 2/3 », « Niveau 12 · Soutenance 3/3 ». `docs/coop-levels.md`: coop10b in the level table,
+  seesaw `sink` in the things table (the pan options came with the lane), "What the designer of
+  Soutenance 2/3 returned (M5 wave D3)"; coop10c's "Open" loses the numbering point.
+- Checks: `npm test` 974 / 974 in 64 files; typecheck; build; `check-coop-level --all` all good (every
+  level at 2-5 players); `check-level --all` identical to `de706bb` but for ms timings (race mode
+  unchanged). Bot times (2 / 3 / 4 / 5 players), every other level unchanged: coop01 25.4 / 26.0 /
+  27.2 / 28.4 s, coop02 14.5 / 25.6 / 30.7 / 35.9 s, coop03 16.2 / 17.9 / 19.2 / 21.9 s, coop04 20.9 /
+  22.8 / 24.1 / 26.8 s, coop05 15.7 / 17.5 / 20.2 / 23.5 s, coop06 22.6 / 33.0 / 38.1 / 47.4 s, coop07
+  12.9 / 16.2 / 19.0 / 22.2 s, coop08 10.9 / 12.7 / 14.2 / 15.7 s, coop09 23.8 / 26.4 / 29.2 / 31.4 s,
+  coop10a 31.8 / 36.6 / 39.6 / 44.7 s, coop10b 11.2 / 14.1 / 15.9 / 17.9 s, coop10c 14.5 / 14.7 /
+  15.2 / 15.7 s.
+- Browser (server 2656, Vite 5656): dev-route screenshots of coop10b at 2 and 5 players (HUD
+  « Niveau 11 · Soutenance 2/3 · Les questions du jury »); an online co-op game with 3 contexts
+  (lobby, join by link and by a lower-case code, intro skipped), level 1 won by replaying the bot's
+  per-tick inputs, then the host picked « Les questions du jury » and « La démo » from the level list,
+  each won by the same replay: the same level, names and bodies on the 3 screens (authority traces
+  identical on every shared tick), and « Semestre validé ! » after La démo with the same recap on all
+  3 screens, listing « Niveau 11 · Soutenance 2/3 · Les questions du jury ». No console errors.
 
 Status at the end of M4 (2026-11-26):
 
