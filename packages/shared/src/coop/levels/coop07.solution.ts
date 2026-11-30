@@ -342,13 +342,160 @@ function rayonnages(n: number): Phase[] {
   return [...fillAlcove(n), ...firstClimb(n), ...followers(n)];
 }
 
-export const solution: CoopSolution = (n) => [...accueil(n), ...rayonnages(n)];
+// --- Beat 3: Les archives ----------------------------------------------------------------------
+
+/**
+ * The pocket (x 32-35, floor top 9) behind its mouth M (x 31, open in the dark): badge b (x 32-33),
+ * the archive door g (x 34, a & b & light on), the key (x 35). From 3 players Ruben climbs in, the
+ * friend two links down the chain holds badge a (x 24-25) and works the light switch N (x 26-27)
+ * beside it, Ruben's neighbour holds the rope in between. At 2 players F0 climbs in (b needs 1)
+ * and Ruben, under the pocket, works the light switch n (x 33-34) and holds badge A (x 31-32).
+ */
+const JUMP_IN = 29.6;
+const IN_POCKET = 32.5;
+const A_X = 25.0;
+const N_X = 26.65;
+const MIDDLE_X = 29.6;
+const A2_X = 31.5;
+const N2_X = 34.0;
+const climber = (n: number): Role => (n === 2 ? "F0" : "R");
+/** At 2 players Ruben works the lights and the badge; from 3 the a-holder (two links from Ruben) does. */
+const aHolder = (n: number): Role => (n === 2 ? "R" : (`F${n - 3}` as Role));
+
+function setArchive(n: number, want: boolean, label: string): Phase {
+  const r = aHolder(n);
+  const [on, back] = n === 2 ? [N2_X, A2_X] : [N_X, A_X];
+  const char = n === 2 ? "n" : "N";
+  return {
+    name: `3. ${r} ${want ? "switches the archive's light off" : "switches the archive's light back on"} (${label}), then back on the badge`,
+    do: { [r]: seq(when((w) => lit(char)(w) !== want, pressPlate(char, on, back)), walk(back, { ...never, tol: 0.12 })) },
+    until: (w) => lit(char)(w) === want && cond.near(r, back, 0.15)(w),
+    timeout: 6,
+  };
+}
+
+function archives(n: number): Phase[] {
+  const c = chain(n);
+  const up = climber(n);
+  const holder = aHolder(n);
+  const spots: Array<[Role, number]> = [];
+  if (n === 2) spots.push(["F0", JUMP_IN], ["R", A2_X]);
+  else {
+    // Left to right: the free ones, the a-holder, Ruben's neighbour, Ruben.
+    c.slice(0, n - 3).forEach((r, k) => spots.push([r, A_X - 1.0 * (n - 3 - k)]));
+    spots.push([holder, A_X], [c[n - 2]!, 27.9], ["R", JUMP_IN]);
+  }
+  const go: Phase["do"] = {};
+  for (const [r, x] of spots) go[r] = walk(x, { ...never, tol: 0.15 });
+  const phases: Phase[] = [
+    { name: "3. along the tunnel under the pocket into the archives", do: go, until: cond.all(...spots.map(([r, x]) => cond.near(r, x, 0.25))), timeout: 15 },
+    setArchive(n, true, "the pocket's mouth opens"),
+    { name: `3. ${up} jumps into the pocket, onto badge b`, do: { [up]: seq(leap(IN_POCKET, { rise: 0.15 }), walk(IN_POCKET, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(up, 9), cond.near(up, IN_POCKET, 0.15)), timeout: 5 },
+  ];
+  if (n > 2) phases.push({ name: `3. ${c[n - 2]} steps under the mouth (the rope)`, do: { [c[n - 2]!]: walk(MIDDLE_X, { ...never, tol: 0.15 }) }, until: cond.near(c[n - 2]!, MIDDLE_X, 0.25), timeout: 4 });
+  phases.push(
+    setArchive(n, false, `the mouth shuts on ${up}, the door opens`),
+    { name: `3. ${up} steps into the door for the key, and back`, do: { [up]: seq(walk(34.8, { ...never, tol: 0.08 }), walk(IN_POCKET, { ...never, tol: 0.15 })) }, until: cond.all(cond.keyTaken, cond.near(up, IN_POCKET, 0.25)), timeout: 6 },
+    setArchive(n, true, `the mouth opens for ${up}`),
+    { name: `3. ${up} drops out of the pocket`, do: { [up]: walk(n === 2 ? 28.6 : 30.4, { tol: 0.2, drop: true }) }, until: (w) => body(w, up).grounded && feetOf(w, up) > 10.9, timeout: 5 },
+  );
+  return phases;
+}
+
+// --- Beat 4: Le portique ---------------------------------------------------------------------
+
+/**
+ * The anti-theft gate: two strips that come out together for the first half of each 2.4 s, P (x
+ * 14-15) and Q (x 8-9), with an island between them (x 10-13, three fit) and the door past Q (x 2).
+ */
+const PERIOD = 2.4;
+const S0_X = 16.6;
+const ISLE_X = 10.7;
+const ISLE_STEP = 1.3;
+const S2_X = 7.4;
+
+/** Where in the clock's period we are, 0..1 (both strips out in [0, 0.5)). */
+const clock = (w: CoopWorld) => {
+  const f = (w.levelTick * COOP_DT) / PERIOD;
+  return f - Math.floor(f);
+};
+
+/**
+ * The team crosses like a caterpillar: in each open window everyone moves on one stage at most
+ * (before P, the island, past Q), and two neighbours on the rope are never more than one stage
+ * apart (before P and past Q is too far). At each window's start the plan moves the island on
+ * whenever the one behind comes onto it or is on it already, and brings onto the island whoever
+ * the one ahead will wait for there (three at most). The front one carries the key and opens the
+ * door; each one goes in once the one behind him is past Q.
+ */
+function portique(n: number): Phase[] {
+  const c = chain(n);
+  const stage = c.map(() => 0);
+  let planned = -1;
+  const plan = (w: CoopWorld) => {
+    const win = Math.floor((w.levelTick * COOP_DT) / PERIOD);
+    const f = clock(w);
+    if (win === planned || f < 0.5 || f > 0.56) return;
+    planned = win;
+    const next = [...stage];
+    // From the back: whoever is before P comes onto the island if the one ahead will be there or past it.
+    for (let k = 0; k < n; k++) {
+      if (stage[k] === 0 && (k === 0 || next[k - 1]! >= 1) && next.filter((s) => s === 1).length < 3) next[k] = 1;
+    }
+    // The island moves on where the one behind will be on the island or past it.
+    for (let k = n - 1; k >= 0; k--) {
+      if (stage[k] === 1 && (k === n - 1 || next[k + 1]! >= 1)) next[k] = 2;
+    }
+    // Who comes onto the island must not find it full once the others moved on; recount.
+    for (let k = 0; k < n; k++) stage[k] = next[k]!;
+  };
+  const passKey: Phase[] = [];
+  for (let k = n - 1; k > 0; k--) {
+    const from = c[k]!;
+    const to = c[k - 1]!;
+    passKey.push({ name: `4. ${to} takes the key from ${from}`, do: { [to]: takeKeyFrom(from), [from]: walk(body2x(k), { ...never, tol: 0.2 }) }, until: (w) => w.props.keyCarrier === roleIndex(to, n), timeout: 6 });
+  }
+  const line: Phase["do"] = {};
+  c.forEach((r, k) => (line[r] = walk(S0_X + k, { ...never, tol: 0.1 })));
+  const goals: Phase["do"] = {};
+  c.forEach((r, k) => {
+    let inner: Goal | null = null;
+    goals[r] = {
+      label: "portique",
+      step(cx) {
+        const w = cx.w;
+        plan(w);
+        const now = stage[k]!;
+        const behindIn = k === n - 1 || stage[k + 1] === 2 || w.inside[roleIndex(c[k + 1]!, n)];
+        if (now === 2 && w.props.doorOpen && behindIn) {
+          inner ??= enter();
+          return inner.step(cx);
+        }
+        let x: number;
+        if (now === 0) x = S0_X + stage.filter((s, j) => j < k && s === 0).length;
+        else if (now === 1) x = ISLE_X + ISLE_STEP * stage.filter((s, j) => j < k && s === 1).length;
+        else x = k === 0 ? 2.5 : Math.max(3.5, S2_X - stage.filter((s, j) => j > k && s === 2).length);
+        return walk(x, { ...never, tol: 0.08 }).step({ ...cx, t: 0 });
+      },
+      done: (cx) => cx.w.inside[cx.i] === true,
+    };
+  });
+  return [
+    ...passKey,
+    { name: "4. everyone lines up before the portique", do: line, until: cond.all(...c.map((r, k) => cond.near(r, S0_X + k, 0.2))), timeout: 15 },
+    { name: "4. the portique, in rhythm, and through the door", do: goals, until: cond.won, timeout: 40 },
+  ];
+}
+
+/** Where body k of the chain waits for the key to come down the line (in the archives, left of the pocket). */
+function body2x(k: number): number {
+  return 22.5 + k;
+}
+
+export const solution: CoopSolution = (n) => [...accueil(n), ...rayonnages(n), ...archives(n), ...portique(n)];
 
 export const shortcuts: Record<string, CoopSolution> = {};
 export const recoveries: Record<string, CoopSolution> = {};
 
 void feetOf;
 void active;
-void enter;
-void takeKeyFrom;
-void wait;
