@@ -123,6 +123,9 @@ export class ThingViews {
   private key: Phaser.GameObjects.Image | null = null;
   private door: { img: Phaser.GameObjects.Image; count: Label } | null = null;
   private deadline: Phaser.GameObjects.Image[] = [];
+  /** Retractable spikes: the teeth out, the teeth put away (null for spikes always out). */
+  private spikes: Array<{ out: Phaser.GameObjects.Image; away: Phaser.GameObjects.Image | null }> = [];
+
 
   constructor(
     private scene: Phaser.Scene,
@@ -176,8 +179,8 @@ export class ThingViews {
     const thingsOf = <K extends CoopThing["def"]["kind"]>(kind: K) => level.things.filter((t) => t.def.kind === kind);
 
     // Wires and their badges (static, world pixels).
-    const inverted = new Set(thingsOf("gate").filter((t) => t.def.kind === "gate" && t.def.inverted).map((t) => t.index));
     const badges = new Map<string, { p: Point; mark: LinkMark; crossed: boolean }>();
+    const joins = new Map<number, { p: Point[]; join: "&" | "|" }>();
     levelWires(level).forEach((wire, i) => {
       const mark = this.marks.get(wire.link)!;
       const pts = wireCurve(wire.from, wire.to).map((p) => ({ x: p.x * C, y: p.y * C }));
@@ -193,7 +196,21 @@ export class ThingViews {
         }
       });
       badges.set(`${wire.from.x},${wire.from.y}`, { p: wire.from, mark, crossed: false });
-      badges.set(`${wire.to.x},${wire.to.y}`, { p: wire.to, mark, crossed: inverted.has(wire.target) });
+      badges.set(`${wire.to.x},${wire.to.y}`, { p: wire.to, mark, crossed: wire.crossed });
+      if (wire.join) {
+        const j = joins.get(wire.target) ?? { p: [], join: wire.join };
+        j.p.push(wire.to);
+        joins.set(wire.target, j);
+      }
+    });
+    // A target on several links: « ET » (all of them) or « OU » (any) under its badges.
+    [...joins.values()].forEach((j, i) => {
+      const x = (j.p.reduce((s, q) => s + q.x, 0) / j.p.length) * C;
+      const y = Math.max(...j.p.map((q) => q.y)) * C + 15;
+      a.add(`join-${i}`, x - 16, y - 8, 34, 18, (ctx) => {
+        panel(ctx, x - 14, y - 6, 28, 13, 4, { shadow: false, line: 1.5 });
+        text(ctx, j.join === "&" ? "ET" : "OU", x, y + 0.5, titleFont(10), INK_CSS);
+      });
     });
     [...badges.values()].forEach((b, i) => {
       a.add(`badge-${i}`, b.p.x * C - 11, b.p.y * C - 11, 24, 25, (ctx) => badge(ctx, b.p.x * C, b.p.y * C, b.mark, b.crossed, 7.5));
@@ -557,6 +574,40 @@ export class ThingViews {
       if (t.def.kind !== "spikes") continue;
       const dir = t.def.dir;
       a.add(`spikes-${t.index}`, t.x * C - 4, t.y * C - 4, t.w * C + 12, t.h * C + 12, (ctx) => drawSpikes(ctx, t, dir));
+      if (t.def.link !== undefined || t.def.period !== undefined) {
+        a.add(`spikes-in-${t.index}`, t.x * C - 4, t.y * C - 4, t.w * C + 12, t.h * C + 12, (ctx) => drawSpikesIn(ctx, t, dir));
+      }
+    }
+
+    // Moving saws: their rail (the disc itself is drawn every frame).
+    for (const t of thingsOf("saw")) {
+      if (t.def.kind !== "saw") continue;
+      const x0 = (t.x + t.w / 2) * C;
+      const y0 = (t.y + t.h / 2) * C;
+      const dx = (t.def.dx ?? 0) * C;
+      const dy = (t.def.dy ?? 0) * C;
+      a.add(`sawrail-${t.index}`, Math.min(x0, x0 + dx) - 8, Math.min(y0, y0 + dy) - 8, Math.abs(dx) + 16, Math.abs(dy) + 16, (ctx) => {
+        ctx.strokeStyle = RED_CSS;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + dx, y0 + dy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.8;
+        ctx.strokeStyle = INK_CSS;
+        ctx.lineWidth = 2;
+        for (const [x, y] of [
+          [x0, y0],
+          [x0 + dx, y0 + dy],
+        ] as const) {
+          ctx.beginPath();
+          ctx.arc(x, y, 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      });
     }
 
     // Deadly pits ("~"): a dark bottom, a red edge and "TUE".
@@ -680,7 +731,13 @@ export class ThingViews {
       const name = fragileFrame(t, "intact");
       this.fragiles.push({ img: this.img(name, t.x * C, t.y * C, DEPTH.props), name });
     }
-    for (const t of thingsOf("spikes")) this.img(`spikes-${t.index}`, 0, 0, DEPTH.over);
+    for (const t of thingsOf("spikes")) {
+      const out = this.img(`spikes-${t.index}`, 0, 0, DEPTH.over);
+      const away = this.atlas.has(`spikes-in-${t.index}`) ? this.img(`spikes-in-${t.index}`, 0, 0, DEPTH.over).setVisible(false) : null;
+      this.spikes.push({ out, away });
+    }
+    for (const t of thingsOf("saw")) this.img(`sawrail-${t.index}`, 0, 0, DEPTH.under);
+    for (let i = 0; this.atlas.has(`join-${i}`); i++) this.img(`join-${i}`, 0, 0, DEPTH.label);
     for (let i = 0; this.atlas.has(`void-${i}`); i++) this.img(`void-${i}`, 0, 0, DEPTH.over);
     for (let i = 0; this.atlas.has(`glass-${i}`); i++) this.img(`glass-${i}`, 0, 0, DEPTH.over);
     for (let i = 0; this.atlas.has(`stop-${i}`); i++) this.img(`stop-${i}`, 0, 0, DEPTH.under);
@@ -749,7 +806,11 @@ export class ThingViews {
       const v = this.plates[i]!;
       this.atlas.set(v.cap, `cap-${v.w}-${s.active ? "on" : "off"}`);
       v.cap.y = s.thing.y * C + (s.active ? 6 : s.load > 0 ? 3 : 0);
-      this.setLabel(v.label, plateLabel(s.load, s.need, s.exact));
+      let label = plateLabel(s.load, s.need, s.exact);
+      // A timer (minuterie): the seconds left once its weight is gone. A light switch: on or off.
+      if (s.holdFor > PROPS.plateHold && s.active && s.hold < s.holdFor) label = `${s.hold.toFixed(1)} s`;
+      if (s.toggle) label = s.need > 1 ? `${s.need} · ${s.active ? "ON" : "OFF"}` : s.active ? "ON" : "OFF";
+      this.setLabel(v.label, label);
     });
 
     // Gates: bars from the lintel down to what is left closed.
@@ -859,7 +920,20 @@ export class ThingViews {
       const v = this.terminals[i]!;
       v.off?.setVisible(!p.terminalPowered(term));
       v.flash.setVisible(nowMs < v.flashUntil && Math.floor(nowMs / 90) % 2 === 0);
-      if (term.def.together !== undefined && term.usedAt >= 0) {
+      const timer = term.def.timer;
+      const leftS = timer !== undefined ? p.latchSecondsLeft(term.def.link, frame.levelTick) : 0;
+      if (timer !== undefined && leftS > 0) {
+        // « Session expirée » soon: an orange ring emptying, red in the last second.
+        const left = Math.min(1, leftS / timer);
+        front.fillStyle(WHITE, 1);
+        front.fillCircle(v.ring.x, v.ring.y, 10);
+        front.fillStyle(leftS < 1 ? RED : ORANGE, 1);
+        front.beginPath();
+        front.slice(v.ring.x, v.ring.y, 9, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2, false);
+        front.fillPath();
+        front.lineStyle(2, INK, 1);
+        front.strokeCircle(v.ring.x, v.ring.y, 10);
+      } else if (term.def.together !== undefined && term.usedAt >= 0) {
         const left = 1 - (frame.levelTick - term.usedAt) / Math.round(PROPS.togetherWindow / COOP_DT);
         if (left > 0) {
           front.fillStyle(WHITE, 1);
@@ -873,6 +947,30 @@ export class ThingViews {
         }
       }
     });
+
+    // Retractable spikes: out, put away, or about to come out (clock spikes blink first).
+    p.spikes.forEach((sp, i) => {
+      const v = this.spikes[i];
+      if (!v || !v.away) return;
+      let out = p.spikesOut(sp, frame.levelTick);
+      if (!out && sp.def.period !== undefined) {
+        const warn = PROPS.spikesWarn / sp.def.period;
+        if (p.spikesPhase(sp, frame.levelTick) > 1 - warn) out = Math.floor(t * 10) % 2 === 0;
+      }
+      v.out.setVisible(out);
+      v.away.setVisible(!out);
+    });
+
+    // Moving saws: a spinning red disc where the world has it.
+    const time = frame.levelTick * COOP_DT;
+    for (const sw of p.saws) {
+      const d = sw.def;
+      const th = sw.thing;
+      const prog = d.link === undefined ? (1 - Math.cos(2 * Math.PI * (time / (d.period ?? 1) + (d.phase ?? 0)))) / 2 : sw.p;
+      const cx = (th.x + th.w / 2 + (d.dx ?? 0) * prog) * C;
+      const cy = (th.y + th.h / 2 + (d.dy ?? 0) * prog) * C;
+      drawSawDisc(front, cx, cy, sw.r * C, time * 9);
+    }
 
     // Fragile floors.
     p.fragiles.forEach((f, i) => {
@@ -1571,4 +1669,68 @@ function drawDeadlineTile(ctx: CanvasRenderingContext2D): void {
   ctx.rotate(-Math.PI / 2);
   text(ctx, "DEADLINE", 0, 0, titleFont(21), WHITE_CSS, { stroke: INK_CSS, strokeWidth: 5 });
   ctx.restore();
+}
+
+/** Spikes put away: their base plate, with the tips just showing (they can come out). */
+function drawSpikesIn(ctx: CanvasRenderingContext2D, t: CoopThing, dir: "up" | "down" | "left" | "right"): void {
+  const X = t.x * C;
+  const Y = t.y * C;
+  const W = t.w * C;
+  const H = t.h * C;
+  const k = 5;
+  let r: [number, number, number, number];
+  if (dir === "up") r = [X + 1, Y + H - k, W - 2, k];
+  else if (dir === "down") r = [X + 1, Y, W - 2, k];
+  else if (dir === "left") r = [X + W - k, Y + 1, k, H - 2];
+  else r = [X, Y + 1, k, H - 2];
+  ctx.fillStyle = WHITE_CSS;
+  ctx.fillRect(r[0], r[1], r[2], r[3]);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = INK_CSS;
+  ctx.strokeRect(r[0], r[1], r[2], r[3]);
+  // Small red tips along the plate.
+  ctx.fillStyle = RED_CSS;
+  const along = dir === "up" || dir === "down";
+  const n = Math.max(2, Math.round((along ? W : H) / 10));
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.5) / n;
+    const px = along ? r[0] + f * r[2] : dir === "left" ? r[0] : r[0] + r[2];
+    const py = along ? (dir === "up" ? r[1] : r[1] + r[3]) : r[1] + f * r[3];
+    const ox = along ? 0 : dir === "left" ? -3 : 3;
+    const oy = along ? (dir === "up" ? -3 : 3) : 0;
+    ctx.beginPath();
+    ctx.moveTo(px - (along ? 2.5 : 0), py - (along ? 0 : 2.5));
+    ctx.lineTo(px + ox, py + oy);
+    ctx.lineTo(px + (along ? 2.5 : 0), py + (along ? 0 : 2.5));
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+}
+
+/** A saw disc of radius `r` (pixels) at (x, y), turned by `angle` radians: red teeth, white hub. */
+function drawSawDisc(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, angle: number): void {
+  const n = 10;
+  const pts: Phaser.Math.Vector2[] = [];
+  for (let i = 0; i < n; i++) {
+    const a0 = angle + (i / n) * Math.PI * 2;
+    const a1 = angle + ((i + 0.6) / n) * Math.PI * 2;
+    pts.push(new Phaser.Math.Vector2(x + Math.cos(a0) * r * 0.72, y + Math.sin(a0) * r * 0.72));
+    pts.push(new Phaser.Math.Vector2(x + Math.cos(a1) * r, y + Math.sin(a1) * r));
+  }
+  g.fillStyle(INK, 1);
+  g.fillPoints(
+    pts.map((p) => new Phaser.Math.Vector2(p.x + SHADOW_X * 0.6, p.y + SHADOW_Y * 0.6)),
+    true,
+  );
+  g.fillStyle(RED, 1);
+  g.fillPoints(pts, true);
+  g.lineStyle(2.5, INK, 1);
+  g.strokePoints(pts, true, true);
+  g.fillStyle(WHITE, 1);
+  g.fillCircle(x, y, r * 0.3);
+  g.strokeCircle(x, y, r * 0.3);
+  g.fillStyle(INK, 1);
+  g.fillCircle(x, y, r * 0.09);
 }

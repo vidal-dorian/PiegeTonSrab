@@ -6,7 +6,7 @@
  * their rigs here; cells of glass and deadly pits are grouped into windows and pits.
  */
 import { isSolidCell, type Level } from "@game/shared";
-import { playersMatch, PROPS, type CoopLevel, type CoopThing, type ThingDef } from "@game/shared/coop";
+import { parseLinkExpr, playersMatch, PROPS, type CoopLevel, type CoopThing, type ThingDef } from "@game/shared/coop";
 
 export interface Point {
   x: number;
@@ -25,7 +25,10 @@ export interface LinkMark {
   round: number;
 }
 
-/** The link a thing drives (plate, terminal) or follows (gate, linked platform), if any. */
+/**
+ * The link a thing drives (plate, terminal) or follows (gate, linked platform, retractable spikes,
+ * linked saw), if any. What a follower follows may be a link expression ("a&!b"): see followedLinks.
+ */
 export function thingLink(def: ThingDef): string | null {
   switch (def.kind) {
     case "plate":
@@ -33,10 +36,19 @@ export function thingLink(def: ThingDef): string | null {
     case "terminal":
       return def.link;
     case "mover":
+    case "spikes":
+    case "saw":
       return def.link ?? null;
     default:
       return null;
   }
+}
+
+/** The plain links a follower's expression reads, with whether each is negated ("!a"), and how they combine. */
+export function followedLinks(def: ThingDef): { all: boolean; terms: Array<{ link: string; not: boolean }> } | null {
+  if (def.kind === "plate" || def.kind === "terminal") return null;
+  const expr = thingLink(def);
+  return expr === null ? null : parseLinkExpr(expr);
 }
 
 /**
@@ -49,10 +61,13 @@ export function linkMarks(things: readonly CoopThing[]): Map<string, LinkMark> {
   for (const t of things) if (t.def.kind === "plate" || t.def.kind === "terminal") driven.add(t.def.link);
   const out = new Map<string, LinkMark>();
   for (const t of things) {
-    const link = thingLink(t.def);
-    if (link === null || !driven.has(link) || out.has(link)) continue;
-    const i = out.size;
-    out.set(link, { symbol: LINK_SYMBOLS[i % LINK_SYMBOLS.length]!, round: Math.floor(i / LINK_SYMBOLS.length) });
+    const followed = followedLinks(t.def);
+    const links = followed ? followed.terms.map((x) => x.link) : [thingLink(t.def)];
+    for (const link of links) {
+      if (link === null || !driven.has(link) || out.has(link)) continue;
+      const i = out.size;
+      out.set(link, { symbol: LINK_SYMBOLS[i % LINK_SYMBOLS.length]!, round: Math.floor(i / LINK_SYMBOLS.length) });
+    }
   }
   return out;
 }
@@ -64,6 +79,13 @@ export interface Wire {
   target: number;
   from: Point;
   to: Point;
+  /**
+   * The target's end of the wire is drawn crossed: the target does the opposite of the link (an
+   * inverted gate, or a "!" term of its expression; both cancel out).
+   */
+  crossed: boolean;
+  /** Targets on an expression of several links: "&" (all) or "|" (any), else null. */
+  join: "&" | "|" | null;
 }
 
 /** Whether any cell of the row just under a box (x .. x + w) is solid. */
@@ -102,21 +124,46 @@ export function wireAnchor(level: CoopLevel, t: CoopThing): Point {
 export function levelWires(level: CoopLevel): Wire[] {
   const wires: Wire[] = [];
   const sources = level.things.filter((t) => t.def.kind === "plate" || t.def.kind === "terminal");
-  const targets = level.things.filter((t) => t.def.kind === "gate" || (t.def.kind === "mover" && t.def.link !== undefined));
+  const targets = level.things.filter((t) => followedLinks(t.def) !== null);
   const powered = level.things.filter((t) => t.def.kind === "terminal" && t.def.power !== undefined);
+  // Several wires into one target (an expression) end side by side, half a cell apart.
+  const spread = (to: Point, k: number, n: number): Point => (n <= 1 ? to : { x: to.x + (k - (n - 1) / 2) * 0.5, y: to.y });
   for (const s of sources) {
     const link = thingLink(s.def);
+    if (link === null) continue;
     for (const t of targets) {
-      if (thingLink(t.def) !== link || link === null) continue;
-      wires.push({ link, source: s.index, target: t.index, from: wireAnchor(level, s), to: wireAnchor(level, t) });
+      const f = followedLinks(t.def)!;
+      const k = f.terms.findIndex((x) => x.link === link);
+      if (k < 0) continue;
+      const inverted = (t.def.kind === "gate" || t.def.kind === "spikes" || t.def.kind === "saw") && t.def.inverted === true;
+      wires.push({
+        link,
+        source: s.index,
+        target: t.index,
+        from: wireAnchor(level, s),
+        to: spread(wireAnchor(level, t), k, f.terms.length),
+        crossed: f.terms[k]!.not !== inverted,
+        join: f.terms.length > 1 ? (f.all ? "&" : "|") : null,
+      });
     }
-    if (s.def.kind !== "plate" || link === null) continue;
+    if (s.def.kind !== "plate") continue;
     for (const t of powered) {
-      if (t.def.kind !== "terminal" || t.def.power !== link) continue;
+      if (t.def.kind !== "terminal" || t.def.power === undefined) continue;
+      const f = parseLinkExpr(t.def.power);
+      const k = f.terms.findIndex((x) => x.link === link);
+      if (k < 0) continue;
       // A stack of terminals on the same power gets one wire, to its lowest one.
       const below = terminalBelow(level.things, t);
-      if (below && below.def.kind === "terminal" && below.def.power === link) continue;
-      wires.push({ link, source: s.index, target: t.index, from: wireAnchor(level, s), to: wireAnchor(level, t) });
+      if (below && below.def.kind === "terminal" && below.def.power === t.def.power) continue;
+      wires.push({
+        link,
+        source: s.index,
+        target: t.index,
+        from: wireAnchor(level, s),
+        to: spread(wireAnchor(level, t), k, f.terms.length),
+        crossed: f.terms[k]!.not,
+        join: f.terms.length > 1 ? (f.all ? "&" : "|") : null,
+      });
     }
   }
   return wires;

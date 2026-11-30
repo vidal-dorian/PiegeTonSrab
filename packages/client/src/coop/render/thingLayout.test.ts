@@ -231,3 +231,31 @@ describe("fragile floors (Soutenance 1/3)", () => {
     expect(fragileStates(ch("f"))).toEqual(["intact", "stress", "broken"]);
   });
 });
+
+describe("link expressions on screen (the 2026-11-30 things)", () => {
+  it("a gate on 'a&!b' gets one wire per plate, side by side, the '!' one crossed, joined by ET; spikes and saws get wires", async () => {
+    const { showcase2Level } = await import("../devShowcase2");
+    const lv = parseCoopLevel(showcase2Level, 2);
+    const ch = (c: string) => lv.things.find((t) => t.char === c)!;
+    const wires = levelWires(lv);
+    const toH = wires.filter((w) => w.target === ch("h").index);
+    expect(toH.map((w) => [lv.things[w.source]!.char, w.crossed, w.join])).toEqual([
+      ["b", false, "&"],
+      ["c", true, "&"],
+    ]);
+    expect(toH[0]!.to.x).toBeLessThan(toH[1]!.to.x);
+    const marks = linkMarks(lv.things);
+    expect(marks.has("L1") && marks.has("L2")).toBe(true);
+    expect(marks.has("L1&!L2")).toBe(false);
+    // Spikes and both linked saws follow the plate p; the inverted saw's end is crossed.
+    const fromP = wires
+      .filter((w) => w.source === ch("p").index)
+      .map((w) => [lv.things[w.target]!.char, w.crossed] as const)
+      .sort((a, b) => a[0].localeCompare(b[0]));
+    expect(fromP).toEqual([
+      ["W", true],
+      ["s", false],
+      ["y", false],
+    ]);
+  });
+});
