@@ -401,8 +401,16 @@ Defaults (proposed in the approved plan, not yet played by Dorian):
   and adds its weight to whoever holds it.
 - Towers: standing on heads; a carrier cannot jump; no jump from a base in the air; no vertical speed kept
   when leaving a support (except seesaw and spring). Reach: alone a step of 2 (the jump peaks at exactly 3.0),
-  a 2-tower 3, a 3-tower 4. No wall jump or wall slide in this mode. Bodies block each other sideways and never
-  push each other; nothing ever crushes a body.
+  a 2-tower 3, a 3-tower 4. No wall jump or wall slide in this mode. Bodies shove each other by weight
+  (decided 2026-11-30 by Dorian): a grounded body that has pressed into another standing level with it (feet
+  at most 0.05 apart) for 0.25 s shoves it, and the
+  bodies touching ahead of it, at 2.2 cells/s, when the row pushing behind it (own masses: friend 1, Ruben 2,
+  riders add nothing) reaches the weight pushed (with what stands on it and who hangs from it) plus the
+  strength of those pushing back: a friend shoves a friend, Ruben two friends, two friends Ruben, and of two
+  rows pushing head-on the stronger wins (equal rows stall). A shove may take a friend off a ledge or into a
+  hazard, Pico Park style: the death is the shover's (« Le Traître »); it never takes a rope link past its
+  stop. Walls, crates, gates and bodies in the air stop it; crates are never pushed through a body and never
+  push anyone. Nothing ever crushes a body.
 - The objective is Ruben's USB key: picked up on touch, taken from its holder with Down; the holder opens the
   classroom door by touching it; Down enters or leaves; the level is won when everyone is in. Holding R for
   1.5 s restarts the level (half the team from 3 players).
@@ -1542,6 +1550,122 @@ M5 wave D3, Soutenance 2/3 repaired (2026-11-29; the coop10b lane repaired on it
   each won by the same replay: the same level, names and bodies on the 3 screens (authority traces
   identical on every shared tick), and « Semestre validé ! » after La démo with the same recap on all
   3 screens, listing « Niveau 11 · Soutenance 2/3 · Les questions du jury ». No console errors.
+
+Start at any level, resume where the group stopped (2026-11-30; asked by Dorian, « choisir à partir
+de quel niveau la partie se lance » so a group that stopped at level 5 plays level 5 next time; the
+behaviour below is a default, not yet played by Dorian):
+
+- Lobby (`coopScreens.ts`, host, phase "lobby"): under « Lancer l'histoire » (the story from level 1 with
+  the intro, still the way in for a new group) the host can start straight at a level, without the intro:
+  « Choisir un autre niveau » / « Commencer à un autre niveau » opens the level list (`levelPicker`, the
+  same as between levels) and « Commencer au niveau N » sends `coopPlay`. Same player-count rule as the
+  story (2 connected, or alone in a dev build). With a level to resume, the orange button is « Reprendre
+  au niveau 5 · La Salle » (that level preselected, the story button turns white); the other players see
+  « Sur cet ordinateur, la dernière partie s'est arrêtée au niveau 5 · … ».
+- Where the group stopped is kept on every player's computer (so whoever hosts next time has it):
+  localStorage `coop.resume`, a level id (not an index: levels can be reordered), guarded like
+  `coop.cleared` (`progress.ts`). Set to a level's id when it starts on this screen (online only, not the
+  `?coopLocal` dev tool), to the next level's id when it is cleared, and removed after the last level
+  (coop10c): the campaign is over, the next game starts with the story. An id no longer in the list
+  resumes nothing (level 1 preselected, no « Reprendre » line).
+- Server (`session.ts`), `coopPlay` in phase "lobby": the level starts at once (no intro, no cast message);
+  Ruben is the lobby's pick, else the name rule, else the lot (as before); `waiting` flags and the old
+  end card are cleared and a player away in their reconnection window is waited for (as before). Changed:
+  the campaign's recap. A game started from the lobby at the level that continues the room's campaign
+  (the one after its last clear, e.g. the host went back to the lobby and resumes) keeps it; any other
+  level starts a new campaign counted from that level (a new room resuming at level 5 shows levels 5 to
+  12 in « Semestre validé ! »; replaying from the lobby after the finale no longer counts levels twice).
+  Between levels (the end card's list) the campaign always goes on, as before. No protocol change.
+- Tests: `coopSession.test.ts` (« a game started from the lobby at any level »: 4 tests),
+  `coopText.test.ts` (the stored id, the next level, by id after a reorder, storage missing or throwing,
+  the lobby's buttons and labels), `coopLobbyResume.test.ts` (the lobby scene hands the stored level to
+  the screen and `coopPlay` goes out), `coopLobbyScreen.test.ts` (the screen on a fake DOM: resume, pick,
+  a new room forgets the last room's pick and open list, no level button during the intro's phase).
+  Browser: a solo dev room with `coop.resume` = coop05 showed
+  « Reprendre au niveau 5 · La Salle »; picking level 3 started « Niveau 3 · L'Amphi » without the intro
+  and stored coop03.
+- Open: the recap of a game resumed in a new room does not say it started at level 5 (it lists the
+  levels it has); whether a group wants the story's intro skipped too when starting at level 1 from the
+  list (it is: only « Lancer l'histoire » plays the intro).
+
+Bodies shove each other by weight (2026-11-30; asked by Dorian: « un personnage ne peut pousser que
+le poids qu'il fait… on ne peut pas pousser Ruben alors que Ruben peut pousser 2 personnes. 2 personnes
+dont le poids est additionné peuvent pousser Ruben »):
+
+- Decided by Dorian: (1) a shove may take a friend off a ledge or into a hazard, Pico Park style (no footing
+  or hazard guard; the rope clamp stays: a shove never takes a link past ROPE_MAX_LENGTH); (2) head-on, the
+  stronger wins: a load moves iff the pushing row's strength >= its weight + the strength of those pushing
+  back (Ruben drives back a friend pushing against him, equal rows stall); (3) a lean of 0.25 s
+  (`COOP.shoveLean`, `SHOVE_LEAN_STEPS` = 30) before anything moves.
+- Defaults (not yet played by Dorian): the pushers' strength is their own mass (friend 1, Ruben 2, riders add
+  nothing, `props.rowStrength`, the crate row generalised); the pushed weight is `weightOf` (with what stands
+  on it and who hangs from it: a friend carrying a friend or an anchor holding a friend weighs 2); speed 2.2
+  cells/s (the crate's); a « POUSSE-TOI ! » pof when a shove starts (event `shove`) and the lobby sentence
+  « On pousse jusqu'à son poids : un pote pousse un pote, Ruben deux potes, et il faut être deux pour pousser
+  Ruben. ». Bodies in the air, inside the door, carried up by a rising lift/pad/pan or standing on something
+  that moved this step neither shove nor are shoved; walls, crates, gates and airborne bodies stop the train
+  through normal collisions; crates never push bodies and a body standing still is a wall for a crate.
+- Engine: `world.shoveBodies` runs after `carryRisingPiles` and before the node loop (right then left, by
+  index; load moved front first with `moveStack`); `beginX` takes a shove like a carry; `moverRope`'s link
+  loop became `ropeRoomFor`. Blame: `shovedBy` (referee-only, not saved, like `groundLost`: the server's
+  events carry the blame) feeds a new `BlameWhy` "shove" for a body that leaves its floor or dies within
+  0.1 s of being shoved; it counts in `caused` (« Le Traître »); deathQuip « X a poussé Y un peu trop loin.
+  Techniquement, c'est du travail d'équipe. ». State: `leanSteps` per body (saved, hashed, snapshot
+  VERSION 5, one byte); `COOP_PROTOCOL_VERSION` 13 -> 14 (this one bump also covers the start-at-level
+  change above).
+- Bots: `coop01.solution.ts` `trench`: at 4-5 players the friends outside the pile huddle 1.0 + 0.85 x rank
+  behind the rim instead of walking into Ruben's back (one slid under the pile's top, then a head-on stall:
+  the solution and the shortcut « grab the key alone » timed out at 5). `coop10a.solution.ts` shortcut « a
+  lone friend jumps from the rim to the flight »: a phase where the others step back behind F0 first (the
+  haul had shoved F0 past the rim's spot and he could not shove two friends back). New shortcut ATTEMPTs
+  (failing at 2-5): coop02 « the friends shove Ruben off the lip (nobody sets his depth) », coop09 « Ruben
+  shoves the line over the fragile bridge ». Not added, by geometry: coop03 (the bench is two seats wide, a
+  second friend is on a head), coop10b (the floor between the pans is one cell; the friends behind Ruben are
+  a cell lower in the notch), coop06 (the 1-wide well: « two friends in the well » already presses in).
+- Bot times (check-coop-level, 2/3/4/5 players; before the shove in brackets where different): coop01 25.7
+  (25.4) / 26.0 / 27.2 / 28.3 (28.4); coop02 14.5 / 25.6 / 30.7 / 35.8 (35.9); coop03 16.2 / 17.9 / 19.2 /
+  21.9; coop04 20.9 / 22.8 / 24.1 / 26.5 (26.8); coop05 15.7 / 17.5 / 20.2 / 23.5; coop06 22.6 / 33.0 / 38.1
+  / 47.4; coop07 12.9 / 16.2 / 19.0 / 22.2; coop08 10.9 / 12.7 / 14.2 / 15.7; coop09 23.8 / 26.4 / 29.2 /
+  31.4; coop10a 31.8 / 36.6 / 39.5 (39.6) / 44.4 (44.7); coop10b 11.2 / 14.1 / 15.9 / 17.9; coop10c 14.5 /
+  14.7 / 15.2 / 15.7. No shove death in any solution, shortcut or recovery run.
+- Tests: `coopShove.test.ts` (25: the lean, the speed, the weight table, towers and a rider left behind by a
+  lip, an anchor weighs 2, trains against a wall or a crate, the crate row, the air, a shove into a pit and
+  into spikes blamed on the shover, a later walk-in is one's own, the rope clamp, index permutation, the
+  event once per shove across a save/load, determinism with save/load, the predictor bit for bit, the
+  snapshot at version 5). Docs: `docs/coop-levels.md` (« Bousculade »), coop01, coop02, coop09, coop10a,
+  coop10b sheets.
+- Open: not played in a browser yet; whether 0.25 s is enough to keep accidental shoves at pit edges rare.
+- Review (2026-11-30, adversarial reviewers: rules, physics, netcode, levels; 9 findings, all fixed, each
+  pinned by a test in `coopShove.test.ts` that failed before its fix):
+  - A lean a wall, crate, gate or airborne body stopped still recorded `shovedBy`: the trapdoor's death was
+    blamed on the leaner ("shove") instead of the plate. Now only bodies the shove really moved are recorded,
+    and the `moved` marks and the event need the load to have moved.
+  - A victim's own walk within 0.1 s of a shove (a rider walking off a shoved base's head, a shoved friend
+    walking into spikes) was the shover's. `shovedBy` now keeps the shove's direction: bodies pressing that
+    way are never recorded, and the blame is skipped (and forgotten on leaving the floor) when the victim
+    presses that way itself.
+  - The blame (and the event's `by`) is the heaviest of the pushing row, the front one on a tie (Ruben behind
+    a friend is the shover: the friend alone could not shove two).
+  - « POUSSE-TOI ! » was lost when a shove started after the lean was full (after a stalemate, a blocked
+    train, or a second friend joining to shove Ruben). `leanSteps` now counts to 30 and becomes 31 only once
+    that lean moved its load; the event fires on that step (saved state: no repeat after a reload).
+  - A shove could drive a body through one it already overlapped (moveX lets overlaps separate): a shove is
+    skipped when a carried body overlaps a solid collider ahead outside the carried set
+    (`overlapsAhead`), and inside the load a body never goes further than an overlapped body ahead went.
+  - The shove read weights left from before this step's door entries and catapult launches (the server and a
+    client that loaded its snapshot disagreed for a step). `step()` now ends with `computeLoads()`, so the
+    caches equal what `load()` rebuilds.
+  - A rider straddling two heads stood on the lower index (support chosen by collider id): whether one friend
+    could shove the base depended on the player order. `CoopController.senseContacts` now picks, among friends' heads,
+    the one under most of the feet, then the leftmost, then the lowest id (for every purpose, not just
+    shoves). A head still comes before any thing, and things keep their id order (a seesaw's cap and pads
+    rely on it: a first try with overlap for things too broke the cap tests and coop09's barbell recovery).
+  - coop06, the tray tower: the rider on Ruben's head stands 0.1 above the upper floor, so a friend leaning on
+    the tower from the floor for 0.25 s shoved him into the fryer (3-5 players). Contact for a shove (`frontOf`
+    and the row's pushers) now needs the feet level within `SHOVE_LEVEL` = 0.05: a body on the floor never
+    shoves a friend standing on a head beside it. Ledges and hazards stay allowed (Dorian's decision) between
+    bodies standing level.
+  - Bot times unchanged (check-coop-level, all 12 levels at 2-5 players, same as the table above).
 
 Status at the end of M4 (2026-11-26):
 

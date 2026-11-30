@@ -33,3 +33,42 @@ export function markCleared(levelId: string): void {
     // Storage unavailable: the tick is simply not remembered.
   }
 }
+
+/**
+ * Where the group stopped: the id of the co-op level to resume (key "coop.resume"), kept on every
+ * player's computer so whoever hosts next time finds it preselected in the lobby. Set when a level
+ * starts on this screen, moved to the next level when it is cleared, forgotten after the last one
+ * (the campaign is over: the next game starts with the story). An id, not an index: levels can be
+ * reordered; an id no longer in the list resumes nothing (the lobby falls back to level 1).
+ */
+export const RESUME_KEY = "coop.resume";
+
+/** The stored level id, or null (nothing stored, or anything unreadable). */
+export function parseResume(raw: string | null): string | null {
+  const id = raw?.trim() ?? "";
+  return id.length > 0 && id.length <= 64 ? id : null;
+}
+
+/** The level to resume once `clearedId` is cleared: the next one, or null after the last (or an unknown id). */
+export function resumeAfter(levels: ReadonlyArray<{ id: string }>, clearedId: string): string | null {
+  const i = levels.findIndex((l) => l.id === clearedId);
+  return i >= 0 ? (levels[i + 1]?.id ?? null) : null;
+}
+
+export function loadResume(): string | null {
+  try {
+    return parseResume(localStorage.getItem(RESUME_KEY));
+  } catch {
+    return null;
+  }
+}
+
+/** Remember the level to resume (null forgets it). */
+export function saveResume(levelId: string | null): void {
+  try {
+    if (levelId) localStorage.setItem(RESUME_KEY, levelId);
+    else localStorage.removeItem(RESUME_KEY);
+  } catch {
+    // Storage unavailable: the lobby simply starts at level 1 next time.
+  }
+}

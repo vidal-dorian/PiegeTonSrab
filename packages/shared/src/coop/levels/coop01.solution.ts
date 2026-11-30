@@ -199,7 +199,18 @@ function trench(n: number): Phase[] {
     },
     {
       name: "tranchée: Ruben carries the pile to the rim",
-      do: { "*": (i) => (pile.indexOf(i) > 0 ? idle() : walk(RIM, { jump: "never", tol: 0.25 })) },
+      do: {
+        "*": (i) =>
+          decide((w) => {
+            if (i === R) return walk(RIM, { jump: "never", tol: 0.25 });
+            if (pile.includes(i)) return idle();
+            // The others huddle behind Ruben without pressing into him: leaning on his back for
+            // 0.25 s would shove him (two friends shove Ruben), and one of them would end up under
+            // the pile's top.
+            const rank = byX(w, 1).filter((j) => !pile.includes(j)).indexOf(i);
+            return walk(RIM - 1.0 - 0.85 * rank, { jump: "never", tol: 0.25 });
+          }),
+      },
       until: after(0.3, (w) => piled(w) && cond.near("R", RIM, 0.25)(w)),
     },
     {

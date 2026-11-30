@@ -4,7 +4,8 @@
  * player's raw numbers summed over those levels (deaths caused, catches, seconds on plates...), not
  * only what each level's end card showed (at most four titles, each with its best holder only).
  *
- * Online the session (session.ts) keeps one per room, started again with the story, and sends it
+ * Online the session (session.ts) keeps one per room, started again with the story (or with a game
+ * started from the lobby at a level that does not continue it), and sends it
  * with every end card: the recap is the same for every player, including one who reloaded the page
  * or joined late. The local dev mode keeps one per page. Players are told apart by their name (a
  * player who reloads comes back with a new id but the same name). Pure bookkeeping: the titles are

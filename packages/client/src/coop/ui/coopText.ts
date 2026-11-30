@@ -1,5 +1,5 @@
 /**
- * Short texts of the co-op screens (French, in-game): level names, the clock, attempts, and how
+ * Short texts of the co-op screens (French, in-game): level names, the level to resume, the clock, attempts, and how
  * long Claude's bubbles stay up, and the lobby's "Réactivité" setting. Pure functions, tested.
  */
 import type { CoopLevelDef } from "@game/shared/coop";
@@ -9,6 +9,45 @@ import type { PredictionChoice, Reactivity } from "../net/reactivity";
 export function levelLabel(levels: readonly CoopLevelDef[], def: CoopLevelDef): string {
   const i = levels.findIndex((l) => l.id === def.id);
   return i >= 0 ? `Niveau ${i + 1} · ${def.name}` : def.name;
+}
+
+/** The level the lobby preselects to resume where the group stopped (progress.ts). */
+export interface ResumeChoice {
+  index: number;
+  /** "niveau 5 · Le Partiel", for « Reprendre au niveau 5 · Le Partiel ». */
+  level: string;
+}
+
+/** The campaign level to resume from its stored id; null when nothing is stored or the id is unknown (level 1, no line). */
+export function resumeChoice(levels: readonly CoopLevelDef[], id: string | null): ResumeChoice | null {
+  const index = id ? levels.findIndex((l) => l.id === id) : -1;
+  return index >= 0 ? { index, level: `niveau ${index + 1} · ${levels[index]!.name}` } : null;
+}
+
+/** The host's way into a game from the lobby: the story, or straight to a level (« Commencer au niveau »). */
+export interface LobbyStart {
+  /** Enough players connected: 2, or alone where testing allows it. */
+  allowed: boolean;
+  storyLabel: string;
+  /** The level outlined in the list: the one picked, else the one to resume, else level 1. */
+  selected: number;
+  /** « Reprendre au niveau 5 · Le Partiel » on the level to resume, else « Commencer au niveau 3 ». */
+  playLabel: string;
+  /** The orange button: the story for a new group, resuming for a group that stopped somewhere. */
+  primary: "story" | "play";
+}
+
+export function lobbyStart(connected: number, allowSolo: boolean, levelCount: number, resume: ResumeChoice | null, picked: number | null): LobbyStart {
+  const allowed = connected >= 2 || allowSolo;
+  const selected = Math.max(0, Math.min(picked ?? resume?.index ?? 0, levelCount - 1));
+  const resuming = resume !== null && selected === resume.index;
+  return {
+    allowed,
+    storyLabel: allowed && connected < 2 ? "Lancer seul (test)" : "Lancer l'histoire",
+    selected,
+    playLabel: resuming ? `Reprendre au ${resume.level}` : `Commencer au niveau ${selected + 1}`,
+    primary: resume ? "play" : "story",
+  };
 }
 
 /** The HUD clock: "0:07", "1:42", "1:02:03". */

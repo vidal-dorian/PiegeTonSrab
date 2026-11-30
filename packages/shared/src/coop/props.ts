@@ -857,7 +857,8 @@ export class CoopProps {
 
   /**
    * One crate's step: carried by what it stands on, pushed by a row of players strong enough
-   * (pushers lean against it: it is solid for them), then gravity. Never pushes anyone.
+   * (pushers lean against it: it is solid for them), then gravity. Never pushes anyone (bodies
+   * shove each other in the world's own pass, world.shoveBodies, and never through a crate).
    */
   stepCrate(host: PropsHost, crate: CoopCrate, carrier: BoxCollider | null): void {
     crate.landed = false;
@@ -954,19 +955,30 @@ export class CoopProps {
 
   /**
    * Total strength of the row of players pushing `crate` towards `dir`: grounded, pressing `dir`,
-   * each touching the crate or the pusher in front. A friend pushes 1, Ruben 2.
+   * each touching the crate or the pusher in front. A friend pushes 1, Ruben 2. A body standing
+   * still in the row counts nothing (it is a wall for the crate): a crate is never pushed through a
+   * body, and it never pushes anyone.
    */
   pushStrength(host: PropsHost, crate: CoopCrate, dir: 1 | -1): number {
+    return this.rowStrength(host, crate.x, crate.y, crate.w, crate.h, dir);
+  }
+
+  /**
+   * The same row for any box (a crate, or a body being shoved: world.shoveBodies). `ok` can rule
+   * out pushers on top of canPush; every counted body index is appended to `out`.
+   */
+  rowStrength(host: PropsHost, x: number, y: number, w: number, h: number, dir: 1 | -1, ok?: (i: number) => boolean, out?: number[]): number {
     const n = host.bodies.length;
     const used = new Array<boolean>(n).fill(false);
+    const can = (i: number) => this.canPush(host, i, dir) && (ok ? ok(i) : true);
     let strength = 0;
-    // The front: bodies touching the crate's side.
+    // The front: bodies touching the box's side.
     let front: number[] = [];
     for (let i = 0; i < n; i++) {
-      if (!this.canPush(host, i, dir)) continue;
+      if (!can(i)) continue;
       const b = host.bodies[i]!;
-      if (!spansOverlap(b.y, b.height, crate.y, crate.h)) continue;
-      const gap = dir > 0 ? crate.x - (b.x + b.width) : b.x - (crate.x + crate.w);
+      if (!spansOverlap(b.y, b.height, y, h)) continue;
+      const gap = dir > 0 ? x - (b.x + b.width) : b.x - (x + w);
       if (gap < -0.2 || gap > PROPS.pushTouch) continue;
       front.push(i);
     }
@@ -975,10 +987,11 @@ export class CoopProps {
       for (const i of front) {
         if (used[i]) continue;
         used[i] = true;
+        out?.push(i);
         const b = host.bodies[i]!;
         strength += b.isRuben ? COOP.rubenMass : 1;
         for (let j = 0; j < n; j++) {
-          if (used[j] || !this.canPush(host, j, dir)) continue;
+          if (used[j] || !can(j)) continue;
           const o = host.bodies[j]!;
           if (!spansOverlap(o.y, o.height, b.y, b.height)) continue;
           const gap = dir > 0 ? b.x - (o.x + o.width) : o.x - (b.x + b.width);

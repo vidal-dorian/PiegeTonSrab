@@ -219,7 +219,9 @@ later (below, "Probes"):
   to 0.35 s after it lands him; starting at 0.4 s or later he drops back past the desk's edge.
 - At 2 players the neighbour must stand still for 0.4 s after his jump: walking back left at once
   pulls Ruben's flight down (peak 9.33-10.95, a miss); from 0.5 s on it is harmless. From 3 players
-  the friend behind him blocks him. The sign says « puis ne bouge plus ».
+  the friend behind him blocks him for the first 0.25 s; since the shove (2026-11-30) he then shoves
+  that friend (1 against 1) and walks back after all, so the protection is only those 0.25 s. The sign
+  says « puis ne bouge plus ».
 - Ruben must be on the pad, not on the mouth's edge: releasing right at x ≤ 22.2 (his centre) leaves
   him on the mouth's floor, 0.45 over the pad, and the question then throws nobody (a miss). It is
   visible (he has not stepped down), and the pillar stops a Ruben who keeps walking.

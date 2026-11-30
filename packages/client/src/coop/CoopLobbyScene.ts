@@ -1,5 +1,6 @@
 /**
- * The co-op room before and between levels: the lobby (who plays Ruben, the host launches, each
+ * The co-op room before and between levels: the lobby (who plays Ruben, the host launches the
+ * story or starts straight at a level, the one this computer's last game stopped at preselected, each
  * player's "Réactivité" setting with the ping this link measures), and the story intro, which
  * every player watches on their own computer. When the server starts a level, the game screen
  * (CoopScene) takes over the link.
@@ -13,8 +14,8 @@ import { INTRO_SCENE_KEY, type IntroCast, type IntroSceneData } from "./intro/in
 import type { CoopLink } from "./net/coopLink";
 import { forgetLevelChoice, loadReactivity, previewPrediction, saveReactivity } from "./net/reactivity";
 import { coopBanner, coopLobbyScreen, type ReactivityControls } from "./ui/coopScreens";
-import { loadCleared } from "./progress";
-import { levelLabel } from "./ui/coopText";
+import { loadCleared, loadResume } from "./progress";
+import { levelLabel, resumeChoice } from "./ui/coopText";
 
 export const COOP_LOBBY_KEY = "coopLobby";
 
@@ -143,6 +144,7 @@ export class CoopLobbyScene extends Phaser.Scene {
       import.meta.env.DEV,
       COOP_LEVELS.map((l) => ({ label: levelLabel(COOP_LEVELS, l), cleared: loadCleared().has(l.id) })),
       this.reactivity,
+      resumeChoice(COOP_LEVELS, loadResume()),
     );
   }
 

@@ -573,6 +573,32 @@ const rushIntoTheSlot: CoopSolution = (n) => {
 };
 
 /**
+ * Beat 1 with a shove instead of a lowering (bodies shove each other by weight, 0.25 s after they
+ * lean): Ruben waits idle at the lip and the friends behind him walk on to the edge, shoving him off
+ * it (two friends shove Ruben). Nobody leans him in and nobody sets his depth: he drops past the
+ * slot's floor against its side. At 2 players his one friend cannot shove him (1 against 2).
+ */
+const shoveRubenOffTheLip: CoopSolution = (n) => {
+  const o = order(n);
+  const spot = (k: number) => EDGE_A - 0.4 - 0.85 * k;
+  return [
+    {
+      name: "Ruben at the lip, the friends lined up behind him",
+      do: Object.fromEntries(o.map((r, k) => [r, walk(spot(k), { jump: "never", tol: 0.1 })])),
+      until: cond.all(...o.map((r, k) => cond.near(r, spot(k), 0.15))),
+      timeout: 10,
+    },
+    {
+      name: "ATTEMPT: the friends walk on to the edge, shoving idle Ruben off the lip",
+      do: Object.fromEntries(o.map((r, k) => [r, k === 0 ? idle() : walk(EDGE_A - 0.25 - 0.8 * (k - 1), { jump: "never", tol: 0.05 })])),
+      until: someoneInTheSlot,
+      timeout: 10,
+    },
+    ...solution(n).slice(1),
+  ];
+};
+
+/**
  * Beat 2 without stopping at the right depth: the team gets into the server room the intended
  * way, then Ruben steps off shaft B with his neighbour standing right behind him at the edge.
  * With 2 players he takes the key and hangs on the stripped cables right under it; with 3 or more
@@ -657,6 +683,7 @@ export const shortcuts: Record<string, CoopSolution> = {
   "everyone runs off into shaft A at once (nobody holds)": allRunIntoShaftA,
   "everyone jumps off into shaft A (a friend rides Ruben's head into the slot)": allJumpIntoShaftA,
   "into the slot without stopping at the right depth": rushIntoTheSlot,
+  "the friends shove Ruben off the lip (nobody sets his depth)": shoveRubenOffTheLip,
   "drop at the key without stopping at the right depth": dropAtTheKey,
   "the deep key on one rope (held at the edge, a swing)": oneRopeToTheDeepKey,
   "everyone drops into shaft B (the key from below)": allDropIntoShaftB,

@@ -54,7 +54,7 @@ import { CoopInputSender } from "./net/inputSender";
 import { bracket, PlayoutClock } from "./net/playout";
 import { PredictedPlay } from "./net/predictedPlay";
 import { levelContinues, predictionWanted } from "./net/reactivity";
-import { loadCleared, markCleared } from "./progress";
+import { loadCleared, markCleared, resumeAfter, saveResume } from "./progress";
 import { CoopBodyView } from "./render/coopBodyView";
 import { stackLabels } from "./render/labelLayout";
 import { captureFrame, lerpFrame, newFrame, type PropFrame } from "./render/propFrame";
@@ -421,6 +421,8 @@ export class CoopScene extends Phaser.Scene {
       def = COOP_LEVELS.find((l) => l.id === data.level.levelId) ?? COOP_LEVELS[data.level.index] ?? COOP_LEVELS[0]!;
       players = data.level.seats.map((s) => ({ name: s.name, color: PLAYER_COLORS[s.color] ?? PLAYER_COLORS[0], isRuben: s.isRuben }));
       this.mySeat = data.level.seats.findIndex((s) => s.id === data.link.myId);
+      // Where the group is: the lobby offers this level next time, whoever hosts.
+      if (COOP_LEVELS.some((l) => l.id === data.level.levelId)) saveResume(data.level.levelId);
       localKeys = players.map((_, i) => (i === this.mySeat ? COOP_KEYS : null));
     }
     this.names = players.map((p) => p.name);
@@ -613,6 +615,11 @@ export class CoopScene extends Phaser.Scene {
         if (b) this.effects.pof(b.x + b.w / 2, b.y - 0.15, "SPLATCH");
         break;
       }
+      case "shove": {
+        const b = boxes[e.body];
+        if (b) this.effects.pof(b.x + b.w / 2, b.y - 0.15, "POUSSE-TOI !");
+        break;
+      }
       case "key": {
         const c = centre(e.body);
         if (c) this.effects.pof(c.x, c.y - 0.8, e.from >= 0 ? "À MOI !" : "LA CLÉ !");
@@ -685,6 +692,8 @@ export class CoopScene extends Phaser.Scene {
 
   private onCleared(msg: ClearedMessage): void {
     markCleared(msg.levelId);
+    // The next level to resume at; after the last one, nothing (the next game starts with the story).
+    if (COOP_LEVELS.some((l) => l.id === msg.levelId)) saveResume(resumeAfter(COOP_LEVELS, msg.levelId));
     const def = COOP_LEVELS.find((l) => l.id === msg.levelId) ?? COOP_LEVELS[msg.index];
     const seats = msg.seats.map((s) => ({ name: s.name, color: PLAYER_COLORS[s.color] ?? PLAYER_COLORS[0] }));
     this.clearedInfo = {

@@ -59,6 +59,8 @@ export interface CoopBodyState {
   rooted: boolean;
   speedFactor: number;
   squashTimer: number;
+  /** Steps pressing into a body in front (world.shoveBodies; a shove starts at SHOVE_LEAN_STEPS). */
+  leanSteps: number;
 }
 
 /** How far below the top of a wall a hauled body's feet can be and still climb over it, cells. */
@@ -93,6 +95,8 @@ export class CoopController extends CharacterController {
   speedFactor = 1;
   /** Seconds left of being squashed by Ruben (cannot jump meanwhile). */
   squashTimer = 0;
+  /** Steps this body has been pressing into a body in front of it (set by the world's shove pass). */
+  leanSteps = 0;
 
   constructor(level: Level, tuning: MovementTuning) {
     super(level, tuning);
@@ -300,14 +304,26 @@ export class CoopController extends CharacterController {
     }
     const w = this.tuning.bodyWidth;
     const feet = this.y + this.tuning.bodyHeight;
+    // A friend's head before any thing (body colliders have the lowest ids), things by id (the
+    // level's order: a seesaw's cap and pads rely on it). Across several heads: the one under most
+    // of the feet, then the leftmost, then the lowest id; never the player order alone, so that the
+    // same scene with the players in another order stands (and weighs, and is carried) the same.
     let best: BoxCollider | null = null;
+    let bestOver = 0;
     for (const c of space.colliders) {
       if (c.off || c.body === this.index) continue;
       if (!spansOverlap(this.x, w, c.x, c.w)) continue;
       if (c.body !== NO_BODY && !space.canStandOn(this.index, c.body)) continue;
       const gap = c.y - feet;
       if (gap < -EPS || gap > CONTACT_PROBE) continue;
-      if (!best || c.id < best.id) best = c;
+      const over = Math.min(this.x + w, c.x + c.w) - Math.max(this.x, c.x);
+      if (best) {
+        if (c.body === NO_BODY || best.body === NO_BODY) {
+          if (c.id > best.id) continue;
+        } else if (over < bestOver - EPS || (over <= bestOver + EPS && (c.x > best.x + EPS || (c.x >= best.x - EPS && c.id > best.id)))) continue;
+      }
+      best = c;
+      bestOver = over;
     }
     if (best) {
       this.grounded = true;
@@ -383,6 +399,7 @@ export class CoopController extends CharacterController {
     this.rooted = true;
     this.speedFactor = 1;
     this.squashTimer = 0;
+    this.leanSteps = 0;
     this.support = this.grounded ? TERRAIN_SUPPORT : null;
   }
 
@@ -409,6 +426,7 @@ export class CoopController extends CharacterController {
       rooted: this.rooted,
       speedFactor: this.speedFactor,
       squashTimer: this.squashTimer,
+      leanSteps: this.leanSteps,
     };
   }
 
@@ -432,6 +450,7 @@ export class CoopController extends CharacterController {
     this.rooted = s.rooted;
     this.speedFactor = s.speedFactor;
     this.squashTimer = s.squashTimer;
+    this.leanSteps = s.leanSteps;
     // Not saved: it only lives from a step's move to that step's reactions.
     this.headCollider = -1;
     // Never used in co-op, but part of the base state: keep them neutral.

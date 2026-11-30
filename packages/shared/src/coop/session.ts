@@ -109,6 +109,11 @@ export class CoopSession {
   private introStartedAt = 0;
   /** Every level cleared since the story started (the campaign's recap), sent with each card. */
   private campaign: CoopCampaign = emptyCampaign();
+  /**
+   * The level that carries the campaign on: the one after the last level cleared (0 at the story's
+   * start). A game started from the lobby at another level is a new game, with a new campaign.
+   */
+  private campaignNext = 0;
   /** The end-of-level card, kept for whoever reconnects in the "select" phase. */
   private lastCleared: Extract<CoopServerMessage, { type: "coopCleared" }> | null = null;
   private timers: Array<() => void> = [];
@@ -221,7 +226,12 @@ export class CoopSession {
         return;
       case "coopPlay": {
         const index = Math.floor(num(msg.index));
-        if (id === this.hostId && index >= 0 && index < this.levels.length) this.startLevel(index);
+        if (id !== this.hostId || index < 0 || index >= this.levels.length) return;
+        // From the lobby (a group resuming where it stopped, or jumping to a level): the campaign
+        // goes on only if this level continues it, else the recap starts over from this level.
+        // Between levels (the end card's list) it always goes on.
+        if (this.phase === "lobby" && index !== this.campaignNext) this.newCampaign(index);
+        this.startLevel(index);
         return;
       }
       case "coopIntroDone":
@@ -290,7 +300,7 @@ export class CoopSession {
     this.introEndsAt = this.introStartedAt + COOP_INTRO_MAX_MS;
     this.lastCleared = null;
     // The story starts again: a new campaign.
-    this.campaign = emptyCampaign();
+    this.newCampaign(0);
     // The lobby first: a player still on the end-of-level card goes to the lobby screen on it,
     // and that screen then gets the intro (the card's screen would drop it).
     this.broadcastLobby();
@@ -298,6 +308,12 @@ export class CoopSession {
     this.later(() => {
       if (this.phase === "intro") this.startLevel(0);
     }, COOP_INTRO_MAX_MS);
+  }
+
+  /** Forget the campaign: its recap counts the levels cleared from `from` on. */
+  private newCampaign(from: number): void {
+    this.campaign = emptyCampaign();
+    this.campaignNext = from;
   }
 
   private introDoneIds(): string[] {
@@ -504,6 +520,8 @@ export class CoopSession {
     const def = this.levels[this.levelIndex]!;
     const seconds = Math.round(world.tick / COOP_HZ);
     addClear(this.campaign, def.id, world.attempt, seconds, world.stats, this.seats);
+    // Past the last level nothing continues it (replaying the finale from the lobby starts over).
+    this.campaignNext = this.levelIndex + 1;
     const card: Extract<CoopServerMessage, { type: "coopCleared" }> = {
       type: "coopCleared",
       index: this.levelIndex,

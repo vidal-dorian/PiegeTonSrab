@@ -405,6 +405,7 @@ succeeded, the rest of the intended solution follows and would finish the level)
 | Ruben steps off at the key with his neighbour right behind him at the edge | 2 players: he takes the key and dies on the cables right below it. 3+: Ruben's weight drags his neighbour in after him and Ruben hangs at the key's depth, but against the wall, a cell from the key: timeout (with a swing this is the intended two-rope chain, reached clumsily: accepted) |
 | The deep key on one rope: the neighbour holds at the very edge, Ruben swings | 2 players: onto the cables. 3+: feet 14.66 at most, the key starts at 16.23: timeout |
 | Everyone drops into shaft B to grab the key from below | killed by the cables and the spikes at the bottom |
+| The friends shove Ruben off the lip (2026-11-30, the shove): Ruben idle at the lip, the friends walk on to the edge | nobody leans him in or sets his depth: he drops past the slot's floor against its side (feet 10.76) and stays there, the front friend at the edge holding him (weight 3: the friend behind cannot shove him in after Ruben): timeout. At 2 players one friend cannot shove Ruben |
 
 Probed and not possible: getting anything from the tile. Nobody climbs from it into the slot (4
 cells up, a lone jump reaches 3; a tower is two bodies on it, and it breaks), and it holds nobody

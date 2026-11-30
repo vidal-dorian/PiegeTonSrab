@@ -396,6 +396,27 @@ export const shortcuts: Record<string, CoopSolution> = {
     ];
   },
 
+  /**
+   * Beat 5 with a shove (bodies shove each other by weight): Ruben, at the back of the line, walks
+   * on into the friends queued before the bridge instead of waiting, shoving the line over it (he
+   * shoves two friends). Two friends on it weigh 2 and it gives (at 2 players he walks onto it
+   * himself behind his friend); the attempt wants every friend over it with the bridge whole.
+   */
+  "Ruben shoves the line over the fragile bridge": (n) => [
+    ...relais(n),
+    ...marchepied(n),
+    ...catapulte(n),
+    ...escalier(n),
+    ...toBridge(n),
+    {
+      name: "ATTEMPT: Ruben walks on into the line, shoving it over the fragile bridge",
+      do: { R: walk(FAR_SIDE, never) },
+      until: (w) => friends(n).every((f) => cond.standsAbove(f, 12)(w) && body(w, f).cx > FAR_SIDE - 0.4) && w.props.fragiles.every((f) => !f.broken),
+      timeout: 8,
+    },
+    ...haulAndDoor(n).slice(1),
+  ],
+
   /** Beat 5 with Ruben jumping the fragile bridge: the tunnel is 2 high, his jump bonks and falls short. */
   "Ruben leaps the fragile bridge": (n) => [
     ...relais(n),

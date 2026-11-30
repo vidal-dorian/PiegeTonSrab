@@ -148,7 +148,10 @@ length; since rope v2 it gives up to 5.4 along its path). Measured on the rim wi
 
 So at 2 players the plain 2-tower always works, and at 3+ the team must huddle right behind Ruben
 (the sign « Collez-vous derrière Ruben ! » on the muret top), or let the end of the rope jump, or build a
-3-tower. All three are fine; a failed jump just drops the jumper into the floored trench. The same
+3-tower. Since bodies shove each other by weight (2026-11-30), two friends leaning on Ruben's back for
+0.25 s shove him (Ruben carrying the pile weighs 4: they cannot), and Ruben leaning on one or two
+friends in front of him shoves them: huddle close, do not press. Shoved over the rim, a friend
+drops into the floored trench (no death). All three are fine; a failed jump just drops the jumper into the floored trench. The same
 holds at the pillar: the climber's rope neighbours must stand within about 3.3 cells of it (the
 base and the next body in line).
 
@@ -250,7 +253,12 @@ rope reaches across. Also « Bouge pas, je monte ! » to Ruben at every tower.
   a friend who jumps off the pillar on the wrong side can step back on instead of being stuck behind
   a 3-high wall. The door is on the open side of the pillar, so Ruben never has to cross it.
 - The bots' tower at the trench is Ruben carrying the pile to the rim, because after the muret the
-  friends who came up first stand in front of him and nobody can walk through anybody.
+  friends who came up first stand in front of him (walking through them would mean shoving them, and
+  the ones in front are the pile). Since the shove (2026-11-30), at 4-5 players the friends who are not
+  in the pile huddle behind Ruben at 1.0 + 0.85 x rank behind the rim instead of walking to the rim
+  with him: pressing on his back they slid under the pile's top as he stopped (a friend standing on
+  F1 and Ruben at once), and Ruben, overshooting by 0.13, leaned back on them: a head-on stall, the
+  phase timed out at 5 players (`coop01.solution.ts`, `trench`).
 
 ## Rope v2
 

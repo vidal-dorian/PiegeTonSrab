@@ -56,6 +56,11 @@ export const COOP = {
   grip: { air: 1, ground: 0.35, brace: 0.12 },
   /** Ruben's mass: harder to haul, a better anchor. Friends weigh 1. */
   rubenMass: 2,
+  /**
+   * A grounded body pressing into another this long starts shoving it (world.shoveBodies), seconds:
+   * a short bump or a hop over a friend shoves nobody.
+   */
+  shoveLean: 0.25,
   /** Fastest a body hauled up by the rope rises, cells/s (the comedy of hauling Ruben). */
   riseCap: { friend: 2.5, ruben: 1.2 },
   /**
@@ -97,6 +102,9 @@ export const COOP = {
 
 /** Longest a rope link gets along its path: the hard stop, cells. */
 export const ROPE_MAX_LENGTH = COOP.ropeLength * (1 + COOP.ropeStretch);
+
+/** COOP.shoveLean in steps. */
+export const SHOVE_LEAN_STEPS = Math.round(COOP.shoveLean / COOP_DT);
 
 /** COOP.deathFreeze in steps. */
 export const DEATH_FREEZE_STEPS = Math.round(COOP.deathFreeze * COOP_HZ);

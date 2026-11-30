@@ -3,15 +3,15 @@
  *
  * Numbers that drive the simulation (positions, speeds, timers) stay float64, so a client that
  * loads a snapshot gets exactly the server's world (prediction resimulates from it); small
- * integers and flags are packed. About 85 bytes per body, then 8 bytes per prop number, then the
+ * integers and flags are packed. 85 bytes per body, then 8 bytes per prop number, then the
  * rope's wrap points: a count of links, then per link a count of points and 5 bytes per point.
  */
 import type { CoopBodyState } from "./coopController";
 import type { CoopWorldState } from "./world";
 
-const VERSION = 4;
+const VERSION = 5;
 const HEADER = 1 + 4 + 4 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 2;
-const BODY = 9 * 8 + 2 + 4 + 1 + 2 + 1 + 1 + 1;
+const BODY = 9 * 8 + 2 + 4 + 1 + 2 + 1 + 1 + 1 + 1;
 
 export function encodeWorld(s: CoopWorldState): Uint8Array {
   const n = s.bodies.length;
@@ -64,6 +64,8 @@ export function encodeWorld(s: CoopWorldState): Uint8Array {
     const flags =
       (b.grounded ? 1 : 0) | (b.rising ? 2 : 0) | (b.hanging ? 4 : 0) | (b.hasRider ? 8 : 0) | (b.rooted ? 16 : 0);
     v.setUint8(o, flags);
+    o += 1;
+    v.setUint8(o, Math.min(0xff, b.leanSteps));
     o += 1;
   }
   for (const x of s.props) {
@@ -142,6 +144,8 @@ export function decodeWorld(bytes: Uint8Array): CoopWorldState {
     o += 1;
     const flags = v.getUint8(o);
     o += 1;
+    const leanSteps = v.getUint8(o);
+    o += 1;
     bodies.push({
       x: f[0]!,
       y: f[1]!,
@@ -163,6 +167,7 @@ export function decodeWorld(bytes: Uint8Array): CoopWorldState {
       hanging: (flags & 4) !== 0,
       hasRider: (flags & 8) !== 0,
       rooted: (flags & 16) !== 0,
+      leanSteps,
     });
   }
   const props: number[] = [];

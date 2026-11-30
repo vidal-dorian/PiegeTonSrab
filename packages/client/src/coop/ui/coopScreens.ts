@@ -1,6 +1,6 @@
 /**
- * HTML panels of the co-op mode: the room's lobby (with the role of Ruben and this player's
- * "Réactivité" setting) and the small panels shown over the game (waiting for the others after
+ * HTML panels of the co-op mode: the room's lobby (with the role of Ruben, the host's start, the
+ * story or straight at a level, « Commencer au niveau », and this player's "Réactivité" setting) and the small panels shown over the game (waiting for the others after
  * the intro, a dropped player, "Prêt ?").
  * Built like the race mode's screens (ui/screens.ts): plain DOM in the overlay, textContent only.
  * The lobby reuses the race lobby's look (.ui-lobby) and its squared-paper background.
@@ -10,7 +10,7 @@ import { el, overlay } from "../../ui/overlay";
 import { cssColor } from "../../ui/screens";
 import type { PredictionChoice, Reactivity } from "../net/reactivity";
 import { levelPicker, type LevelChoice } from "./coopCleared";
-import { REACTIVITY_LABELS, reactivityHint, reactivityStatus } from "./coopText";
+import { REACTIVITY_LABELS, lobbyStart, reactivityHint, reactivityStatus, type ResumeChoice } from "./coopText";
 import "./coop.css";
 
 function panel(className: string): HTMLDivElement {
@@ -33,8 +33,9 @@ function button(label: string, onClick: () => void, primary = false): HTMLButton
 export interface CoopLobbyActions {
   /** Claim the role (my id), give it (host), or free it (null). */
   setRuben(playerId: string | null): void;
+  /** Host: the story from level 1, with the intro. */
   start(): void;
-  /** Host, between levels: play this level. */
+  /** Host: play this level now (between levels, or from the lobby without the intro). */
   play(index: number): void;
   replayIntro(): void;
   leave(): void;
@@ -89,6 +90,12 @@ export class CoopLobbyScreen {
   private div = panel("ui-lobby ui-coop-lobby");
   /** The level the host clicked in the list, for the server's next level it was picked against. */
   private picked: { index: number; next: number } | null = null;
+  /** The level the host clicked in the lobby's « Commencer au niveau » list, for the level to resume it was picked against. */
+  private lobbyPicked: { index: number; resume: number | null } | null = null;
+  /** Whether the host opened that list (closed by default: the story, or resuming, comes first). */
+  private lobbyListOpen = false;
+  /** The room those choices were made in (the screen outlives a room: a new room starts afresh). */
+  private room = "";
   private reactivity = new ReactivityPanel();
 
   show(
@@ -98,6 +105,7 @@ export class CoopLobbyScreen {
     allowSolo: boolean,
     levels: readonly LevelChoice[] = [],
     reactivity: ReactivityControls | null = null,
+    resume: ResumeChoice | null = null,
   ): void {
     const isHost = info.hostId === myId;
     const list = el("ul");
@@ -140,7 +148,7 @@ export class CoopLobbyScreen {
       "div",
       "wait",
       info.rubenId
-        ? "Ruben porte le bandeau, pèse 2 et ne se porte pas."
+        ? "Ruben porte le bandeau, pèse 2 et ne se porte pas. On pousse jusqu'à son poids : un pote pousse un pote, Ruben deux potes, et il faut être deux pour pousser Ruben."
         : "Personne ne joue Ruben : un joueur qui s'appelle Ruben, sinon le sort décidera.",
     );
 
@@ -153,6 +161,17 @@ export class CoopLobbyScreen {
       rubenNote,
     ];
     const connected = info.players.filter((p) => p.connected).length;
+    const resumeIndex = resume?.index ?? null;
+    if (info.code !== this.room) {
+      this.room = info.code;
+      this.picked = null;
+      this.lobbyPicked = null;
+      this.lobbyListOpen = false;
+    }
+    if (info.phase !== "lobby" || (this.lobbyPicked && this.lobbyPicked.resume !== resumeIndex)) {
+      this.lobbyPicked = null;
+      this.lobbyListOpen = false;
+    }
     if (info.phase === "select" && levels.length > 0) {
       // Between levels: the host picks the next one (the server's next is preselected).
       if (this.picked && this.picked.next !== info.levelIndex) this.picked = null;
@@ -160,7 +179,7 @@ export class CoopLobbyScreen {
         const selected = Math.min(this.picked?.index ?? info.levelIndex, levels.length - 1);
         const list = levelPicker(levels, selected, (i) => {
           this.picked = { index: i, next: info.levelIndex };
-          this.show(info, myId, actions, allowSolo, levels, reactivity);
+          this.show(info, myId, actions, allowSolo, levels, reactivity, resume);
         });
         parts.push(el("div", "coop-next", "Niveau suivant"), list, button("Jouer", () => actions.play(selected), true), button("Rejouer l'histoire", () => actions.start()));
       } else {
@@ -168,15 +187,43 @@ export class CoopLobbyScreen {
         parts.push(el("div", "wait", `${host} choisit le prochain niveau…`));
       }
     } else if (isHost) {
-      if (connected >= 2 || allowSolo) {
-        parts.push(button(connected >= 2 ? "Lancer l'histoire" : "Lancer seul (test)", () => actions.start(), true));
-      } else {
-        const start = button("Lancer l'histoire", () => undefined, true);
-        start.disabled = true;
-        parts.push(start, el("div", "wait", "Il faut au moins 2 joueurs : envoie le lien à un pote."));
+      // The story from level 1 (a new group), or straight at a level without the intro (a group
+      // resuming where it stopped: that level preselected), under the same player-count rule.
+      const plan = lobbyStart(connected, allowSolo, levels.length, resume, this.lobbyPicked?.index ?? null);
+      const story = button(plan.storyLabel, () => actions.start(), plan.primary === "story");
+      story.disabled = !plan.allowed;
+      parts.push(story);
+      if (!plan.allowed) parts.push(el("div", "wait", "Il faut au moins 2 joueurs : envoie le lien à un pote."));
+      // Only in the lobby: during the story's intro a coopPlay would cut it short for everyone.
+      if (levels.length > 0 && info.phase === "lobby") {
+        const again = () => this.show(info, myId, actions, allowSolo, levels, reactivity, resume);
+        const open = this.lobbyListOpen;
+        if (resume || open) {
+          // « Reprendre au niveau 5 · … » on the level this computer's last game stopped at.
+          const play = button(plan.playLabel, () => actions.play(plan.selected), plan.primary === "play");
+          play.disabled = !plan.allowed;
+          play.dataset.coopPlay = String(plan.selected);
+          parts.push(play);
+        }
+        if (open) {
+          parts.push(
+            el("div", "coop-next", "Les niveaux"),
+            levelPicker(levels, plan.selected, (i) => {
+              this.lobbyPicked = { index: i, resume: resumeIndex };
+              again();
+            }),
+          );
+        }
+        const toggle = button(open ? "Masquer les niveaux" : resume ? "Choisir un autre niveau" : "Commencer à un autre niveau", () => {
+          this.lobbyListOpen = !open;
+          again();
+        });
+        toggle.classList.add("small", "coop-level-toggle");
+        parts.push(toggle);
       }
     } else {
       parts.push(el("div", "wait", "En attente de l'hôte…"));
+      if (info.phase === "lobby" && resume) parts.push(el("div", "wait", `Sur cet ordinateur, la dernière partie s'est arrêtée au ${resume.level}.`));
     }
     if (reactivity) parts.push(this.reactivity.render(reactivity));
     const bottom = el("div", "ui-row");

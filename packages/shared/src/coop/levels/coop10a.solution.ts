@@ -388,6 +388,14 @@ export const shortcuts: Record<string, CoopSolution> = {
   /** Beat 2: F0 alone at the rim jumps for the flight (3 higher, across the 2-wide gap): too high. */
   "a lone friend jumps from the rim to the flight": (n) => [
     ...hall(n),
+    {
+      // The haul bunches everyone at the end of the floor (the ones behind may have shoved F0 past
+      // the rim's spot): the others step back so that F0 walks to the rim without leaning on them.
+      name: "the others make room behind F0",
+      do: Object.fromEntries(ropeOrder(n).slice(1).map((r, k) => [r, walk(RIM + 1.0 + 0.9 * k, { ...never, tol: 0.15 })])),
+      until: cond.all(...ropeOrder(n).slice(1).map((r, k) => cond.near(r, RIM + 1.0 + 0.9 * k, 0.2))),
+      timeout: 8,
+    },
     { name: "F0 to the rim", do: { F0: walk(RIM, { ...never, tol: 0.15 }) }, until: cond.near("F0", RIM, 0.2), timeout: 6 },
     { name: "ATTEMPT: F0 jumps for the flight, again and again", do: { F0: hopTowards(-1) }, until: cond.standsAbove("F0", FLIGHT_TOP), timeout: 6 },
   ],
