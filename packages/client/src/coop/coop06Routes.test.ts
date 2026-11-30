@@ -11,8 +11,8 @@
 import { describe, expect, it } from "vitest";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel, ROPE_MAX_LENGTH } from "@game/shared/coop";
 import { roleIndex, roleOf, walk, type Phase } from "@game/shared/coop/bots";
-import { coop06 } from "../../../shared/src/coop/levels/coop06";
-import { solution } from "../../../shared/src/coop/levels/coop06.solution";
+import { coop06 } from "../../../shared/src/coop/levels/legacy/coop06";
+import { solution } from "../../../shared/src/coop/levels/legacy/coop06.solution";
 
 const make = (n: number) => new CoopWorld(parseCoopLevel(coop06, n), Array.from({ length: n }, (_, i) => ({ name: roleOf(i, n), isRuben: i === n - 1 })));
 

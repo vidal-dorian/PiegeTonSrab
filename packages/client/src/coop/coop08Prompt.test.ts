@@ -13,8 +13,8 @@
 import { describe, expect, it } from "vitest";
 import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel } from "@game/shared/coop";
 import { cond, jumpTo, roleIndex, runSolution, seq, walk, type Phase } from "@game/shared/coop/bots";
-import { coop08 } from "../../../shared/src/coop/levels/coop08";
-import { recoveries, shortcuts, solution } from "../../../shared/src/coop/levels/coop08.solution";
+import { coop08 } from "../../../shared/src/coop/levels/legacy/coop08";
+import { recoveries, shortcuts, solution } from "../../../shared/src/coop/levels/legacy/coop08.solution";
 
 const sec = (s: number) => Math.round(s / COOP_DT);
 const LEDGE_TOP = 7;

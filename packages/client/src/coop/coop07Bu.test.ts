@@ -19,10 +19,11 @@ import { describe, expect, it } from "vitest";
 import { COOP_LEVELS } from "@game/shared/coop";
 import { roleIndex, runSolution, walk, type Goal, type Phase, type Role } from "@game/shared/coop/bots";
 import { BIT_JUMP, BIT_JUMP_PRESS } from "@game/shared/coop";
-import { hop, shortcuts, solution } from "../../../shared/src/coop/levels/coop07.solution";
+import { hop, shortcuts, solution } from "../../../shared/src/coop/levels/legacy/coop07.solution";
+import { coop07 } from "../../../shared/src/coop/levels/legacy/coop07";
 import type { CoopWorld } from "@game/shared/coop";
 
-const coop07 = COOP_LEVELS.find((l) => l.id === "coop07")!;
+
 const STEP = 1 / 120;
 
 /** The solution's phases before the `occurrence`-th one whose name contains `name`. */

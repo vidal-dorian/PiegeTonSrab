@@ -4,6 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { COOP_LEVELS, parseCoopLevel, type CoopThing } from "@game/shared/coop";
 import { showcaseLevel } from "../devShowcase";
+import { coop08 as legacyCoop08 } from "../../../../shared/src/coop/levels/legacy/coop08";
+import { coop10a as legacyCoop10a } from "../../../../shared/src/coop/levels/legacy/coop10a";
+import { coop10b as legacyCoop10b } from "../../../../shared/src/coop/levels/legacy/coop10b";
 import {
   alongPath,
   balanceRig,
@@ -132,7 +135,7 @@ describe("rigs", () => {
   });
 
   it("pans set in a floor under a ceiling get no beam or ropes (Les questions du jury)", () => {
-    const def = COOP_LEVELS.find((d) => d.id === "coop10b")!;
+    const def = legacyCoop10b;
     const jury = parseCoopLevel(def, 2);
     const pan = (c: string) => jury.things.find((t) => t.char === c)!;
     expect(balanceRig(jury.terrain, pan("l"), pan("r"), 4).open).toBe(false);
@@ -141,10 +144,10 @@ describe("rigs", () => {
     const l = pan("l");
     const noOption = { ...l, def: { ...l.def, beam: undefined } } as typeof l;
     expect(balanceRig(jury.terrain, noOption, pan("r"), 4).open).toBe(true);
-    // Every other level's balance hangs in the open.
-    for (const d of COOP_LEVELS.filter((x) => x.id !== "coop10b")) {
+    // Every other level's balance hangs in the open (unless it says `beam: false`).
+    for (const d of COOP_LEVELS) {
       const lv = parseCoopLevel(d, 2);
-      const pans = lv.things.filter((t) => t.def.kind === "pan");
+      const pans = lv.things.filter((t) => t.def.kind === "pan" && t.def.beam !== false);
       for (let i = 0; i + 1 < pans.length; i += 2) {
         const travel = pans[i]!.def.kind === "pan" ? ((pans[i]!.def as { travel?: number }).travel ?? 2) : 2;
         expect(balanceRig(lv.terrain, pans[i]!, pans[i + 1]!, travel).open, d.id).toBe(true);
@@ -188,7 +191,7 @@ describe("cells", () => {
 
 describe("powered and stacked terminals (Le Prompt)", () => {
   it("a wire from the heavy plate to the stack of terminals it powers; the high terminal stands on the low one", () => {
-    const prompt = parseCoopLevel(COOP_LEVELS.find((l) => l.id === "coop08")!, 2);
+    const prompt = parseCoopLevel(legacyCoop08, 2);
     const ch = (c: string) => prompt.things.find((t) => t.char === c)!;
     const pairs = levelWires(prompt).map((w) => `${prompt.things[w.source]!.char}>${prompt.things[w.target]!.char}`);
     // One wire, to the lowest terminal of the stack.
@@ -208,7 +211,7 @@ describe("powered and stacked terminals (Le Prompt)", () => {
 
 describe("fragile floors (Soutenance 1/3)", () => {
   it("a heavy fragile floor has frames of its own; a plain one keeps its names", () => {
-    const montee = parseCoopLevel(COOP_LEVELS.find((l) => l.id === "coop10a")!, 2);
+    const montee = parseCoopLevel(legacyCoop10a, 2);
     const ch = (c: string) => montee.things.find((t) => t.char === c)!;
     expect(fragileFrame(ch("h"), "intact")).toBe("fragile-heavy-2x1-intact");
     expect(fragileFrame(ch("h"), "broken")).toBe("fragile-heavy-2x1-broken");
@@ -216,7 +219,7 @@ describe("fragile floors (Soutenance 1/3)", () => {
   });
 
   it("only a plain fragile floor shows the stress frame under a load; the heavy hatch never does", () => {
-    const montee = parseCoopLevel(COOP_LEVELS.find((l) => l.id === "coop10a")!, 2);
+    const montee = parseCoopLevel(legacyCoop10a, 2);
     const ch = (c: string) => montee.things.find((t) => t.char === c)!;
     // The footbridge with one friend on it: one more and it gives.
     expect(fragileState(ch("f"), false, 1)).toBe("stress");

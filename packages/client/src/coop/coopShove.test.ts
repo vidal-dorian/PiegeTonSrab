@@ -32,8 +32,8 @@ import {
   type ThingDef,
 } from "@game/shared/coop";
 import { hold, mount, roleOf, runSolution, walk, type Phase } from "@game/shared/coop/bots";
-import { coop06 } from "../../../shared/src/coop/levels/coop06";
-import { solution as coop06Solution } from "../../../shared/src/coop/levels/coop06.solution";
+import { coop06 } from "../../../shared/src/coop/levels/legacy/coop06";
+import { solution as coop06Solution } from "../../../shared/src/coop/levels/legacy/coop06.solution";
 import { CoopPredictor } from "./net/predictor";
 
 const H = 0.9;

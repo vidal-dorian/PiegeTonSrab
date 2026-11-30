@@ -484,12 +484,14 @@ export function drawWorld(w: CoopWorld): string {
   };
   for (const o of lv.objects) put(o.x, o.y, o.kind === "spikes" ? "^" : o.kind === "saw" ? "*" : o.kind === "spring" ? "T" : "=");
   for (const t of lv.things) {
-    for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) if (t.def.kind !== "crate" && t.def.kind !== "mover") put(x, y, t.char);
+    for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) if (t.def.kind !== "crate" && t.def.kind !== "mover" && t.def.kind !== "saw") put(x, y, t.char);
   }
   const p = w.props;
   for (const g of p.gates) if (g.open) for (let y = g.thing.y; y < g.thing.y + g.thing.h; y++) for (let x = g.thing.x; x < g.thing.x + g.thing.w; x++) put(x, y, ":");
   for (const m of p.movers) for (let x = 0; x < m.thing.w; x++) put(m.collider.x + x + 0.5, m.collider.y + 0.1, m.thing.char);
   for (const c of p.crates) for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) put(c.x + x + 0.5, c.y + y + 0.5, "C");
+  for (const s of p.spikes) if (!p.spikesOut(s, w.levelTick)) for (let y = s.thing.y; y < s.thing.y + s.thing.h; y++) for (let x = s.thing.x; x < s.thing.x + s.thing.w; x++) put(x, y, "_");
+  for (const s of p.saws) put(s.cx, s.cy, "*");
   if (lv.key && p.keyCarrier === -1) put(lv.key.x, lv.key.y, "K");
   if (lv.door) put(lv.door.x, lv.door.y, p.doorOpen ? "O" : "D");
   w.bodies.forEach((b, i) => {

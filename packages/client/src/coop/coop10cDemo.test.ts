@@ -18,9 +18,10 @@
 import { describe, expect, it } from "vitest";
 import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT, COOP_LEVELS, CoopWorld, parseCoopLevel, terminalQuip, type CoopEvent, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
 import { cond, jumpTo, mount, runSolution, seq, wait, walk, type Phase } from "@game/shared/coop/bots";
-import { bigTeamShortcuts, hop, parts, solution } from "../../../shared/src/coop/levels/coop10c.solution";
+import { bigTeamShortcuts, hop, parts, solution } from "../../../shared/src/coop/levels/legacy/coop10c.solution";
+import { coop10c } from "../../../shared/src/coop/levels/legacy/coop10c";
 
-const coop10c = COOP_LEVELS.find((l) => l.id === "coop10c")!;
+
 const H = 0.9;
 
 /** A closed room 32 x 12: walls, a ceiling, a two-row floor (top at y 10); S at (2, 9). */

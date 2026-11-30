@@ -22,9 +22,10 @@
 import { describe, expect, it } from "vitest";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_LEVELS, type CoopWorld } from "@game/shared/coop";
 import { idle, jumpTo, runSolution, walk, type BotCtx, type Goal } from "@game/shared/coop/bots";
-import { recoveries, shortcuts, solution } from "../../../shared/src/coop/levels/coop10a.solution";
+import { recoveries, shortcuts, solution } from "../../../shared/src/coop/levels/legacy/coop10a.solution";
+import { coop10a } from "../../../shared/src/coop/levels/legacy/coop10a";
 
-const coop10a = COOP_LEVELS.find((l) => l.id === "coop10a")!;
+
 
 function rng(seed: number): () => number {
   let s = seed >>> 0 || 1;

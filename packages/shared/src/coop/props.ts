@@ -20,7 +20,8 @@ import { deriveMovement } from "../movement/tuning";
 import { boxesOverlap, EPS, NO_BODY, OBJECT_COLLIDER_BASE, spansOverlap, TERRAIN_SUPPORT, type BoxCollider, type Support } from "./colliders";
 import { COOP, COOP_DT, COOP_MOVEMENT } from "./coopTuning";
 import { dcos, dsin } from "./detMath";
-import { resolveWeight, type CoopLevel, type CoopThing, type SpikeDir, type ThingDef } from "./levelFormat";
+import { linkExprOn, resolveWeight, type CoopLevel, type CoopThing, type LinkExpr, type SpikeDir, type ThingDef } from "./levelFormat";
+import { SAW_RADIUS } from "../objects";
 
 export const PROPS = {
   /** A plate stays pressed this long after its weight is gone, seconds. */
@@ -86,6 +87,10 @@ export const PROPS = {
   fragileWeight: 2,
   /** Spikes: depth of the deadly strip from the base of their cell, cells. */
   spikeDepth: 0.45,
+  /** Clock spikes (`period`) show a warning this long before they come out, seconds (drawing). */
+  spikesWarn: 0.5,
+  /** A linked saw's speed, cells/s. */
+  sawSpeed: 3,
 } as const;
 
 const DERIVED = deriveMovement(COOP_MOVEMENT);
@@ -172,6 +177,12 @@ export interface PlateState {
   load: number;
   /** Once active, stays active until the restart. */
   latch: boolean;
+  /** Seconds it stays active after its weight goes (ThingDef plate `timer`, else PROPS.plateHold). */
+  holdFor: number;
+  /** A light switch (ThingDef plate `toggle`): its state flips each time weight arrives. */
+  toggle: boolean;
+  /** Toggle plates: whether it was pressed (with its short hold) after the last step. */
+  pressedBefore: boolean;
   /** Bodies standing on it after the last step (the referee's blame; not saved). */
   on: number[];
 }
@@ -179,7 +190,7 @@ export interface PlateState {
 export interface GateState {
   thing: CoopThing;
   collider: BoxCollider;
-  link: string;
+  link: LinkExpr;
   inverted: boolean;
   open: boolean;
   /** Wants to close but someone is in the way. */
@@ -272,7 +283,19 @@ export interface FragileState {
 
 export interface SpikesState {
   thing: CoopThing;
+  def: Extract<ThingDef, { kind: "spikes" }>;
   dir: SpikeDir;
+}
+
+export interface SawState {
+  thing: CoopThing;
+  def: Extract<ThingDef, { kind: "saw" }>;
+  /** Progress 0..1 along its path (linked saws; clock saws are placed from the time). */
+  p: number;
+  /** Centre now, cells. */
+  cx: number;
+  cy: number;
+  r: number;
 }
 
 /** What the props need from the world. */
@@ -396,6 +419,13 @@ export class CoopProps {
   readonly terminals: TerminalState[] = [];
   readonly fragiles: FragileState[] = [];
   readonly spikes: SpikesState[] = [];
+  readonly saws: SawState[] = [];
+  /**
+   * Terminals' `timer`, per latch link (same order as latchLinks): the level tick its latch goes
+   * back, or -1; and the value it goes back to.
+   */
+  latchExpiry: number[] = [];
+  latchRevert: boolean[] = [];
   /** Links set by terminals (on/off), in a fixed order. */
   readonly latchLinks: string[] = [];
   latches: boolean[] = [];
@@ -443,6 +473,9 @@ export class CoopProps {
             active: false,
             load: 0,
             on: [],
+            holdFor: d.timer ?? PROPS.plateHold,
+            toggle: d.toggle === true,
+            pressedBefore: false,
           });
           break;
         case "gate":
@@ -510,7 +543,10 @@ export class CoopProps {
           this.fragiles.push({ thing: t, collider: make(t.x, t.y, t.w, t.h, "solid"), broken: false, load: 0 });
           break;
         case "spikes":
-          this.spikes.push({ thing: t, dir: d.dir });
+          this.spikes.push({ thing: t, def: d, dir: d.dir });
+          break;
+        case "saw":
+          this.saws.push({ thing: t, def: d, p: 0, cx: t.x + t.w / 2, cy: t.y + t.h / 2, r: SAW_RADIUS * t.w });
           break;
         case "wall":
           break;
@@ -549,6 +585,8 @@ export class CoopProps {
       });
     }
     this.latches = this.latchLinks.map(() => false);
+    this.latchExpiry = this.latchLinks.map(() => -1);
+    this.latchRevert = this.latchLinks.map(() => false);
     this.reset();
   }
 
@@ -559,8 +597,12 @@ export class CoopProps {
       p.active = false;
       p.load = 0;
       p.on = [];
+      p.pressedBefore = false;
     }
     this.latches = this.latchLinks.map(() => false);
+    this.latchExpiry = this.latchLinks.map(() => -1);
+    this.latchRevert = this.latchLinks.map(() => false);
+    for (const s of this.saws) s.p = 0;
     for (const t of this.terminals) {
       t.usedAt = -1;
       t.usedBy = -1;
@@ -622,6 +664,13 @@ export class CoopProps {
    * would hit (someone landing on it), and the whole seesaw or balance stops with it.
    */
   moveKinematic(host: PropsHost): void {
+    for (const s of this.saws) {
+      const d = s.def;
+      if (d.link === undefined) continue;
+      const len = Math.sqrt((d.dx ?? 0) * (d.dx ?? 0) + (d.dy ?? 0) * (d.dy ?? 0));
+      const rate = len > 0 ? ((d.speed ?? PROPS.sawSpeed) / len) * COOP_DT : 1;
+      s.p = approach(s.p, this.linkOn(d.link) !== (d.inverted === true) ? 1 : 0, rate);
+    }
     for (const s of this.seesaws) {
       // The heavier side goes down; equal weights on both sides bring the plank back level. An
       // empty plank keeps its tilt, and so does a tied one within a step of level: a body on the
@@ -667,7 +716,7 @@ export class CoopProps {
     for (const m of this.movers) {
       const d = m.def;
       if (d.arc || (d.link === undefined && m.need === null)) continue;
-      const on = (d.link !== undefined && this.signals.get(d.link) === true) || (m.need !== null && m.load >= m.need);
+      const on = (d.link !== undefined && this.linkOn(d.link)) || (m.need !== null && m.load >= m.need);
       const len = Math.sqrt((d.dx ?? 0) * (d.dx ?? 0) + (d.dy ?? 0) * (d.dy ?? 0));
       const rate = len > 0 ? ((d.speed ?? PROPS.moverSpeed) / len) * COOP_DT : 1;
       // `waits`: off but still carrying something, or with someone right above it (a hop off it), it
@@ -820,6 +869,7 @@ export class CoopProps {
   /** Put every kinematic collider where its state says, recording the move in dx/dy. */
   private placeKinematic(levelTick: number): void {
     const time = levelTick * COOP_DT;
+    this.placeSaws(levelTick);
     const put = (c: BoxCollider, x: number, y: number) => {
       c.dx = x - c.x;
       c.dy = y - c.y;
@@ -1023,9 +1073,18 @@ export class CoopProps {
       p.on = on;
       const pressed = p.exact ? p.load === p.need : p.load >= p.need;
       const was = p.active;
-      if (pressed) p.hold = PROPS.plateHold;
-      else p.hold = Math.max(0, p.hold - COOP_DT);
-      p.active = pressed || p.hold > 0 || (p.latch && was);
+      if (p.toggle) {
+        // A light switch: the short hold smooths a body bobbing on it; each new press flips it.
+        if (pressed) p.hold = PROPS.plateHold;
+        else p.hold = Math.max(0, p.hold - COOP_DT);
+        const now = pressed || p.hold > 0;
+        if (now && !p.pressedBefore) p.active = !p.active;
+        p.pressedBefore = now;
+      } else {
+        if (pressed) p.hold = p.holdFor;
+        else p.hold = Math.max(0, p.hold - COOP_DT);
+        p.active = pressed || p.hold > 0 || (p.latch && was);
+      }
       // This plate turns its link on: whoever just stepped on is remembered for the blame.
       if (!was && p.active && this.signals.get(p.link) !== true) this.pressedBy.set(p.link, newcomer);
       if (was !== p.active) host.emit({ kind: "plate", thing: p.thing.index, active: p.active, body: p.active ? (on[0] ?? -1) : (this.releasedBy.get(p.link) ?? -1) });
@@ -1042,6 +1101,14 @@ export class CoopProps {
     }
     for (const m of this.movers) m.load = m.def.alone === true ? loneWeightOn(host, m.collider) : host.loadOn(m.collider.id);
 
+    // Terminals' timers: a latch whose time is up goes back to what it was before the press.
+    this.latchExpiry.forEach((at, k) => {
+      if (at < 0 || tick < at) return;
+      const on = this.latchRevert[k]!;
+      if (on !== this.latches[k]) (on ? this.pressedBy : this.releasedBy).set(this.latchLinks[k]!, -1);
+      this.latches[k] = on;
+      this.latchExpiry[k] = -1;
+    });
     // Terminals (↓ in front of one), the key (↓ next to its carrier) and the door (↓ in it).
     this.useDoorAndTerminals(host, tick);
     this.computeSignals();
@@ -1164,7 +1231,7 @@ export class CoopProps {
     term.usedBy = body;
     const group = term.def.together;
     if (group === undefined) {
-      this.applyTerminal(term, inverted, body);
+      this.applyTerminal(term, inverted, body, tick);
       host.emit({ kind: "terminal", thing: term.thing.index, body, inverted, waiting: false });
       return;
     }
@@ -1173,7 +1240,7 @@ export class CoopProps {
     const ready = all.every((t) => t.usedAt >= 0 && tick - t.usedAt <= window);
     if (ready) {
       for (const t of all) {
-        this.applyTerminal(t, invertsFor(t, host.bodies[t.usedBy]!.isRuben), t.usedBy);
+        this.applyTerminal(t, invertsFor(t, host.bodies[t.usedBy]!.isRuben), t.usedBy, tick);
         t.usedAt = -1;
       }
     }
@@ -1240,11 +1307,22 @@ export class CoopProps {
     return this.latches[k] === true && !setsOn(term, invertsFor(term, isRuben));
   }
 
-  private applyTerminal(term: TerminalState, inverted: boolean, body: number): void {
+  private applyTerminal(term: TerminalState, inverted: boolean, body: number, tick: number): void {
     const k = this.latchLinks.indexOf(term.def.link);
     const on = setsOn(term, inverted);
     // Who switched the latch, for the blame of a gate it opens.
-    if (on !== this.latches[k]) (on ? this.pressedBy : this.releasedBy).set(term.def.link, body);
+    if (on !== this.latches[k]) {
+      (on ? this.pressedBy : this.releasedBy).set(term.def.link, body);
+      // A timer: the latch goes back after `timer` seconds (a press that changes nothing does not
+      // touch a running timer; one that changes it back cancels it).
+      if (term.def.timer !== undefined) {
+        if (this.latchExpiry[k]! >= 0) this.latchExpiry[k] = -1;
+        else {
+          this.latchExpiry[k] = tick + Math.round(term.def.timer / COOP_DT);
+          this.latchRevert[k] = this.latches[k]!;
+        }
+      } else this.latchExpiry[k] = -1;
+    }
     this.latches[k] = on;
   }
 
@@ -1254,11 +1332,52 @@ export class CoopProps {
    * step (they are updated before the terminals), so the drawing shows what a press would do.
    */
   terminalPowered(term: TerminalState): boolean {
-    const link = term.def.power;
-    if (link === undefined) return true;
-    if (this.plates.some((p) => p.link === link && p.active)) return true;
+    const expr = term.def.power;
+    if (expr === undefined) return true;
+    return linkExprOn(expr, (link) => {
+      if (this.plates.some((p) => p.link === link && p.active)) return true;
+      const k = this.latchLinks.indexOf(link);
+      return k >= 0 && this.latches[k] === true;
+    });
+  }
+
+  /** Whether a link expression is on now (after computeSignals). */
+  linkOn(expr: LinkExpr): boolean {
+    return linkExprOn(expr, (link) => this.signals.get(link) === true);
+  }
+
+  /** Seconds left on a terminal's timer for this link (0: none running). */
+  latchSecondsLeft(link: string, levelTick: number): number {
     const k = this.latchLinks.indexOf(link);
-    return k >= 0 && this.latches[k] === true;
+    const at = k >= 0 ? this.latchExpiry[k]! : -1;
+    return at < 0 ? 0 : Math.max(0, (at - levelTick) * COOP_DT);
+  }
+
+  /** Whether retractable spikes are out at this level tick. */
+  spikesOut(s: SpikesState, levelTick: number): boolean {
+    const d = s.def;
+    if (d.link !== undefined) return this.linkOn(d.link) === (d.inverted === true);
+    if (d.period !== undefined) return this.spikesPhase(s, levelTick) < (d.duty ?? 0.5);
+    return true;
+  }
+
+  /** Clock spikes: where they are in their cycle, 0..1 (0: they just came out). */
+  spikesPhase(s: SpikesState, levelTick: number): number {
+    const d = s.def;
+    const f = (levelTick * COOP_DT) / (d.period ?? 1) + (d.phase ?? 0);
+    return f - Math.floor(f);
+  }
+
+  /** Place the saws for this level tick (clock saws from the time, linked ones from their progress). */
+  placeSaws(levelTick: number): void {
+    const time = levelTick * COOP_DT;
+    for (const s of this.saws) {
+      const d = s.def;
+      const t = s.thing;
+      const p = d.link === undefined ? (1 - dcos(TWO_PI * (time / (d.period ?? 1) + (d.phase ?? 0)))) / 2 : s.p;
+      s.cx = t.x + t.w / 2 + (d.dx ?? 0) * p;
+      s.cy = t.y + t.h / 2 + (d.dy ?? 0) * p;
+    }
   }
 
   /** Links on: any active plate, or a terminal that set it. */
@@ -1271,7 +1390,7 @@ export class CoopProps {
   }
 
   private wantsOpen(g: GateState): boolean {
-    return (this.signals.get(g.link) === true) !== g.inverted;
+    return this.linkOn(g.link) !== g.inverted;
   }
 
   /** Whether a body (not inside the door) or a crate overlaps the box. */
@@ -1320,6 +1439,7 @@ export class CoopProps {
     if (this.touchesVoid(x, y, w, h)) return "hazard";
     const d = PROPS.spikeDepth;
     for (const s of this.spikes) {
+      if (!this.spikesOut(s, levelTick)) continue;
       const t = s.thing;
       let r: [number, number, number, number];
       if (s.dir === "up") r = [t.x, t.y + t.h - d, t.w, d];
@@ -1327,6 +1447,16 @@ export class CoopProps {
       else if (s.dir === "left") r = [t.x + t.w - d, t.y, d, t.h];
       else r = [t.x, t.y, d, t.h];
       if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]) return "hazard";
+    }
+    if (this.saws.length > 0) {
+      this.placeSaws(levelTick);
+      for (const s of this.saws) {
+        const nx = Math.max(x, Math.min(s.cx, x + w));
+        const ny = Math.max(y, Math.min(s.cy, y + h));
+        const dx = s.cx - nx;
+        const dy = s.cy - ny;
+        if (dx * dx + dy * dy < s.r * s.r) return "hazard";
+      }
     }
     const dl = this.deadlineX(levelTick);
     if (dl !== null && x < dl) return "deadline";
@@ -1373,6 +1503,10 @@ export class CoopProps {
     out.push(this.active === "A" ? 0 : 1, this.switchCooldown, this.keyCarrier, this.doorOpen ? 1 : 0, this.doorOpener);
     // Only levels with a `perJump` switch carry it (every other level's snapshot is unchanged).
     if (this.switches.some((s) => s.perJump)) out.push(this.switchSpent);
+    // The same for the newer things: only levels that have them carry their state.
+    for (const p of this.plates) if (p.toggle) out.push(p.pressedBefore ? 1 : 0);
+    if (this.terminals.some((t) => t.def.timer !== undefined)) this.latchExpiry.forEach((at, k) => out.push(at, this.latchRevert[k] ? 1 : 0));
+    for (const s of this.saws) if (s.def.link !== undefined) out.push(s.p);
     return out;
   }
 
@@ -1443,6 +1577,14 @@ export class CoopProps {
     this.doorOpen = next() === 1;
     this.doorOpener = next();
     if (this.switches.some((s) => s.perJump)) this.switchSpent = next();
+    for (const p of this.plates) if (p.toggle) p.pressedBefore = next() === 1;
+    if (this.terminals.some((t) => t.def.timer !== undefined)) {
+      for (let k = 0; k < this.latchExpiry.length; k++) {
+        this.latchExpiry[k] = next();
+        this.latchRevert[k] = next() === 1;
+      }
+    }
+    for (const s of this.saws) if (s.def.link !== undefined) s.p = next();
     this.computeSignals();
     this.placeKinematic(levelTick);
   }

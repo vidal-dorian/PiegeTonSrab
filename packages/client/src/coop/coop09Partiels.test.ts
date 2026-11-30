@@ -22,11 +22,12 @@
 import { describe, expect, it } from "vitest";
 import { BIT_DOWN, BIT_DOWN_PRESS, BIT_RIGHT, COOP_LEVELS, CoopWorld, coopTitles, parseCoopLevel, redoublant, type CoopStats } from "@game/shared/coop";
 import { jumpTo, paced, runSolution, seq, use, wait, walk, type BotCtx, type Phase } from "@game/shared/coop/bots";
-import { hop, parts, pressAndSteer, smallTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop09.solution";
+import { hop, parts, pressAndSteer, smallTeamShortcuts, solution } from "../../../shared/src/coop/levels/legacy/coop09.solution";
+import { coop09 } from "../../../shared/src/coop/levels/legacy/coop09";
 import { deadlineCue, overviewBox } from "./deadlineCue";
 import { GroupCamera } from "./groupCamera";
 
-const coop09 = COOP_LEVELS.find((l) => l.id === "coop09")!;
+
 const DT = 1 / 120;
 
 /** Plays a solution and returns the smallest time the wall would still have needed to reach the last body, after `from` s. */

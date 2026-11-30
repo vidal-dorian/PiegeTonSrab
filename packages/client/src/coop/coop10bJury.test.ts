@@ -21,8 +21,8 @@
 import { describe, expect, it } from "vitest";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_DT, CoopWorld, coopLevelProblems, parseCoopLevel, type CoopLevelDef, type ThingDef } from "@game/shared/coop";
 import { jumpTo, mount, roleOf, runSolution, seq, walk, type CoopSolution, type Phase } from "@game/shared/coop/bots";
-import { coop10b } from "../../../shared/src/coop/levels/coop10b";
-import { recoveries, solution } from "../../../shared/src/coop/levels/coop10b.solution";
+import { coop10b } from "../../../shared/src/coop/levels/legacy/coop10b";
+import { recoveries, solution } from "../../../shared/src/coop/levels/legacy/coop10b.solution";
 
 const sec = (s: number) => Math.round(s / COOP_DT);
 const H = 0.9;

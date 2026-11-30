@@ -35,6 +35,57 @@ export type PlayersSpec = string;
 
 export type SpikeDir = "up" | "down" | "left" | "right";
 
+/**
+ * What a gate, a linked platform, retractable spikes, a moving saw or a terminal's power follows:
+ * a link name ("cage"), or names joined by "&" (all on: "a&b&c") or by "|" (any on: "a|b"), never
+ * both; each name may start with "!" (on while that link is off: "a&!b"). Plates and terminals
+ * always drive one plain link name.
+ */
+export type LinkExpr = string;
+
+/** A parsed link expression: `all` (&) or any (|), and its terms. */
+export interface ParsedLink {
+  all: boolean;
+  terms: Array<{ link: string; not: boolean }>;
+}
+
+const parsedLinks = new Map<string, ParsedLink>();
+
+/** Parse a link expression (cached). Throws on a malformed one. */
+export function parseLinkExpr(expr: LinkExpr): ParsedLink {
+  const hit = parsedLinks.get(expr);
+  if (hit) return hit;
+  const s = expr.replace(/\s+/g, "");
+  if (s.includes("&") && s.includes("|")) throw new Error(`link "${expr}": mixes & and |`);
+  const all = !s.includes("|");
+  const terms = s.split(all ? "&" : "|").map((t) => {
+    const not = t.startsWith("!");
+    const link = not ? t.slice(1) : t;
+    if (!/^[A-Za-z0-9_-]+$/.test(link)) throw new Error(`link "${expr}": bad term "${t}"`);
+    return { link, not };
+  });
+  const out = { all, terms };
+  parsedLinks.set(expr, out);
+  return out;
+}
+
+/** Whether a link expression is on, given which plain links are on. */
+export function linkExprOn(expr: LinkExpr, on: (link: string) => boolean): boolean {
+  const p = parseLinkExpr(expr);
+  if (p.terms.length === 1) return on(p.terms[0]!.link) !== p.terms[0]!.not;
+  if (p.all) {
+    for (const t of p.terms) if (on(t.link) === t.not) return false;
+    return true;
+  }
+  for (const t of p.terms) if (on(t.link) !== t.not) return true;
+  return false;
+}
+
+/** The plain link names of an expression. */
+export function linkNames(expr: LinkExpr): string[] {
+  return parseLinkExpr(expr).terms.map((t) => t.link);
+}
+
 export type ThingDef =
   /**
    * A floor plate (its cells replace the floor): active while it carries `need` (exactly, with
@@ -42,9 +93,32 @@ export type ThingDef =
    * other's heads), not the friends hanging from them on the rope. `latch`: once active, it stays
    * active until the restart (a turnstile that lets the whole team through once it was all on it).
    */
-  | { kind: "plate"; need: WeightSpec; exact?: boolean; standing?: boolean; latch?: boolean; link: string; players?: PlayersSpec }
-  /** A gate: solid unless its link is on (inverted: the other way round). Never closes on anyone. */
-  | { kind: "gate"; link: string; inverted?: boolean; players?: PlayersSpec }
+  | {
+      kind: "plate";
+      need: WeightSpec;
+      exact?: boolean;
+      standing?: boolean;
+      latch?: boolean;
+      link: string;
+      /**
+       * A timer (« minuterie »): once pressed, it stays active this many seconds after its weight
+       * is gone (instead of PROPS.plateHold), a countdown drawn over it. Pressed again, it starts
+       * over. Not with `latch` or `toggle`.
+       */
+      timer?: number;
+      /**
+       * A light switch (« interrupteur »): each time weight arrives on it (from below `need` to at
+       * least `need`), it flips its link on or off, and stays so when the weight goes. Not with
+       * `latch` or `timer`.
+       */
+      toggle?: boolean;
+      players?: PlayersSpec;
+    }
+  /**
+   * A gate: solid unless its link is on (inverted: the other way round). Never closes on anyone.
+   * `link` may be a link expression (LinkExpr): "a&b" (both on), "a|b" (either), "!a" (off).
+   */
+  | { kind: "gate"; link: LinkExpr; inverted?: boolean; players?: PlayersSpec }
   /**
    * A crate: needs pushers of total strength `need` in a row (a friend pushes 1, Ruben 2); weighs
    * `weight` (default: its need). Falls, can be stood on, comes back home when it leaves the level.
@@ -99,7 +173,8 @@ export type ThingDef =
       period?: number;
       /** Offset in the cycle, 0..1 (two platforms out of step). */
       phase?: number;
-      link?: string;
+      /** A link expression (LinkExpr). */
+      link?: LinkExpr;
       need?: WeightSpec;
       speed?: number;
       /**
@@ -151,7 +226,14 @@ export type ThingDef =
       link: string;
       set: "on" | "off";
       together?: string;
-      power?: string;
+      /** A link expression (LinkExpr): the terminal answers only while it is on. */
+      power?: LinkExpr;
+      /**
+       * Claude's answer only lasts this long (a session that expires): `timer` seconds after a press
+       * changed the link, it goes back to what it was before that press (a countdown on the monitor).
+       * A new press that changes it again starts over.
+       */
+      timer?: number;
       reply?: string;
       rubenOnly?: boolean;
       keepOn?: boolean;
@@ -165,8 +247,23 @@ export type ThingDef =
    * holding Ruben on the rope never do (Soutenance 1/3's hatch over the freight lift).
    */
   | { kind: "fragile"; heavy?: boolean; players?: PlayersSpec }
-  /** Spikes pointing `dir` (the race's "^" are floor spikes): touching them kills. */
-  | { kind: "spikes"; dir: SpikeDir; players?: PlayersSpec }
+  /**
+   * Spikes pointing `dir` (the race's "^" are floor spikes): touching them kills. By default always
+   * out. Retractable spikes (one or the other, not both):
+   * - `link` (a LinkExpr): out unless the link is on (like a gate: a plate held puts them away);
+   *   `inverted`: out only while it is on. Unlike a gate they come out on whoever stands there.
+   * - `period` (seconds): out for the first `duty` (0..1, default 0.5) of each period, offset by
+   *   `phase` (0..1). They show a warning PROPS.spikesWarn seconds before they come out.
+   */
+  | { kind: "spikes"; dir: SpikeDir; link?: LinkExpr; inverted?: boolean; period?: number; phase?: number; duty?: number; players?: PlayersSpec }
+  /**
+   * A moving saw (one cell; a square of n cells is a saw n times as big): kills on contact like the
+   * race's "*", never stops anything (bodies, crates, the rope pass through). It goes between its
+   * cell and its cell + (dx, dy): on the clock (`period` seconds for a return trip, `phase` 0..1),
+   * or while `link` (a LinkExpr) is on, at `speed` cells/s (PROPS.sawSpeed), back while it is off
+   * (`inverted`: the other way round).
+   */
+  | { kind: "saw"; dx?: number; dy?: number; period?: number; phase?: number; link?: LinkExpr; inverted?: boolean; speed?: number; players?: PlayersSpec }
   /** Solid terrain only with some team sizes (same as `cells`, but drawn as a dashed block). */
   | { kind: "wall"; players?: PlayersSpec }
   /**
@@ -475,12 +572,39 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
     if (d.kind === "pan" && level.things.filter((o) => o.def.kind === "pan" && o.def.balance === d.balance).length !== 2) {
       problems.push(`balance "${d.balance}" must have exactly two pans`);
     }
-    if (d.kind === "gate" && !level.things.some((o) => (o.def.kind === "plate" || o.def.kind === "terminal") && o.def.link === d.link)) {
-      problems.push(`gate "${t.char}" has no plate or terminal on link "${d.link}"`);
+    const driven = (link: string) => level.things.some((o) => (o.def.kind === "plate" || o.def.kind === "terminal") && o.def.link === link);
+    const checkExpr = (what: string, expr: LinkExpr | undefined, needDriven: boolean) => {
+      if (expr === undefined) return;
+      let names: string[];
+      try {
+        names = linkNames(expr);
+      } catch (e) {
+        problems.push(`${what} "${t.char}": ${e instanceof Error ? e.message : String(e)}`);
+        return;
+      }
+      if (!needDriven) return;
+      for (const n of names) if (!driven(n)) problems.push(`${what} "${t.char}" has no plate or terminal on link "${n}"`);
+    };
+    if (d.kind === "gate") checkExpr("gate", d.link, true);
+    if (d.kind === "mover") checkExpr("mover", d.link, false);
+    if (d.kind === "terminal") checkExpr("terminal power of", d.power, true);
+    if (d.kind === "spikes") {
+      checkExpr("spikes", d.link, true);
+      if (d.link !== undefined && d.period !== undefined) problems.push(`spikes "${t.char}": link or period, not both`);
+      if (d.period !== undefined && !(d.period > 0)) problems.push(`spikes "${t.char}": period must be positive`);
+      if (d.duty !== undefined && !(d.duty > 0 && d.duty < 1)) problems.push(`spikes "${t.char}": duty must be in (0, 1)`);
     }
-    if (d.kind === "terminal" && d.power !== undefined && !level.things.some((o) => o.def.kind === "plate" && o.def.link === d.power)) {
-      problems.push(`terminal "${t.char}" has no plate on its power link "${d.power}"`);
+    if (d.kind === "saw") {
+      checkExpr("saw", d.link, true);
+      if ((d.link === undefined) === (d.period === undefined)) problems.push(`saw "${t.char}" needs a period or a link (one of them)`);
+      if (t.w !== t.h) problems.push(`saw "${t.char}" must be a square`);
+      if (d.period !== undefined && !(d.period > 0)) problems.push(`saw "${t.char}": period must be positive`);
     }
+    if (d.kind === "plate") {
+      if (d.timer !== undefined && !(d.timer > 0)) problems.push(`plate "${t.char}": timer must be positive`);
+      if ([d.timer !== undefined, d.toggle === true, d.latch === true].filter(Boolean).length > 1) problems.push(`plate "${t.char}": timer, toggle and latch exclude each other`);
+    }
+    if (d.kind === "terminal" && d.timer !== undefined && !(d.timer > 0)) problems.push(`terminal "${t.char}": timer must be positive`);
     if (d.kind === "plate" && t.h !== 1) problems.push(`plate "${t.char}" must be one row high`);
     if (d.kind === "mover" && d.arc && (d.arc.period <= 0 || d.arc.degrees <= 0)) problems.push(`mover "${t.char}" has a bad arc`);
     if (d.kind === "mover" && !d.arc && d.link === undefined && d.need === undefined && !(d.period && d.period > 0)) {

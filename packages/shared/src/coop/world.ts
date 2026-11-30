@@ -35,7 +35,7 @@ import { CoopController, MANTLE_REACH, MANTLE_WRAP_REACH, type CoopBodyState } f
 import { COOP, COOP_DT, COOP_MOVEMENT, DEATH_FREEZE_STEPS, RESTART_HOLD_STEPS, ROPE_MAX_LENGTH, SHOVE_LEAN_STEPS } from "./coopTuning";
 import { Fnv32 } from "./detMath";
 import { decodeInput, type CoopInput } from "./inputBits";
-import { raceObjectHazards, type CoopLevel } from "./levelFormat";
+import { linkNames, raceObjectHazards, type CoopLevel } from "./levelFormat";
 import { CoopProps, crateLaunchSpeed, PROPS, sweepY, type CoopCrate, type MoverRope, type PropEvent, type PropsHost } from "./props";
 import { measureRope, placeWraps, solveRope, sweepRope, type RopeHost, type RopeLinkState, type RopeWraps } from "./rope";
 
@@ -1482,7 +1482,7 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
           // trapdoor that opens with its link), a floor broke.
           const shelf = this.props.shelves.some((x) => x.collider === c);
           const gate = this.props.gates.find((g) => g.collider === c);
-          const switchedBy = gate ? (gate.inverted ? this.props.releasedBy : this.props.pressedBy).get(gate.link) : undefined;
+          const switchedBy = gate ? linkNames(gate.link).map((l) => (gate.inverted ? this.props.releasedBy : this.props.pressedBy).get(l)).find((b) => b !== undefined) : undefined;
           const by = shelf ? this.lastSwitchBy : gate ? (switchedBy ?? -1) : this.lastCrackBy;
           const why: BlameWhy = shelf ? "switch" : gate ? "plate" : "ground";
           if (by >= 0 && by !== i) this.groundLost[i] = { by, why, tick: this.tick };
