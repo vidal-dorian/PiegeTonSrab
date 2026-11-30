@@ -117,6 +117,19 @@ describe("coop10c, le ressort", () => {
     run(w, sec(1.2));
     expect(sawP(w, "z")).toBe(1);
   });
+
+  it("the saw at rest shuts the upper corridor's mouth down to its floor: nobody slips in under it", () => {
+    for (const cx of [90.5, 91.0, 91.6]) {
+      const w = world(2);
+      at(w, 0, cx, 19);
+      at(w, 1, 86.5, 19);
+      expect(died(run(w, 3)), `a body standing at ${cx}`).toBe(true);
+    }
+    const w = world(2);
+    at(w, 0, 89.4, 19);
+    at(w, 1, 87.5, 19);
+    expect(died(run(w, sec(1)))).toBe(false);
+  });
 });
 
 describe("coop10c, les néons", () => {
