@@ -1,0 +1,47 @@
+/**
+ * The bot solution of every campaign level (check-coop-level.ts and coopLevels.test.ts), kept out
+ * of the game's bundle: the game only imports the levels (levelList.ts).
+ *
+ * `shortcuts` are attempts that must fail: a towers-and-hauling route that skips the level's idea,
+ * a jump that must be too long... Each one documents a way round the puzzle that the level closes.
+ * The phase that tries the forbidden move is named "ATTEMPT: ...": the shortcut must fail there,
+ * not in a later phase (a later failure would hide an attempt that worked).
+ *
+ * `recoveries` are the other way round: a mistake a team will make (a crate left one cell short,
+ * someone in a hole) and the way back, played to the end. They must finish: no mistake soft-locks
+ * the level.
+ */
+import type { CoopSolution } from "../bots";
+import { shortcuts as coop01Shortcuts, solution as coop01Solution } from "./coop01.solution";
+import { shortcuts as coop02Shortcuts, solution as coop02Solution } from "./coop02.solution";
+import { shortcuts as coop03Shortcuts, solution as coop03Solution } from "./coop03.solution";
+import { recoveries as coop04Recoveries, shortcuts as coop04Shortcuts, solution as coop04Solution } from "./coop04.solution";
+import { shortcuts as coop05Shortcuts, solution as coop05Solution } from "./coop05.solution";
+import { recoveries as coop06Recoveries, shortcuts as coop06Shortcuts, solution as coop06Solution } from "./coop06.solution";
+import { recoveries as coop07Recoveries, shortcuts as coop07Shortcuts, solution as coop07Solution } from "./coop07.solution";
+import { recoveries as coop08Recoveries, shortcuts as coop08Shortcuts, solution as coop08Solution } from "./coop08.solution";
+import { recoveries as coop09Recoveries, shortcuts as coop09Shortcuts, solution as coop09Solution } from "./coop09.solution";
+import { recoveries as coop10aRecoveries, shortcuts as coop10aShortcuts, solution as coop10aSolution } from "./coop10a.solution";
+import { recoveries as coop10bRecoveries, shortcuts as coop10bShortcuts, solution as coop10bSolution } from "./coop10b.solution";
+import { recoveries as coop10cRecoveries, shortcuts as coop10cShortcuts, solution as coop10cSolution } from "./coop10c.solution";
+
+export interface LevelSolutions {
+  solution: CoopSolution;
+  shortcuts?: Record<string, CoopSolution>;
+  recoveries?: Record<string, CoopSolution>;
+}
+
+export const COOP_SOLUTIONS: Record<string, LevelSolutions> = {
+  coop01: { solution: coop01Solution, shortcuts: coop01Shortcuts },
+  coop02: { solution: coop02Solution, shortcuts: coop02Shortcuts },
+  coop03: { solution: coop03Solution, shortcuts: coop03Shortcuts },
+  coop04: { solution: coop04Solution, shortcuts: coop04Shortcuts, recoveries: coop04Recoveries },
+  coop05: { solution: coop05Solution, shortcuts: coop05Shortcuts },
+  coop06: { solution: coop06Solution, shortcuts: coop06Shortcuts, recoveries: coop06Recoveries },
+  coop07: { solution: coop07Solution, shortcuts: coop07Shortcuts, recoveries: coop07Recoveries },
+  coop08: { solution: coop08Solution, shortcuts: coop08Shortcuts, recoveries: coop08Recoveries },
+  coop09: { solution: coop09Solution, shortcuts: coop09Shortcuts, recoveries: coop09Recoveries },
+  coop10a: { solution: coop10aSolution, shortcuts: coop10aShortcuts, recoveries: coop10aRecoveries },
+  coop10b: { solution: coop10bSolution, shortcuts: coop10bShortcuts, recoveries: coop10bRecoveries },
+  coop10c: { solution: coop10cSolution, shortcuts: coop10cShortcuts, recoveries: coop10cRecoveries },
+};

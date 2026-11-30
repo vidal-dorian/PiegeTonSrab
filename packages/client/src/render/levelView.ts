@@ -55,7 +55,18 @@ const MARGIN_SIDE = 8;
 
 let textureCounter = 0;
 
-export function drawLevel(scene: Phaser.Scene, level: Level): LevelView {
+export interface DrawLevelOptions {
+  /** Draw the race mode's dashed start mat and "départ" note (default true). */
+  startPad?: boolean;
+  /**
+   * Draw the handwritten signs with one texture per draw call. Phaser's default batch samples up to
+   * 16 textures in one shader, which tears holes in rotated text on software WebGL (SwiftShader).
+   * Opt-in, so the race mode draws exactly as before.
+   */
+  singleTextureSigns?: boolean;
+}
+
+export function drawLevel(scene: Phaser.Scene, level: Level, options: DrawLevelOptions = {}): LevelView {
   const { width, height } = level;
 
   const grid = scene.add.graphics();
@@ -70,7 +81,7 @@ export function drawLevel(scene: Phaser.Scene, level: Level): LevelView {
   if (ctx) {
     ctx.translate(MARGIN_SIDE, MARGIN_TOP);
     drawTerrain(ctx, level);
-    drawStart(ctx, level);
+    if (options.startPad !== false) drawStart(ctx, level);
     if (level.finish) drawFinish(ctx, level.finish.x, level.finish.y);
   }
   const key = `terrain-${++textureCounter}`;
@@ -81,10 +92,18 @@ export function drawLevel(scene: Phaser.Scene, level: Level): LevelView {
   });
 
   for (const l of level.labels) {
-    scene.add
-      .text(l.x * CELL_PX, l.y * CELL_PX, l.text, { fontFamily: FONT_MARKER, fontSize: "20px", color: INK_CSS })
+    const t = scene.add
+      .text(
+        l.x * CELL_PX,
+        l.y * CELL_PX,
+        l.text,
+        l.print
+          ? { fontFamily: FONT_TITLE, fontStyle: "600", fontSize: "20px", color: INK_CSS }
+          : { fontFamily: FONT_MARKER, fontSize: "20px", color: INK_CSS },
+      )
       .setOrigin(0.5, 0.5)
-      .setRotation(-0.04);
+      .setRotation(l.print ? 0 : -0.04);
+    if (options.singleTextureSigns && "renderNodes" in scene.sys.renderer) t.setRenderNodeRole("BatchHandler", "BatchHandlerQuadSingle");
   }
   return { grid };
 }

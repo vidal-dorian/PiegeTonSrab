@@ -10,7 +10,6 @@ import { Client, type Room } from "@colyseus/sdk";
 import {
   GameSession,
   JOIN_REFUSED_CODE,
-  ROOM_NAME,
   SERVER_PORT,
   TAKEN_OVER_CODE,
   TAKEN_OVER_REASON,
@@ -40,25 +39,95 @@ export interface GameLink {
   leave(): void;
 }
 
-export abstract class BaseLink {
+/** Message queue and handler handoff shared by every link (race and co-op). */
+export abstract class BaseLink<S = ServerMessage> {
   closeMessage: string | null = null;
   isLost = false;
-  private handler: ((msg: ServerMessage) => void) | null = null;
-  private queue: ServerMessage[] = [];
+  private handler: ((msg: S) => void) | null = null;
+  private queue: S[] = [];
   onStatus: ((status: "lost" | "back" | "closed") => void) | null = null;
 
-  setHandler(handler: ((msg: ServerMessage) => void) | null): void {
+  setHandler(handler: ((msg: S) => void) | null): void {
     this.handler = handler;
     // One at a time, and only while this handler is still the one set: a handler that lets go
-    // in the middle (GameScene on gameStart, LobbyScene when the game starts) leaves the rest,
-    // in order, to the next one. Messages that arrive meanwhile are queued behind them.
+    // in the middle (GameScene on gameStart, LobbyScene when the game starts, a co-op scene
+    // switch) leaves the rest, in order, to the next one. Messages that arrive meanwhile are
+    // queued behind them.
     while (handler && this.handler === handler && this.queue.length > 0) handler(this.queue.shift()!);
   }
 
-  protected deliver(msg: ServerMessage): void {
+  protected deliver(msg: S): void {
     if (this.handler) this.handler(msg);
     else this.queue.push(msg);
   }
+}
+
+/**
+ * A joined Colyseus room whose first message told which game mode it plays. Messages are kept
+ * until a link takes the room over (setSink), so nothing is lost while the menu decides.
+ */
+export interface JoinedRoom {
+  room: Room;
+  mode: "race" | "coop";
+  /** Hand every message (those received so far first) to `sink`. */
+  setSink(sink: (msg: unknown) => void): void;
+}
+
+/** How long to wait for a room's first message before giving up, milliseconds. */
+const FIRST_MESSAGE_TIMEOUT_MS = 8000;
+
+/**
+ * Create a room of type `roomName`, or join one by its code (whatever its mode), then wait for
+ * the session's first message: "lobby" for the race, "coopLobby" for the co-op mode.
+ * Throws with a French message on failure. `version` is checked by the co-op rooms.
+ */
+export async function joinRoom(name: string, code: string | null, roomName: string, version: number): Promise<JoinedRoom> {
+  const client = new Client(serverUrl());
+  let room: Room;
+  // `key` lets a player who reloaded the page take their place back in a running race (see
+  // playerKey.ts); `version` is checked by the co-op rooms. Each room reads what it needs.
+  const options = { name, version, key: playerKey() };
+  try {
+    room = code ? await client.joinById(code.toUpperCase(), options) : await client.create(roomName, options);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    // The session said why (game already started, new version...), in French: show it as is.
+    if ((e as { code?: unknown }).code === JOIN_REFUSED_CODE && message) throw new Error(message);
+    if (code && /not found|locked|full/i.test(message)) throw new Error(`Salon ${code.toUpperCase()} introuvable ou plein.`);
+    throw new Error(`Impossible de joindre le serveur (${serverUrl()}). Est-il lancé ?`);
+  }
+  const buffered: unknown[] = [];
+  let sink: ((msg: unknown) => void) | null = null;
+  let first: ((msg: unknown) => void) | null = null;
+  room.onMessage("*", (_type, payload) => {
+    if (sink) sink(payload);
+    else buffered.push(payload);
+    first?.(payload);
+  });
+  const firstMessage = await new Promise<unknown>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("Le serveur ne répond pas.")), FIRST_MESSAGE_TIMEOUT_MS);
+    first = (msg) => {
+      window.clearTimeout(timer);
+      first = null;
+      resolve(msg);
+    };
+    if (buffered.length > 0) first(buffered[0]);
+  }).catch((e: unknown) => {
+    void room.leave(true);
+    throw e;
+  });
+  const mode = (firstMessage as { type?: string }).type === "coopLobby" ? "coop" : "race";
+  // Reloading the page now lands on the menu with this room's code filled in (?salon=ABCD).
+  rememberRoomInUrl(room.roomId);
+  return {
+    room,
+    mode,
+    setSink: (s) => {
+      sink = s;
+      const pending = buffered.splice(0);
+      for (const m of pending) s(m);
+    },
+  };
 }
 
 /** Server address: same host as the page, port 2567, unless VITE_SERVER_URL says otherwise. */
@@ -91,10 +160,13 @@ export class OnlineLink extends BaseLink implements GameLink {
   private connected = true;
   private pingTimer: number;
 
-  private constructor(private room: Room) {
+  private constructor(
+    private room: Room,
+    joined: JoinedRoom,
+  ) {
     super();
     this.myId = room.sessionId;
-    room.onMessage("*", (_type, payload) => this.receive(payload as ServerMessage));
+    joined.setSink((payload) => this.receive(payload as ServerMessage));
     room.onDrop(() => {
       this.connected = false;
       this.isLost = true;
@@ -120,21 +192,9 @@ export class OnlineLink extends BaseLink implements GameLink {
     this.pingTimer = window.setInterval(() => this.ping(), 2000);
   }
 
-  /** Create a new room, or join one by its code. Throws with a French message on failure. */
-  static async connect(name: string, code: string | null): Promise<OnlineLink> {
-    const client = new Client(serverUrl());
-    try {
-      const options = { name, key: playerKey() };
-      const room = code ? await client.joinById(code.toUpperCase(), options) : await client.create(ROOM_NAME, options);
-      rememberRoomInUrl(room.roomId);
-      return new OnlineLink(room);
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      // The session said why (game already started...), in French: show it as is.
-      if ((e as { code?: unknown }).code === JOIN_REFUSED_CODE && message) throw new Error(message);
-      if (code && /not found|locked|full/i.test(message)) throw new Error(`Salon ${code.toUpperCase()} introuvable ou plein.`);
-      throw new Error(`Impossible de joindre le serveur (${serverUrl()}). Est-il lancé ?`);
-    }
+  /** Take over a race room joined with joinRoom (its first message was the race lobby). */
+  static fromRoom(joined: JoinedRoom): OnlineLink {
+    return new OnlineLink(joined.room, joined);
   }
 
   send(msg: ClientMessage): void {
