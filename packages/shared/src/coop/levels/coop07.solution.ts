@@ -207,20 +207,20 @@ function accueil(n: number): Phase[] {
 // --- Beat 2: Les rayonnages --------------------------------------------------------------------
 
 /** The rim's end (x 45, top 17), L1 (A, x 46-48, top 15), L2 (dark, x 45-46, top 13), L3 (B, x 46-47, top 11). */
-const RIM_END = 45.4;
-const L1_UNDER_L2 = 46.4;
-const L1_CLEAR = 47.55;
-const L2_X = 45.4;
-const L3_X = 46.5;
+const RIM_END = 71.4;
+const L1_UNDER_L2 = 72.4;
+const L1_CLEAR = 73.55;
+const L2_X = 71.4;
+const L3_X = 72.5;
 /** The alcove (x 40-44, floor top 14): its front on the light switch j (x 44), under the switch block w (x 43). */
-const ALCOVE_FRONT = 44.5;
-const UNDER_W = 43.0;
+const ALCOVE_FRONT = 70.5;
+const UNDER_W = 69;
 /** Who hits the switch block (under it), who presses the light switch (Ruben walking onto it at 2, the front one hopping from 3). */
 const hitter = (n: number): Role => (n <= 3 ? "R" : "F2");
 const lampPresser = (n: number): Role => (n === 2 ? "R" : "F1");
 /** In the room's mouth, on the mat p (x 43, top 11); further in. */
-const PORTE_X = 43.45;
-const ROOM_X = 41.6;
+const PORTE_X = 69.45;
+const ROOM_X = 67.6;
 
 /** The alcove's places, deepest first: front to back F1, F2, ..., R (Ruben alone under the switch block at 2). */
 function alcoveSpots(n: number): Array<[Role, number]> {
@@ -270,7 +270,7 @@ function fillAlcove(n: number): Phase[] {
   const phases: Phase[] = [];
   const inAlcove = [...c].reverse().slice(0, n - 1);
   const finals = alcoveSpots(n);
-  const waitSpot = (m: number, j: number) => 43.2 - (j - 1 - m);
+  const waitSpot = (m: number, j: number) => 69.2 - (j - 1 - m);
   for (let j = 0; j < inAlcove.length; j++) {
     const r = inAlcove[j]!;
     const inside: Phase["do"] = {};
@@ -282,9 +282,9 @@ function fillAlcove(n: number): Phase[] {
     phases.push(
       { name: `2. ${r} to the rim's end`, do: { ...behind, ...inside, [r]: walk(RIM_END, never) }, until: cond.all(cond.near(r, RIM_END, 0.3), settled), timeout: 25 },
       { name: `2. ${r} jumps onto L1`, do: { [r]: leap(L1_CLEAR) }, until: cond.all(cond.standsAbove(r, 15), cond.near(r, L1_CLEAR, 0.6)), timeout: 4 },
-      { name: `2. ${r} jumps into the alcove`, do: { [r]: seq(leap(44.35), walk(44.35, never)) }, until: cond.all(cond.standsAbove(r, 14), (w) => body(w, r).cx < 44.7), timeout: 6 },
+      { name: `2. ${r} jumps into the alcove`, do: { [r]: seq(leap(70.35), walk(70.35, never)) }, until: cond.all(cond.standsAbove(r, 14), (w) => body(w, r).cx < 70.7), timeout: 6 },
       // Landing on the light switch flipped it: back on, so that L2 is gone for the next one's jump.
-      { name: `2. ${r} switches the light back on if it went off`, do: { [r]: when(lit("j"), seq(walk(44.5, { ...never, tol: 0.05 }), wait(0.2), hop())) }, until: cond.all(notLit("j"), (w) => body(w, r).grounded), timeout: 4 },
+      { name: `2. ${r} switches the light back on if it went off`, do: { [r]: when(lit("j"), seq(walk(70.5, { ...never, tol: 0.05 }), wait(0.2), hop())) }, until: cond.all(notLit("j"), (w) => body(w, r).grounded), timeout: 4 },
     );
   }
   const take: Phase["do"] = {};
@@ -332,7 +332,7 @@ function followers(n: number): Phase[] {
       { name: `2. ${r} switches the light off if it is on`, do: { [r]: when(notLit("j"), seq(wait(0.2), hop())) }, until: cond.all(lit("j"), (w) => body(w, r).grounded), timeout: 4 },
       { name: `2. ${r} onto L2`, do: { [r]: seq(leap(L2_X), walk(L2_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(r, 13), cond.near(r, L2_X, 0.15)), timeout: 4 },
       { name: `2. ${r} onto L3`, do: { [r]: seq(leap(L3_X), walk(L3_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(r, 11), cond.near(r, L3_X, 0.2)), timeout: 4 },
-      { name: `2. ${r} hops into the mouth, ${holder} steps back`, do: { [r]: seq(leap(44.4), walk(PORTE_X, { ...never, tol: 0.1 })), [holder]: when((w) => body(w, r).cx < 45.2 && feetOf(w, r) <= 11.05, walk(ROOM_X, { ...never, tol: 0.15 })) }, until: cond.all(cond.near(r, PORTE_X, 0.15), cond.standsAbove(r, 11)), timeout: 6 },
+      { name: `2. ${r} hops into the mouth, ${holder} steps back`, do: { [r]: seq(leap(70.4), walk(PORTE_X, { ...never, tol: 0.1 })), [holder]: when((w) => body(w, r).cx < 71.2 && feetOf(w, r) <= 11.05, walk(ROOM_X, { ...never, tol: 0.15 })) }, until: cond.all(cond.near(r, PORTE_X, 0.15), cond.standsAbove(r, 11)), timeout: 6 },
     );
   }
   return phases;
@@ -351,13 +351,13 @@ function rayonnages(n: number): Phase[] {
  * beside it, Ruben's neighbour holds the rope in between. At 2 players F0 climbs in (b needs 1)
  * and Ruben, under the pocket, works the light switch n (x 33-34) and holds badge A (x 31-32).
  */
-const JUMP_IN = 29.6;
-const IN_POCKET = 32.5;
-const A_X = 25.0;
-const N_X = 26.65;
-const MIDDLE_X = 29.6;
-const A2_X = 31.5;
-const N2_X = 34.0;
+const JUMP_IN = 55.6;
+const IN_POCKET = 58.5;
+const A_X = 51;
+const N_X = 52.65;
+const MIDDLE_X = 55.6;
+const A2_X = 57.5;
+const N2_X = 60;
 const climber = (n: number): Role => (n === 2 ? "F0" : "R");
 /** At 2 players Ruben works the lights and the badge; from 3 the a-holder (two links from Ruben) does. */
 const aHolder = (n: number): Role => (n === 2 ? "R" : (`F${n - 3}` as Role));
@@ -383,7 +383,7 @@ function archives(n: number): Phase[] {
   else {
     // Left to right: the free ones, the a-holder, Ruben's neighbour, Ruben.
     c.slice(0, n - 3).forEach((r, k) => spots.push([r, A_X - 1.0 * (n - 3 - k)]));
-    spots.push([holder, A_X], [c[n - 2]!, 27.9], ["R", JUMP_IN]);
+    spots.push([holder, A_X], [c[n - 2]!, 53.9], ["R", JUMP_IN]);
   }
   const go: Phase["do"] = {};
   for (const [r, x] of spots) go[r] = walk(x, { ...never, tol: 0.15 });
@@ -395,26 +395,82 @@ function archives(n: number): Phase[] {
   if (n > 2) phases.push({ name: `3. ${c[n - 2]} steps under the mouth (the rope)`, do: { [c[n - 2]!]: walk(MIDDLE_X, { ...never, tol: 0.15 }) }, until: cond.near(c[n - 2]!, MIDDLE_X, 0.25), timeout: 4 });
   phases.push(
     setArchive(n, false, `the mouth shuts on ${up}, the door opens`),
-    { name: `3. ${up} steps into the door for the key, and back`, do: { [up]: seq(walk(34.8, { ...never, tol: 0.08 }), walk(IN_POCKET, { ...never, tol: 0.15 })) }, until: cond.all(cond.keyTaken, cond.near(up, IN_POCKET, 0.25)), timeout: 6 },
+    { name: `3. ${up} steps into the door for the key, and back`, do: { [up]: seq(walk(60.8, { ...never, tol: 0.08 }), walk(IN_POCKET, { ...never, tol: 0.15 })) }, until: cond.all(cond.keyTaken, cond.near(up, IN_POCKET, 0.25)), timeout: 6 },
     setArchive(n, true, `the mouth opens for ${up}`),
-    { name: `3. ${up} drops out of the pocket`, do: { [up]: walk(n === 2 ? 28.6 : 30.4, { tol: 0.2, drop: true }) }, until: (w) => body(w, up).grounded && feetOf(w, up) > 10.9, timeout: 5 },
+    { name: `3. ${up} drops out of the pocket`, do: { [up]: walk(n === 2 ? 54.6 : 56.4, { tol: 0.2, drop: true }) }, until: (w) => body(w, up).grounded && feetOf(w, up) > 10.9, timeout: 5 },
   );
   return phases;
 }
 
-// --- Beat 4: Le portique ---------------------------------------------------------------------
+// --- Beat 4: La réserve ----------------------------------------------------------------------
 
 /**
- * The anti-theft gate: two strips that come out together for the first half of each 2.4 s, P (x
- * 14-15) and Q (x 8-9), with an island between them (x 10-13, three fit) and the door past Q (x 2).
+ * Three floors over a deadly pit, right to left: seg2 (A, x 38-43), seg3 (in the dark, x 32-37),
+ * seg4 (B, x 26-31); the right bank (x 44-47) has the light switch t (x 46-47) under the switch
+ * block k (x 45); the switch block f hangs over seg3 (x 34). The team arrives in B: lights off,
+ * A (seg2 and seg3 both there), everyone onto seg3, B from seg3 (seg2 goes from under nobody,
+ * seg4 comes), and on to the left bank.
+ */
+const BANK_X = 44.5;
+const T_X = 46.6;
+const SEG3_X = 32.7;
+const F_HITTER_X = 34.6;
+
+function passKey(n: number): Phase[] {
+  const c = chain(n);
+  const out: Phase[] = [];
+  for (let k = n - 1; k > 0; k--) {
+    const from = c[k]!;
+    const to = c[k - 1]!;
+    out.push({ name: `3. ${to} takes the key from ${from}`, do: { [to]: takeKeyFrom(from), [from]: walk(body2x(k), { ...never, tol: 0.2 }) }, until: (w) => w.props.keyCarrier === roleIndex(to, n), timeout: 6 });
+  }
+  return out;
+}
+
+function reserve(n: number): Phase[] {
+  const c = chain(n);
+  // On the right bank (x 44-47) and the archive's floor behind it, front first: the second one
+  // under the switch block k, the third one on the light switch t (at 2 players Ruben does both).
+  const bankX = (k: number) => BANK_X + 1.05 * k;
+  const go: Phase["do"] = {};
+  c.forEach((r, k) => (go[r] = walk(bankX(k), { ...never, tol: 0.15 })));
+  const presser: Role = n === 2 ? "R" : c[2]!;
+  const kHitter = c[1]!;
+  const press: Goal = n === 2 ? seq(pressPlate("t", T_X, bankX(1)), walk(bankX(1), { ...never, tol: 0.12 })) : seq(wait(0.15), hop());
+  const onSeg3: Phase["do"] = {};
+  c.forEach((r, k) => (onSeg3[r] = walk(SEG3_X + 1.05 * k, { ...never, tol: 0.12 })));
+  const fHitter = c.reduce((best, _r, k) => (Math.abs(SEG3_X + 1.05 * k - F_HITTER_X) < Math.abs(SEG3_X + 1.05 * best - F_HITTER_X) ? k : best), 0);
+  const toBank: Phase["do"] = {};
+  c.forEach((r, k) => (toBank[r] = walk(S0_X + k, { ...never, tol: 0.1 })));
+  return [
+    { name: "4. everyone onto the réserve's bank", do: go, until: cond.all(...c.map((r, k) => cond.near(r, bankX(k), 0.25))), timeout: 12 },
+    {
+      name: `4. ${presser} switches the réserve's light off (the middle floor appears)`,
+      do: { [presser]: when(notLit("t"), press) },
+      until: cond.all(lit("t"), (w) => body(w, presser).grounded, cond.near(presser, n === 2 ? bankX(1) : bankX(2), 0.3)),
+      timeout: 6,
+    },
+    { name: `4. ${kHitter} hits the switch block over the bank: A, the first floor appears`, do: { [kHitter]: when(active("B"), hop()) }, until: cond.all(active("A"), (w) => w.bodies.every((b) => b.grounded)), timeout: 4 },
+    { name: "4. everyone onto the middle floor (in the dark)", do: onSeg3, until: cond.all(...c.map((r, k) => cond.near(r, SEG3_X + 1.05 * k, 0.2))), timeout: 10 },
+    { name: `4. ${c[fHitter]} hits the switch block over it: B, the first floor goes, the last one comes`, do: { [c[fHitter]!]: hop() }, until: cond.all(active("B"), (w) => body(w, c[fHitter]!).grounded), timeout: 3 },
+    { name: "4. everyone across to the portique", do: toBank, until: cond.all(...c.map((r, k) => cond.near(r, S0_X + k, 0.2))), timeout: 12 },
+  ];
+}
+
+// --- Beat 5: Le portique ---------------------------------------------------------------------
+
+/**
+ * The anti-theft gate: three strips that come out together for the first half of each 2.4 s, P (x
+ * 18-19), Q (x 12-13) and R (x 6-7), with two islands between them (x 14-17 and x 8-11, three fit
+ * on each) and the door past R (x 2).
  */
 const PERIOD = 2.4;
-const S0_X = 16.6;
-const ISLE_X = 10.7;
+const S0_X = 20.6;
+const ISLES = [14.6, 8.6];
 const ISLE_STEP = 1.3;
-const S2_X = 7.4;
+const PAST_X = 5.4;
 
-/** Where in the clock's period we are, 0..1 (both strips out in [0, 0.5)). */
+/** Where in the clock's period we are, 0..1 (the strips are out in [0, 0.5)). */
 const clock = (w: CoopWorld) => {
   const f = (w.levelTick * COOP_DT) / PERIOD;
   return f - Math.floor(f);
@@ -422,11 +478,11 @@ const clock = (w: CoopWorld) => {
 
 /**
  * The team crosses like a caterpillar: in each open window everyone moves on one stage at most
- * (before P, the island, past Q), and two neighbours on the rope are never more than one stage
- * apart (before P and past Q is too far). At each window's start the plan moves the island on
- * whenever the one behind comes onto it or is on it already, and brings onto the island whoever
- * the one ahead will wait for there (three at most). The front one carries the key and opens the
- * door; each one goes in once the one behind him is past Q.
+ * (before P, island 1, island 2, past R), two neighbours on the rope are never more than one stage
+ * apart (two strips and an island are too long for a link), and an island holds three. At each
+ * window's start the plan picks, among all the moves the rope allows, the one that moves the most
+ * bodies on. The front one carries the key and opens the door; each one goes in once the one
+ * behind him is past R.
  */
 function portique(n: number): Phase[] {
   const c = chain(n);
@@ -437,26 +493,20 @@ function portique(n: number): Phase[] {
     const f = clock(w);
     if (win === planned || f < 0.5 || f > 0.56) return;
     planned = win;
-    const next = [...stage];
-    // From the back: whoever is before P comes onto the island if the one ahead will be there or past it.
-    for (let k = 0; k < n; k++) {
-      if (stage[k] === 0 && (k === 0 || next[k - 1]! >= 1) && next.filter((s) => s === 1).length < 3) next[k] = 1;
+    let best: number[] = [...stage];
+    let bestScore = -1;
+    for (let mask = 0; mask < 1 << n; mask++) {
+      const next = stage.map((st, k) => (mask & (1 << k) && st < 3 ? st + 1 : st));
+      if (next.some((st, k) => k > 0 && Math.abs(st - next[k - 1]!) > 1)) continue;
+      if ([1, 2].some((isle) => next.filter((st) => st === isle).length > 3)) continue;
+      const score = next.reduce((a, st) => a + st, 0) * 10 + next.reduce((a, st, k) => a + (st > stage[k]! ? n - k : 0), 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = next;
+      }
     }
-    // The island moves on where the one behind will be on the island or past it.
-    for (let k = n - 1; k >= 0; k--) {
-      if (stage[k] === 1 && (k === n - 1 || next[k + 1]! >= 1)) next[k] = 2;
-    }
-    // Who comes onto the island must not find it full once the others moved on; recount.
-    for (let k = 0; k < n; k++) stage[k] = next[k]!;
+    for (let k = 0; k < n; k++) stage[k] = best[k]!;
   };
-  const passKey: Phase[] = [];
-  for (let k = n - 1; k > 0; k--) {
-    const from = c[k]!;
-    const to = c[k - 1]!;
-    passKey.push({ name: `4. ${to} takes the key from ${from}`, do: { [to]: takeKeyFrom(from), [from]: walk(body2x(k), { ...never, tol: 0.2 }) }, until: (w) => w.props.keyCarrier === roleIndex(to, n), timeout: 6 });
-  }
-  const line: Phase["do"] = {};
-  c.forEach((r, k) => (line[r] = walk(S0_X + k, { ...never, tol: 0.1 })));
   const goals: Phase["do"] = {};
   c.forEach((r, k) => {
     let inner: Goal | null = null;
@@ -466,33 +516,29 @@ function portique(n: number): Phase[] {
         const w = cx.w;
         plan(w);
         const now = stage[k]!;
-        const behindIn = k === n - 1 || stage[k + 1] === 2 || w.inside[roleIndex(c[k + 1]!, n)];
-        if (now === 2 && w.props.doorOpen && behindIn) {
+        const behindIn = k === n - 1 || stage[k + 1] === 3 || w.inside[roleIndex(c[k + 1]!, n)];
+        if (now === 3 && w.props.doorOpen && behindIn) {
           inner ??= enter();
           return inner.step(cx);
         }
         let x: number;
-        if (now === 0) x = S0_X + stage.filter((s, j) => j < k && s === 0).length;
-        else if (now === 1) x = ISLE_X + ISLE_STEP * stage.filter((s, j) => j < k && s === 1).length;
-        else x = k === 0 ? 2.5 : Math.max(3.5, S2_X - stage.filter((s, j) => j > k && s === 2).length);
+        if (now === 0) x = S0_X + stage.filter((st, j) => j < k && st === 0).length;
+        else if (now < 3) x = ISLES[now - 1]! + ISLE_STEP * stage.filter((st, j) => j < k && st === now).length;
+        else x = k === 0 ? 2.5 : Math.max(3.5, PAST_X - stage.filter((st, j) => j > k && st === 3).length);
         return walk(x, { ...never, tol: 0.08 }).step({ ...cx, t: 0 });
       },
       done: (cx) => cx.w.inside[cx.i] === true,
     };
   });
-  return [
-    ...passKey,
-    { name: "4. everyone lines up before the portique", do: line, until: cond.all(...c.map((r, k) => cond.near(r, S0_X + k, 0.2))), timeout: 15 },
-    { name: "4. the portique, in rhythm, and through the door", do: goals, until: cond.won, timeout: 40 },
-  ];
+  return [{ name: "5. the portique, in rhythm, and through the door", do: goals, until: cond.won, timeout: 40 }];
 }
 
 /** Where body k of the chain waits for the key to come down the line (in the archives, left of the pocket). */
 function body2x(k: number): number {
-  return 22.5 + k;
+  return 48.5 + k;
 }
 
-export const solution: CoopSolution = (n) => [...accueil(n), ...rayonnages(n), ...archives(n), ...portique(n)];
+export const solution: CoopSolution = (n) => [...accueil(n), ...rayonnages(n), ...archives(n), ...passKey(n), ...reserve(n), ...portique(n)];
 
 export const shortcuts: Record<string, CoopSolution> = {};
 export const recoveries: Record<string, CoopSolution> = {};
