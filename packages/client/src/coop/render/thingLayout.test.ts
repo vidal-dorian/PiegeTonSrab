@@ -253,8 +253,8 @@ describe("link expressions on screen (the 2026-11-30 things)", () => {
       .map((w) => [lv.things[w.target]!.char, w.crossed] as const)
       .sort((a, b) => a[0].localeCompare(b[0]));
     expect(fromP).toEqual([
-      ["W", true],
       ["s", false],
+      ["W", true],
       ["y", false],
     ]);
   });
