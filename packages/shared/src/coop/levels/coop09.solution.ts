@@ -145,7 +145,7 @@ const SAWS = { period: 6, gFrom: 4.05, hFrom: 1.05 };
 const BOX_AT_G = 27.1;
 const BOX_AT_H = 32.6;
 const BOX_HOME = 41;
-const LEDGE = 13;
+const LEDGE = 21;
 
 function correcteur(n: number): Phase[] {
   const l = line(n);
@@ -179,7 +179,7 @@ function correcteur(n: number): Phase[] {
  * 13); the gaps x 46, 48 and 50, the free floor x 52, the gate x 53 on qa & !qb & qc & !qd. A's
  * spikes are in while qb is on, D's while qa is on, C's while qd is on.
  */
-const TOP = 11;
+const TOP = 19;
 const ON_B = 45.5;
 const ON_A = 47.5;
 const ON_D = 49.5;
@@ -190,7 +190,7 @@ const GAP_AD = 48.5;
 const GAP_DC = 50.5;
 const RIGHT_C = 52.4;
 const onTable = (r: Role, x: number) => cond.all(cond.near(r, x, 0.25), (w) => feetOf(w, r) <= TOP + 0.01);
-const onFloor = (r: Role) => (w: CoopWorld) => feetOf(w, r) > 12.9 && body(w, r).grounded;
+const onFloor = (r: Role) => (w: CoopWorld) => feetOf(w, r) > 20.9 && body(w, r).grounded;
 
 function qcm(n: number): Phase[] {
   const l = line(n);
@@ -261,7 +261,7 @@ function labo(n: number): Phase[] {
   const fs = friends(n);
   const approach = queue(l, B5_APPROACH, 0.8);
   return [
-    { name: "4. Ruben drops into the pit, in front of the terminal", do: { R: walk(AT_TERMINAL, { jump: "never", drop: true, tol: 0.15 }) }, until: cond.all(cond.near("R", AT_TERMINAL, 0.2), (w) => feetOf(w, "R") > 15.9), timeout: 5 },
+    { name: "4. Ruben drops into the pit, in front of the terminal", do: { R: walk(AT_TERMINAL, { jump: "never", drop: true, tol: 0.15 }) }, until: cond.all(cond.near("R", AT_TERMINAL, 0.2), (w) => feetOf(w, "R") > 23.9), timeout: 5 },
     { name: "4. Ruben types « Fermer la session »: inverted, it opens", do: { R: when(clockIn(SAW_Y.period, 0.9, 1.1), use()) }, until: linkOn("session"), timeout: 6 },
     {
       name: "4. the spring throws Ruben out; everyone over the bridge under the saw",
@@ -294,7 +294,7 @@ function toStaircase(n: number): Phase[] {
     phases.push({
       name: `5. ${r} up onto S1`,
       do: { ...behind, ...goTo(up.slice(0, k)), [r]: seq(walk(73.4, { ...never, tol: 0.15 }), jumpTo(UNDER_S, { rise: 0.15 }), walk(UNDER_S, { ...never, tol: 0.1 })) },
-      until: cond.all(cond.standsAbove(r, 11), allNear(up, 0.15)),
+      until: cond.all(cond.standsAbove(r, 19), allNear(up, 0.15)),
       timeout: 6,
     });
   });
@@ -306,7 +306,7 @@ function countdown(): Phase[] {
     {
       name: "5. « 3, 2, 1, saute ! »: everyone jumps, Ruben's head hits the switch: S1 goes, S2 appears under them",
       do: { "*": () => hop() },
-      until: cond.all((w) => w.props.active === "B", cond.allAbove(10)),
+      until: cond.all((w) => w.props.active === "B", cond.allAbove(18)),
       timeout: 4,
     },
   ];
@@ -314,8 +314,8 @@ function countdown(): Phase[] {
 
 // --- Beat 6: le pont fragile ----------------------------------------------------------------
 /** The tunnel (floor 9) from x 85, the fragile bridge x 86-88 over a pit 3 deep (floor 12) with clock spikes (period 5, out 0-1.5), the door x 98. */
-const BRIDGE_END = 85.4;
-const FAR_SIDE = 89.6;
+const BRIDGE_END = 84.4;
+const FAR_SIDE = 88.6;
 const PIT_SPIKES = { period: 5, from: 1.55, to: 1.75 };
 
 function toBridge(n: number): Phase[] {
@@ -333,12 +333,87 @@ function crossBridge(n: number): Phase[] {
 }
 
 function haulAndDoor(n: number): Phase[] {
-  const haul = queue(friends(n), 97.6, 1.0);
+  const haul = queue(friends(n), 96.3, 0.9);
   return [
-    { name: "6. Ruben steps on as the spikes go in: the bridge gives, he drops into the pit", do: { R: when(clockIn(PIT_SPIKES.period, PIT_SPIKES.from, PIT_SPIKES.to), walk(87, never)) }, until: (w) => feetOf(w, "R") > 11.9, timeout: 8 },
-    { name: "6. « Remonte-le ! »: the friends walk on, Ruben is hauled up", do: goTo(haul), until: cond.all(cond.standsAbove("R", 9), (w) => body(w, "R").cx > 89.2), timeout: 12 },
-    { name: "6. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
+    { name: "6. Ruben steps on as the spikes go in: the bridge gives, he drops into the pit", do: { R: when(clockIn(PIT_SPIKES.period, PIT_SPIKES.from, PIT_SPIKES.to), walk(86, never)) }, until: (w) => feetOf(w, "R") > 19.9, timeout: 8 },
+    { name: "6. « Remonte-le ! »: the friends walk on, Ruben is hauled up", do: goTo(haul), until: cond.all(cond.standsAbove("R", 17), (w) => body(w, "R").cx > 88.2), timeout: 12 },
+    ...remise(n),
   ];
+}
+
+// --- Beat 7: la remise des copies (two springs up the shaft, a clock saw over the first) -------
+/**
+ * The spring s1 at the tunnel's end (x 97, top 16) under the saw z (x 96.5-98.5, y 13.5, period 3:
+ * at its right end at t = 0, its left end at t = 1.5); L1 (x 92-95, top 13) with the springs s2 at
+ * its left end (x 92-93, top 12) under the gap to L2 (x 94-98, top 9) and the door (x 98).
+ */
+const S1_FOOT = 96.0;
+const L1_LAND = 95.4;
+const L1_STEP = 94.5;
+const L1_TOP = 13;
+const L2_TOP = 10;
+/** Hop right onto the first spring; once thrown, steer left onto L1 (to x). */
+function upSpring1(x: number): Goal {
+  let air = 0;
+  let launched = false;
+  return {
+    label: "onto the spring, up onto L1",
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (!b.grounded) air++;
+      if (b.vy < -17) launched = true;
+      let bits = c.t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : c.t < 10 ? BIT_JUMP : 0;
+      if (!launched) {
+        const want = Math.max(-7, Math.min(7, (97.4 - b.cx) * 5));
+        bits |= b.vx < want - 0.4 ? BIT_RIGHT : b.vx > want + 0.4 ? BIT_LEFT : 0;
+      }
+      else if (b.y + b.height < L1_TOP - 0.3) bits |= b.cx > x + 0.1 ? BIT_LEFT : 0;
+      return bits;
+    },
+    done: (c) => air > 3 && launched && c.w.bodies[c.i]!.grounded,
+  };
+}
+/** Hop left onto the second springs (from L1); once thrown, steer right onto L2 (to x). */
+function upSpring2(x: number): Goal {
+  let air = 0;
+  let launched = false;
+  return {
+    label: "onto the second springs, up onto L2",
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (!b.grounded) air++;
+      if (b.vy < -17) launched = true;
+      let bits = c.t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : c.t < 12 ? BIT_JUMP : 0;
+      if (!launched) bits |= b.cx > 93.1 ? BIT_LEFT : b.cx < 92.9 ? BIT_RIGHT : 0;
+      else if (b.y + b.height < L2_TOP - 0.05) bits |= b.cx < x - 0.1 ? BIT_RIGHT : 0;
+      else bits |= b.cx < 94.3 ? BIT_RIGHT : b.cx > 94.45 ? BIT_LEFT : 0;
+      return bits;
+    },
+    done: (c) => air > 3 && launched && c.w.bodies[c.i]!.grounded,
+  };
+}
+
+function remise(n: number): Phase[] {
+  const l = line(n);
+  const onL1 = (r: Role) => (w: CoopWorld) => body(w, r).grounded && Math.abs(feetOf(w, r) - L1_TOP) < 0.05;
+  const upOrIn = (r: Role) => (w: CoopWorld) => w.inside[roleIndex(r, w.bodies.length)] === true || (body(w, r).grounded && Math.abs(feetOf(w, r) - L2_TOP) < 0.05);
+  const thrown = (r: Role) => (w: CoopWorld) => !body(w, r).grounded && feetOf(w, r) < 15;
+  const phases: Phase[] = [];
+  l.forEach((r, k) => {
+    const below: Phase["do"] = Object.fromEntries(l.slice(k + 1).map((q, j) => [q, seq(walk(S1_FOOT - 0.9 * (j + 1), never), when(thrown(r), walk(S1_FOOT - 0.9 * j, never)))]));
+    const up: Phase["do"] = Object.fromEntries(l.slice(0, Math.max(0, k - 2)).map((q) => [q, enter()]));
+    if (k > 1) up[l[k - 2]!] = seq(walk(97.3, never), when(upOrIn(l[k - 1]!), enter()));
+    if (k > 0) up[l[k - 1]!] = seq(when(thrown(r), walk(L1_STEP, { ...never, tol: 0.1 })), when(onL1(r), upSpring2(96.4)), walk(96.4, never));
+    phases.push({
+      name: `7. ${r} onto the spring as the saw swings away, up onto L1${k > 0 ? `; ${l[k - 1]} up the second springs onto L2` : ""}`,
+      do: { ...up, ...below, [r]: seq(walk(S1_FOOT, { ...never, tol: 0.1 }), when(clockIn(3, 2.72, 2.8), upSpring1(L1_LAND)), walk(L1_LAND, { ...never, tol: 0.15 })) },
+      until: cond.all(onL1(r), cond.near(r, L1_LAND, 0.2), ...(k > 0 ? [upOrIn(l[k - 1]!)] : [])),
+      timeout: 10,
+    });
+  });
+  const last = l[n - 1]!;
+  phases.push({ name: `7. ${last} up the second springs onto L2, everyone through the door`, do: { "*": () => when(upOrIn(last), enter()), [l[n - 2]!]: seq(walk(97.3, never), when(upOrIn(last), enter())), [last]: seq(walk(L1_STEP, { ...never, tol: 0.1 }), upSpring2(96.4), enter()) }, until: cond.won, timeout: 15 });
+  return phases;
 }
 
 export const solution: CoopSolution = (n) => [
