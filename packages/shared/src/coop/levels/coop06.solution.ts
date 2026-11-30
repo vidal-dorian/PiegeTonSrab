@@ -48,8 +48,11 @@ const LAMPS = ["u", "v", "w"];
 const SHAFT = 83.5;
 /** Beat 6 (lower level, top 19, going left): the bell x 72-73, the tray in its notch at x 71 (top 20), the far rim x 52-60, the door at 54. */
 const LOW = 19;
-const BELL = 72.6;
-const TRAY = 71.5;
+const BELL = 74.45;
+/** The bell's shelf top, and where the line before the tray starts (Ruben in front, the others to the right). */
+const SHELF = 17;
+const LINE6 = 77.6;
+const TRAY = 71.42;
 const DOOR = 54.5;
 
 /** The chain front to back when Ruben leads. */
@@ -77,7 +80,8 @@ function offHeads(g: Goal): Goal {
 function line(order: Role[], x: number, name: string, o: { gap?: number; jump?: boolean; timeout?: number } = {}): Phase {
   const gap = o.gap ?? 0.9;
   const d: Phase["do"] = {};
-  order.forEach((r, k) => (d[r] = offHeads(walk(x - gap * k, { tol: 0.15, jump: o.jump === false ? "never" : "auto" }))));
+  // Only Ruben jumps (over whoever is in his way): two bodies jumping over each other at once swap back for ever.
+  order.forEach((r, k) => (d[r] = offHeads(walk(x - gap * k, { tol: 0.15, jump: o.jump === false || r !== "R" ? "never" : "auto" }))));
   return { name, do: d, until: cond.all(...order.map((r, k) => at(r, x - gap * k))), timeout: o.timeout ?? 15 };
 }
 
@@ -224,7 +228,7 @@ function distributeur(n: number): Phase[] {
   const phases: Phase[] = [];
   phases.push({ name: `3. Ruben by the dispenser, ${nb} holds the rope behind him`, do: { R: walk(40.6, { ...never, tol: 0.1 }), [nb]: walk(39.7, { ...never, tol: 0.1 }) }, until: cond.all(at("R", 40.6, 0.15), at(nb, 39.7, 0.15)), timeout: 6 });
   phases.push({ name: "3. Ruben onto the dispenser, held by the rope: the key, under the slicer", do: { R: keyThrow() }, until: (w) => cond.keyTaken(w) && at("R", 40.6, 0.3)(w), timeout: 8 });
-  phases.push(line(order, HAUL, "3. back in a line before the dispenser", { jump: false }));
+  phases.push(line(order, HAUL, "3. back in a line before the dispenser"));
   phases.push({ name: "3. « tous ensemble ! »: everyone runs over the dispenser at once, onto the ledge", do: { "*": () => flyer() }, until: (w) => w.bodies.every((_, i) => onLedge(w, i) && Math.abs(w.bodies[i]!.vx) < 0.5), timeout: 15 });
   phases.push(line(order, LEDGE_FRONT, "3. on the ledge, Ruben in front", { gap: 1.0 }));
   return phases;
@@ -417,11 +421,11 @@ function descente(n: number): Phase[] {
   const d: Phase["do"] = {};
   order.forEach((r, k) => {
     const down = walk(SHAFT, { drop: true, tol: 0.3 });
-    const out = offHeads(walk(BELL + 2 + 0.95 * k, { tol: 0.15 }));
-    const g: Goal = { label: `down the shaft, then to ${BELL + 2 + 0.95 * k}`, step: (c) => (c.w.bodies[c.i]!.y + c.w.bodies[c.i]!.height < LOW - 0.5 ? down.step(c) : out.step(c)), done: (c) => out.done!(c) };
+    const out = offHeads(walk(LINE6 + 0.95 * k, { tol: 0.15 }));
+    const g: Goal = { label: `down the shaft, then to ${LINE6 + 0.95 * k}`, step: (c) => (c.w.bodies[c.i]!.y + c.w.bodies[c.i]!.height < LOW - 0.5 ? down.step(c) : out.step(c)), done: (c) => out.done!(c) };
     d[r] = k === 0 ? g : when((w) => feet(w, order[k - 1]!) > LEDGE + 1, g);
   });
-  return [{ name: "6. down the shaft, Ruben first, then in a line before the tray (going left)", do: d, until: cond.all(...order.map((r, k) => at(r, BELL + 2 + 0.95 * k))), timeout: 15 }];
+  return [{ name: "6. down the shaft, Ruben first, then in a line before the tray (going left)", do: d, until: cond.all(...order.map((r, k) => at(r, LINE6 + 0.95 * k))), timeout: 15 }];
 }
 
 /**
@@ -436,14 +440,23 @@ function plateau(n: number): Phase[] {
   };
   const tray = (w: CoopWorld) => moverOf(w, "p");
   /** A goal for the k-th of the stack (from the front), nothing for the others. */
+  /** Ruben, the base, keeps to the middle of the tray while it waits in its notch (the rope pulls him towards the floor's corner, where a friend jumping onto him would land on the corner instead). */
+  const base: Goal = {
+    label: "keep to the middle of the tray",
+    step: (c) => {
+      const dx = TRAY - c.w.bodies[c.i]!.cx;
+      return tray(c.w).p === 0 && c.w.bodies[c.i]!.grounded && Math.abs(dx) > 0.05 ? (dx > 0 ? BIT_RIGHT : BIT_LEFT) : 0;
+    },
+    done: () => true,
+  };
   const kth = (k: number, make: (o: Role[]) => Goal): Phase["do"] => ({
-    "*": (i) => lazy(() => (roleOf(i, n) === st.order[k] ? make(st.order) : idle())),
+    "*": (i) => lazy(() => (roleOf(i, n) === st.order[k] ? make(st.order) : roleOf(i, n) === "R" && k > 0 ? base : idle())),
   });
   const phases: Phase[] = [
-    { name: "6. Ruben steps down onto the tray", do: { R: walk(TRAY, { drop: true, jump: "never", tol: 0.1 }) }, until: (w) => (read(w), cond.near("R", TRAY, 0.2)(w) && feet(w, "R") > LOW + 0.9), timeout: 6 },
+    { name: "6. Ruben steps down onto the tray", do: { R: walk(TRAY, { drop: true, jump: "never", tol: 0.06 }) }, until: (w) => (read(w), cond.near("R", TRAY, 0.2)(w) && feet(w, "R") > LOW + 0.9), timeout: 6 },
   ];
   for (let k = 1; k < n - 1; k++) phases.push({ name: `6. the ${k + 1}th of the line climbs onto the stack`, do: kth(k, (o) => mount(o[k - 1]!)), timeout: 8 });
-  phases.push({ name: "6. the last one rings the bell (the shutter opens)", do: kth(n - 1, () => walk(BELL, { tol: 0.1, ...never })), until: (w) => plateOn("rideau")(w) && cond.near(st.order[n - 1]!, BELL, 0.15)(w), timeout: 6 });
+  phases.push({ name: "6. the last one jumps up onto the shelf and rings the bell (the shutter opens)", do: kth(n - 1, () => seq(walk(TRAY + 1.6, { ...never, tol: 0.1 }), jumpTo(BELL, { rise: 0.22 }))), until: (w) => plateOn("rideau")(w) && feet(w, st.order[n - 1]!) <= SHELF + 0.01 && body(w, st.order[n - 1]!).grounded, timeout: 6 });
   phases.push({ name: "6. the last one climbs on top: the tray leaves", do: kth(n - 1, (o) => mount(o[n - 2]!)), timeout: 8 });
   phases.push({ name: "6. through the shutter, over the fryer", do: {}, until: (w) => tray(w).p >= 1, timeout: 8 });
   // Off at the far side, top first, each one a place further from the tray than the next; Ruben (with the key) last.
@@ -451,6 +464,7 @@ function plateau(n: number): Phase[] {
     const x = 60.4 - 0.95 * k;
     phases.push({ name: `6. the ${k + 1}th of the stack gets off`, do: kth(k, () => walk(x, { tol: 0.2 })), until: (w) => cond.near(st.order[k]!, x, 0.3)(w), timeout: 6 });
   }
+  phases.push({ name: "6. Ruben opens the door with the key", do: { R: offHeads(walk(DOOR, { tol: 0.3 })) }, until: cond.doorOpen, timeout: 10 });
   phases.push({ name: "6. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 25 });
   return phases;
 }
