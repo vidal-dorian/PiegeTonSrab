@@ -14,6 +14,7 @@
  *   the wifi toggle flips only with every friend on it, and again when one of them hops; the jury's
  *   terminal answers only Ruben, only on its three conditions, and opens the booth's floor and the
  *   exit grille.
+ * - The Wi-Fi with a friend missing (3-5 players): it does not flip.
  * - The clock spikes before the jury's terminal forgive Ruben's start over about 0.85 s of their
  *   2.4 s cycle, with the friends following above (the solution's own phases).
  */
@@ -21,7 +22,7 @@ import { describe, expect, it } from "vitest";
 import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, COOP_DT, COOP_LEVELS, CoopWorld, parseCoopLevel, type CoopEvent } from "@game/shared/coop";
 import { cond, friends, runSolution, seq, walk, when, type CoopSolution, type Phase, type Role } from "@game/shared/coop/bots";
 import { coop10c } from "../../../shared/src/coop/levels/coop10c";
-import { solution } from "../../../shared/src/coop/levels/coop10c.solution";
+import { bigTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop10c.solution";
 
 const H = 0.9;
 const sec = (s: number) => Math.round(s / COOP_DT);
@@ -248,6 +249,18 @@ describe("coop10c, la démo", () => {
     // The friends dropped onto the stage.
     expect(w.bodies.slice(0, 2).every((b) => b.y + b.height > 18.9)).toBe(true);
   });
+});
+
+describe("coop10c, the shortcuts only a team of 3 or more can set up", () => {
+  for (const [name, shortcut] of Object.entries(bigTeamShortcuts)) {
+    it(`"${name}" fails at its attempt at 3-5 players`, () => {
+      for (const n of [3, 4, 5]) {
+        const r = runSolution(coop10c, n, shortcut);
+        expect(r.ok, `${n} players`).toBe(false);
+        expect(r.failure ?? "", `${n} players`).toMatch(/^ATTEMPT/);
+      }
+    });
+  }
 });
 
 describe("coop10c, the clock spikes before the jury's terminal", () => {
