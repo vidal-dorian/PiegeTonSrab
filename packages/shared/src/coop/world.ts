@@ -6,15 +6,19 @@
  *
  * One step, in this order:
  * 1. Somebody inside the door who presses ↓ comes out.
- * 2. Platforms, seesaws and balances move (props.moveKinematic).
- * 3. Bodies and crates ("nodes") move bottom-up (whoever stands on someone moves after them):
+ * 2. Platforms, seesaws and balances move (props.moveKinematic); a rising freight lift, pad or pan
+ *    carries its pile up first (carryRisingPiles).
+ * 3. Shoves: a grounded body that has pressed into another for COOP.shoveLean shoves it (and the
+ *    bodies touching ahead of it) when the row pushing behind it is at least as heavy as what it
+ *    pushes plus whoever pushes back (shoveBodies).
+ * 4. Bodies and crates ("nodes") move bottom-up (whoever stands on someone moves after them):
  *    each is first carried by what it stands on, then takes its own step.
- * 4. The rope wraps the terrain corners the bodies swept and pulls the chain back together
+ * 5. The rope wraps the terrain corners the bodies swept and pulls the chain back together
  *    (rope.ts); a hauled body climbs over a lip; Ruben slides off any friend he landed on; the rope
  *    wraps what those moves swept.
- * 5. Weights are measured; a hard landing on a seesaw fires it; plates, gates, the key, the door,
+ * 6. Weights are measured; a hard landing on a seesaw fires it; plates, gates, the key, the door,
  *    terminals... react (props.interact).
- * 6. Deaths: a body in a hazard or below the level freezes the world for a moment, then the whole
+ * 7. Deaths: a body in a hazard or below the level freezes the world for a moment, then the whole
  *    level restarts for everyone. Everybody inside the door: the level is won.
  *
  * Determinism: no Math.sin/cos/random/Date in here, arrays in a fixed order (body index = place
@@ -28,7 +32,7 @@ import { HAZARD_INSET } from "../movement/tuning";
 import { boxHitsHazard } from "../objects";
 import { boxesOverlap, EPS, OBJECT_COLLIDER_BASE, spansOverlap, type BoxCollider, type CoopSpace, type Support } from "./colliders";
 import { CoopController, MANTLE_REACH, MANTLE_WRAP_REACH, type CoopBodyState } from "./coopController";
-import { COOP, COOP_DT, COOP_MOVEMENT, DEATH_FREEZE_STEPS, RESTART_HOLD_STEPS, ROPE_MAX_LENGTH } from "./coopTuning";
+import { COOP, COOP_DT, COOP_MOVEMENT, DEATH_FREEZE_STEPS, RESTART_HOLD_STEPS, ROPE_MAX_LENGTH, SHOVE_LEAN_STEPS } from "./coopTuning";
 import { Fnv32 } from "./detMath";
 import { decodeInput, type CoopInput } from "./inputBits";
 import { raceObjectHazards, type CoopLevel } from "./levelFormat";
@@ -43,8 +47,11 @@ export interface CoopPlayer {
 
 export type DeathCause = "fall" | "hazard" | "deadline";
 
-/** Why a death is someone's fault: they took the floor away, pulled the rope, let go of a plate, fired the seesaw. */
-export type BlameWhy = "self" | "ground" | "rope" | "plate" | "switch" | "catapult";
+/**
+ * Why a death is someone's fault: they took the floor away, pulled the rope, let go of a plate,
+ * fired the seesaw, shoved the victim (off a ledge, into a hazard).
+ */
+export type BlameWhy = "self" | "ground" | "rope" | "plate" | "switch" | "catapult" | "shove";
 
 export type CoopEvent =
   | {
@@ -62,6 +69,8 @@ export type CoopEvent =
   /** The level restarts: after a death (by -1), or R held by enough players (by: the first holder). */
   | { kind: "restart"; attempt: number; by: number }
   | { kind: "squash"; body: number; by: number }
+  /** Body `by` starts shoving body `body` (once per shove, when its lean is complete). */
+  | { kind: "shove"; body: number; by: number }
   | { kind: "win" }
   | PropEvent;
 
@@ -127,6 +136,17 @@ const ROPE_BLAME_CELLS = 0.3;
  * this (drop per cell across, about 27°) and by more than COOP.hangHeight.
  */
 const MANTLE_MAX_DROP = 0.5;
+/**
+ * A body that leaves its floor (or dies in a hazard) at most this many steps after a shove moved it
+ * dies by that shove: the blame goes to the shover (0.1 s), unless it was walking that way itself.
+ */
+const SHOVE_BLAME_STEPS = 12;
+/**
+ * Bodies shove only bodies standing level with them (feet at most this far apart, cells): a body
+ * on the floor never shoves a friend standing on a head beside it (0.1 higher when the head's
+ * owner stands one cell lower, as in a notch).
+ */
+const SHOVE_LEVEL = 0.05;
 /** Hanging at least this long, then standing again, counts as a catch for the anchor, seconds. */
 const CATCH_MIN_S = 0.4;
 /** On a non-slip floor's end, an idle anchor's slide stops with this much of its feet still on it, cells. */
@@ -170,10 +190,17 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
   private order: number[] = [];
   /** Each body's y before its own step, this step (the haul speed counts every rise from there). */
   private startY: number[] = [];
-  /** ... and its x (the rope never moves a friend back past it: bodies never push each other). */
+  /** ... and its x (the rope never moves a friend back past it: a shove happens before it is taken). */
   private startX: number[] = [];
-  /** ... and its x when the step began, before its support carried it. */
+  /** ... and its x when the step began, before its support (or a shove) carried it. */
   private beginX: number[] = [];
+  /** Each body's x before this step's shoves, and whether a shove moved it (shoveBodies; not saved). */
+  private shoveX: number[] = [];
+  private shoved: boolean[] = [];
+  /** Bodies already shoved or shoving this step. */
+  private shoveMoved: boolean[] = [];
+  /** Each body's x just before the shove being applied (shoveBodies; not saved). */
+  private shoveFrom: number[] = [];
   /**
    * Bodies a rising freight lift carried this step before anyone's own move (carryRisingPiles):
    * where they were, how far they went, what their head hit on the way.
@@ -200,6 +227,11 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
   private groundLost: Array<{ by: number; why: BlameWhy; tick: number } | null> = [];
   private ropePull: Array<{ by: number; tick: number; total: number } | null> = [];
   private launchedBy: Array<{ by: number; tick: number } | null> = [];
+  /**
+   * Who last shoved each body (it moved), when, and which way (the blame of a shove off a ledge or
+   * into a hazard).
+   */
+  private shovedBy: Array<{ by: number; tick: number; dir: number } | null> = [];
   private prevSupport: Array<Support | null> = [];
   private hangSince: number[] = [];
   /** Who each body hangs from after the last step (-1: not hanging), and the last one it hung from. */
@@ -233,6 +265,11 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     this.groundLost = new Array(n).fill(null);
     this.ropePull = new Array(n).fill(null);
     this.launchedBy = new Array(n).fill(null);
+    this.shovedBy = new Array(n).fill(null);
+    this.shoveX = new Array<number>(n).fill(0);
+    this.shoved = new Array<boolean>(n).fill(false);
+    this.shoveMoved = new Array<boolean>(n).fill(false);
+    this.shoveFrom = new Array<number>(n).fill(0);
     this.prevSupport = new Array(n).fill(null);
     this.hangSince = new Array<number>(n).fill(-1);
     this.holder = new Array<number>(n).fill(-1);
@@ -444,13 +481,24 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     out.over = 0;
     const len = Math.sqrt(dx * dx + dy * dy);
     if (len <= 0) return;
-    const n = this.bodies.length;
     const on = this.standersOn(id);
     const carried = (i: number): boolean => {
       if (this.inside[i]) return false;
       for (const s of on) if (s === i || this.ridesOn(i, s)) return true;
       return false;
     };
+    this.ropeRoomFor(carried, dx, dy, ROPE_MAX_LENGTH + PROPS.moverRopeGive, out);
+  }
+
+  /**
+   * How much of the move (dx, dy) of the bodies `carried` says can be made before a link with
+   * exactly one end among them gets longer than `give` (in multiples of the move: pass a unit
+   * vector to get cells). With `out` (a mover), also how far past `give` plus the mover's slack the
+   * longest such link already is. Only links longer than the rope's rest length count.
+   */
+  private ropeRoomFor(carried: (i: number) => boolean, dx: number, dy: number, give: number, out?: MoverRope): number {
+    const n = this.bodies.length;
+    let room = Number.POSITIVE_INFINITY;
     for (const l of this.rope) {
       if (l.length <= COOP.ropeLength || l.a >= n || l.b >= n) continue;
       const ca = carried(l.a);
@@ -468,10 +516,11 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       // How much the whole move (dx, dy) lengthens this link (moving the end away from its pivot).
       const lengthen = -(dx * sx + dy * sy) / d;
       if (lengthen <= 1e-9) continue;
-      const give = ROPE_MAX_LENGTH + PROPS.moverRopeGive;
-      out.room = Math.min(out.room, Math.max(0, give - l.length) / lengthen);
-      if (l.length > give + PROPS.moverRopeSlack) out.over = Math.max(out.over, (l.length - give) / lengthen);
+      room = Math.min(room, Math.max(0, give - l.length) / lengthen);
+      if (out && l.length > give + PROPS.moverRopeSlack) out.over = Math.max(out.over, (l.length - give) / lengthen);
     }
+    if (out) out.room = room;
+    return room;
   }
 
   /**
@@ -575,6 +624,175 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     }
   }
 
+  /**
+   * Bodies shove each other by weight, before anyone's own step, from where everyone stood after
+   * the last step and this step's inputs:
+   * - a grounded body pressing into the body in front of it (touching, as for a crate: gap -0.2 to
+   *   PROPS.pushTouch, and standing level with it: SHOVE_LEVEL) that does not press the same way
+   *   leans; after SHOVE_LEAN_STEPS of leaning it shoves (a bump, or a hop over a friend, shoves
+   *   nobody);
+   * - the load: that body and those touching ahead of it, up to one pressing the same way (it walks
+   *   off on its own) or a gap. Its resistance is its weight (with what stands on it and who hangs
+   *   from it, weightOf) plus the strength of those pushing back (a friend 1, Ruben 2);
+   * - the strength: the row pressing behind the front of the load (props.rowStrength: friend 1,
+   *   Ruben 2, riders add nothing). It moves iff strength >= resistance: a friend shoves a friend,
+   *   Ruben two, two friends Ruben, and of two rows pushing head-on the stronger wins (equal rows
+   *   stall);
+   * - the load goes front first at the crate speed (PROPS.pushSpeed) through normal collisions
+   *   (walls, crates, gates, bodies in the air stop it), with what stands on it, and never takes a
+   *   rope link past its hard stop. Nobody is pushed into anyone: a shove that would take a body
+   *   further into something it already overlaps ahead (moveX lets overlaps separate, it does not
+   *   stop on them) does not happen. It may go off a ledge or into a hazard: whoever shoved (the
+   *   heaviest of the row, the front one on a tie) is blamed (shovedBy), for the bodies it really
+   *   moved and that were not walking that way themselves.
+   * Bodies on something moving (a platform, a pad, a pan), in the air or inside the door neither
+   * shove nor are shoved. Fixed orders throughout (right then left, by index), so it is the same on
+   * every machine; leanSteps is the only state it keeps (saved with the body): it counts up to
+   * SHOVE_LEAN_STEPS while leaning, and becomes SHOVE_LEAN_STEPS + 1 once that lean has moved its
+   * load (the « shove » event fires then, once per lean).
+   */
+  private shoveBodies(): void {
+    const n = this.bodies.length;
+    for (let i = 0; i < n; i++) this.shoveX[i] = this.bodies[i]!.x;
+    // 1. Leaning: front pushers only.
+    for (let i = 0; i < n; i++) {
+      const b = this.bodies[i]!;
+      const d = this.inputDir(i);
+      const j = d !== 0 && this.shovable(i) ? this.frontOf(i, d) : -1;
+      if (j < 0 || this.inputDir(j) === d) b.leanSteps = 0;
+      else if (b.leanSteps <= SHOVE_LEAN_STEPS) b.leanSteps = Math.min(b.leanSteps + 1, SHOVE_LEAN_STEPS);
+    }
+    // 2. Shoves: rightwards then leftwards, front pushers by index.
+    const moved = this.shoveMoved;
+    moved.fill(false);
+    for (const d of [1, -1] as const) {
+      for (let i = 0; i < n; i++) {
+        const b = this.bodies[i]!;
+        if (moved[i] || this.inputDir(i) !== d || b.leanSteps < SHOVE_LEAN_STEPS || !this.shovable(i)) continue;
+        const j = this.frontOf(i, d);
+        if (j < 0 || moved[j] || this.inputDir(j) === d) continue;
+        const load: number[] = [];
+        let resist = 0;
+        let ok = true;
+        for (let k = j; k >= 0 && this.inputDir(k) !== d; k = this.frontOf(k, d)) {
+          if (!this.shovable(k) || moved[k] || load.includes(k)) {
+            ok = false;
+            break;
+          }
+          load.push(k);
+          resist += this.weightOf(k);
+          if (this.inputDir(k) === -d) resist += this.bodies[k]!.mass;
+        }
+        if (!ok || load.length === 0) continue;
+        const bj = this.bodies[j]!;
+        const feet = bj.y + bj.height;
+        const row: number[] = [];
+        const okPusher = (p: number) => {
+          const o = this.bodies[p]!;
+          return this.shovable(p) && !moved[p] && Math.abs(o.y + o.height - feet) <= SHOVE_LEVEL;
+        };
+        const strength = this.props.rowStrength(this, bj.x, bj.y, bj.width, bj.height, d, okPusher, row);
+        if (strength < resist) continue;
+        // What goes with the load: the load and everything standing on it.
+        const carried = (q: number): boolean => {
+          if (q < n && this.inside[q]) return false;
+          for (const k of load) if (q === k || this.ridesOn(q, k)) return true;
+          return false;
+        };
+        const a = Math.min(PROPS.pushSpeed * COOP_DT, this.ropeRoomFor(carried, d, 0, ROPE_MAX_LENGTH));
+        if (a <= 1e-9 || this.overlapsAhead(carried, d)) continue;
+        for (let q = 0; q < n; q++) this.shoveFrom[q] = this.bodies[q]!.x;
+        for (let q = load.length - 1; q >= 0; q--) {
+          // Front first. A body already overlapping the one ahead of it in the load never goes
+          // further than that one went (moveX would let it through).
+          const k = load[q]!;
+          const bk = this.bodies[k]!;
+          let want = a;
+          for (let r = q + 1; r < load.length; r++) {
+            const m = load[r]!;
+            const o = this.bodies[m]!;
+            const from = this.shoveFrom[m]!;
+            if (!spansOverlap(this.shoveFrom[k]!, bk.width, from, o.width) || !spansOverlap(bk.y, bk.height, o.y, o.height)) continue;
+            want = Math.min(want, Math.abs(o.x - from));
+          }
+          if (want > 0) this.moveStack(k, d * want, 0);
+        }
+        // Stopped dead (a wall, a crate, a gate, a body in the air): nothing happened.
+        if (!load.some((k) => this.bodies[k]!.x !== this.shoveFrom[k])) continue;
+        for (const k of load) moved[k] = true;
+        for (const p of row) moved[p] = true;
+        // The shover: the heaviest of the row (the strength that did it), the front one on a tie.
+        let by = i;
+        for (const p of row) if (this.bodies[p]!.mass > this.bodies[by]!.mass) by = p;
+        for (let q = 0; q < n; q++) {
+          if (this.bodies[q]!.x !== this.shoveFrom[q] && this.inputDir(q) !== d && carried(q)) this.shovedBy[q] = { by, tick: this.tick, dir: d };
+        }
+        if (b.leanSteps === SHOVE_LEAN_STEPS) {
+          b.leanSteps = SHOVE_LEAN_STEPS + 1;
+          this.events.push({ kind: "shove", body: j, by });
+        }
+      }
+    }
+    for (let i = 0; i < n; i++) this.shoved[i] = this.bodies[i]!.x !== this.shoveX[i];
+  }
+
+  /**
+   * Whether a body or crate the shove would carry already overlaps something solid outside the
+   * carried set that lies ahead of it (its centre further towards d): moving it on would take it
+   * further in, since moveX lets an overlap separate instead of stopping on it.
+   */
+  private overlapsAhead(carried: (node: number) => boolean, d: number): boolean {
+    const n = this.bodies.length;
+    for (let q = 0; q < this.nodeCount; q++) {
+      if (!carried(q)) continue;
+      const own = q < n ? this.colliders[q]! : this.props.crates[q - n]!.collider;
+      const cx = own.x + own.w / 2;
+      for (const c of this.colliders) {
+        if (c === own || c.off || c.mode !== "solid") continue;
+        if (c.node >= 0 && carried(c.node)) continue;
+        if (!boxesOverlap(own.x, own.y, own.w, own.h, c)) continue;
+        if ((c.x + c.w / 2 - cx) * d > 0) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Body i can shove or be shoved: out of the door, grounded, not carried up by a freight lift this
+   * step, and not standing on something that moved this step (a platform, a seesaw pad, a pan).
+   */
+  private shovable(i: number): boolean {
+    const b = this.bodies[i]!;
+    if (this.inside[i] || !b.grounded || this.preCarried[i] === true) return false;
+    const s = b.support;
+    if (s && s.kind === "collider") {
+      const c = this.colliderById(s.id);
+      if (c && (c.dx !== 0 || c.dy !== 0)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * The grounded body (out of the door) that body i touches towards d, standing level with it
+   * (feet at most SHOVE_LEVEL apart; the crate's contact: gap -0.2 to PROPS.pushTouch), or -1. The
+   * smallest gap wins, then the lower index.
+   */
+  private frontOf(i: number, d: number): number {
+    const b = this.bodies[i]!;
+    let best = -1;
+    let bestGap = Number.POSITIVE_INFINITY;
+    for (let k = 0; k < this.bodies.length; k++) {
+      if (k === i || this.inside[k]) continue;
+      const o = this.bodies[k]!;
+      if (!o.grounded || Math.abs(o.y + o.height - (b.y + b.height)) > SHOVE_LEVEL) continue;
+      const gap = d > 0 ? o.x - (b.x + b.width) : b.x - (o.x + o.width);
+      if (gap < -0.2 || gap > PROPS.pushTouch || gap >= bestGap) continue;
+      bestGap = gap;
+      best = k;
+    }
+    return best;
+  }
+
   /** Body i stands on the collider with this id, directly or on bodies standing on it. */
   private bodyChainOn(i: number, id: number): boolean {
     let cur = i;
@@ -670,6 +888,7 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       this.groundLost[i] = null;
       this.ropePull[i] = null;
       this.launchedBy[i] = null;
+      this.shovedBy[i] = null;
       this.prevSupport[i] = null;
       this.hangSince[i] = -1;
       this.holder[i] = -1;
@@ -799,6 +1018,7 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     this.props.moveKinematic(this);
     this.preCarried.fill(false);
     this.carryRisingPiles();
+    this.shoveBodies();
 
     const stepped = new Array<boolean>(this.nodeCount).fill(false);
     for (const node of this.order) {
@@ -860,6 +1080,9 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       this.won = true;
       this.events.push({ kind: "win" });
     }
+    // Door entries and catapult launches above changed who stands on whom: weigh again, so that
+    // what the next step reads (the shoves) is what load() rebuilds from a snapshot of this one.
+    this.computeLoads();
   }
 
   // --- Internals -----------------------------------------------------------------------------
@@ -870,7 +1093,8 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     const pre = this.preCarried[i] === true;
     this.startY[i] = b.y;
     this.startX[i] = b.x;
-    this.beginX[i] = pre ? this.preX[i]! : b.x;
+    // A shove before the step counts like a carry (the rope's give-back and glide start from before it).
+    this.beginX[i] = pre ? this.preX[i]! : this.shoved[i] ? this.shoveX[i]! : b.x;
     b.headCollider = pre ? this.preHead[i]! : -1;
     if (this.inside[i]) {
       c.dx = 0;
@@ -1241,7 +1465,14 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       const b = this.bodies[i]!;
       // The floor went away from under a body that did not jump.
       const prev = this.prevSupport[i];
-      if (prev && prev.kind === "collider" && !b.grounded && b.vy >= 0) {
+      const sh = this.shovedBy[i];
+      const leftFloor = prev !== null && !b.grounded && b.vy >= 0;
+      // Walking off the floor the way it was shoved is one's own doing: the shove is forgotten.
+      if (leftFloor && sh && this.inputDir(i) === sh.dir) this.shovedBy[i] = null;
+      if (leftFloor && sh && sh.by !== i && this.inputDir(i) !== sh.dir && this.tick - sh.tick <= SHOVE_BLAME_STEPS) {
+        // Shoved off its floor (a ledge, a friend's head): the shover's doing.
+        this.groundLost[i] = { by: sh.by, why: "shove", tick: this.tick };
+      } else if (prev && prev.kind === "collider" && !b.grounded && b.vy >= 0) {
         const c = this.colliderById(prev.id);
         // A friend who moved away from under this body (walking off a friend's head is one's own doing).
         if (c && c.node >= 0 && c.node < n && c.node !== i) {
@@ -1322,9 +1553,12 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     }
   }
 
-  /** Who a death is on: who took the floor away, fired the seesaw, pulled the rope; else the victim. */
+  /** Who a death is on: who shoved the victim, took the floor away, fired the seesaw, pulled the rope; else the victim. */
   private blameFor(v: number): { blame: number; why: BlameWhy } {
     const now = this.tick;
+    // Shoved into a hazard (or the deadline) right now, not walking into it that way itself.
+    const sh = this.shovedBy[v];
+    if (sh && sh.by !== v && this.inputDir(v) !== sh.dir && now - sh.tick <= SHOVE_BLAME_STEPS) return { blame: sh.by, why: "shove" };
     const g = this.groundLost[v];
     if (g && (now - g.tick) * COOP_DT <= GROUND_BLAME_S) return { blame: g.by, why: g.why };
     const l = this.launchedBy[v];

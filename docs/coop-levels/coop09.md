@@ -294,6 +294,7 @@ Each shortcut in `coop09.solution.ts` plays the solution up to the beat it tries
 | a jump from S1 straight to the tunnel | F0 runs along S1 and leaps | 8 cells, 2 up: he lands in the pit under S2 |
 | a 2-tower on S1 to the tunnel | F1 on F0's head at S1's end leaps (F0 alone at 2 players) | the roof over S1 caps the jump; the pit |
 | Ruben leaps the fragile bridge | Ruben runs and jumps over it | the tunnel is 2 high: he bonks and drops into the pit |
+| Ruben shoves the line over the fragile bridge (2026-11-30, the shove) | from the queue before the bridge, Ruben walks on into the friends instead of waiting, shoving them over it | 2-3 players: the bridge gives under two (F0 and Ruben, or F0 and F1) and they drop into the pit; 4-5: Ruben (2) cannot shove three friends, the line does not move |
 
 ### Accepted
 
@@ -403,7 +404,9 @@ terminals within 1 s; one alone and Claude asks for both), Â« 3, 2, 1, saute ! Â
 
 1. **Ruben walks at the back** (`rubenSpawnsLeft`). The relay, the catapult's anchor, the countdown's
    hitter and above all the fragile bridge need Ruben last; with Ruben in front every station needed
-   the line to reorder (bodies block each other).
+   the line to reorder (bodies blocked each other then; since 2026-11-30 they shove each other by
+   weight, but reordering a line still means hopping over each other, and a shove at the bridge breaks
+   it: Ruben stays last).
 2. **The catapult is La Salle's, not Ruben falling on the seesaw.** The rope caps a flyer about 4.8
    (centre to centre) from his anchor: with Ruben on the pad as the weight and the anchor, the flyer
    rose no higher than a 2-tower. The barbell falls; the anchor stands high in the corridor.

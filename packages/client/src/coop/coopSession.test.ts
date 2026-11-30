@@ -626,6 +626,120 @@ describe("co-op room roles and reconnections", () => {
   });
 });
 
+/** A room of three levels (the sandbox under three ids), for games started at a later level. */
+function campaignRoom(names: string[]) {
+  const io = new FakeIO();
+  const levels = [sandboxLevel, { ...sandboxLevel, id: "sandbox2" }, { ...sandboxLevel, id: "sandbox3" }];
+  const s = new CoopSession(io, "ABCD", levels);
+  const ids = names.map((n, i) => {
+    expect(s.addPlayer(`p${i}`, n, COOP_PROTOCOL_VERSION)).toBeNull();
+    return `p${i}`;
+  });
+  return { io, s, ids };
+}
+
+describe("a game started from the lobby at any level (resuming where the group stopped)", () => {
+  it("starts that level at once, without the intro, with the lobby's Ruben or one drawn by the usual rules", () => {
+    const { io, s } = campaignRoom(["Léo", "Alice", "Bob"]);
+    s.handle("p0", { type: "coopRuben", playerId: "p1" });
+    // Only the host starts a game.
+    s.handle("p1", { type: "coopPlay", index: 1 });
+    expect(io.last("coopLevel")).toBeUndefined();
+    s.handle("p0", { type: "coopPlay", index: 1 });
+    expect(io.all("coopIntro")).toHaveLength(0);
+    const level = io.last("coopLevel")!;
+    expect(level).toMatchObject({ index: 1, levelId: "sandbox2" });
+    expect(level.seats.map((x) => [x.id, x.isRuben])).toEqual([["p0", false], ["p2", false], ["p1", true]]);
+    const lobby = io.last("coopLobby")!.lobby;
+    expect(lobby).toMatchObject({ phase: "level", levelIndex: 1, rubenId: "p1" });
+    expect(lobby.players.every((p) => !p.waiting)).toBe(true);
+
+    // Nobody picked the role: a player named Ruben, else the lot (as the intro would).
+    const named = campaignRoom(["Léo", "Rubén"]);
+    named.s.handle("p0", { type: "coopPlay", index: 2 });
+    expect(named.io.last("coopLevel")!.seats.find((x) => x.isRuben)!.id).toBe("p1");
+    expect(named.io.last("coopLobby")!.lobby.rubenId).toBe("p1");
+    // An index out of the list is ignored.
+    const bad = campaignRoom(["Léo", "Alice"]);
+    bad.s.handle("p0", { type: "coopPlay", index: 3 });
+    bad.s.handle("p0", { type: "coopPlay", index: -1 });
+    expect(bad.io.last("coopLevel")).toBeUndefined();
+  });
+
+  it("the campaign's recap counts from the level the game started at, never an earlier game's levels", () => {
+    const { io, s } = campaignRoom(["Léo", "Alice"]);
+    s.handle("p0", { type: "coopPlay", index: 1 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    expect(io.last("coopCleared")!.campaign.levels.map((l) => l.levelId)).toEqual(["sandbox2"]);
+    expect(io.last("coopLobby")!.lobby).toMatchObject({ phase: "select", levelIndex: 2 });
+    // Back to the lobby, then the game goes on at the next level: the same campaign.
+    s.handle("p0", { type: "coopBack" });
+    s.handle("p0", { type: "coopPlay", index: 2 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    expect(io.last("coopCleared")!.campaign.levels.map((l) => l.levelId)).toEqual(["sandbox2", "sandbox3"]);
+    // Past the last level, a new game from the lobby (even at the last level again) starts a new campaign.
+    s.handle("p0", { type: "coopBack" });
+    s.handle("p0", { type: "coopPlay", index: 2 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    expect(io.last("coopCleared")!.campaign.levels).toEqual([{ levelId: "sandbox3", attempts: 1, seconds: 0, plays: 1 }]);
+    // A jump back to an earlier level from the lobby too.
+    s.handle("p0", { type: "coopBack" });
+    s.handle("p0", { type: "coopPlay", index: 0 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    expect(io.last("coopCleared")!.campaign.levels.map((l) => l.levelId)).toEqual(["sandbox"]);
+    // Between levels (the end card's list) the campaign always goes on, whatever level is picked.
+    s.handle("p0", { type: "coopPlay", index: 2 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    expect(io.last("coopCleared")!.campaign.levels.map((l) => l.levelId)).toEqual(["sandbox", "sandbox3"]);
+  });
+
+  it("a level left half-way and started again from the lobby keeps the campaign", () => {
+    const { io, s } = campaignRoom(["Léo", "Alice"]);
+    s.handle("p0", { type: "coopPlay", index: 0 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    s.handle("p0", { type: "coopPlay", index: 1 });
+    io.advance(COOP_LEVEL_LEAD_MS + 500);
+    s.handle("p0", { type: "coopBack" });
+    s.handle("p0", { type: "coopPlay", index: 1 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    expect(io.last("coopCleared")!.campaign.levels.map((l) => l.levelId)).toEqual(["sandbox", "sandbox2"]);
+  });
+
+  it("no card from an earlier game reaches a player who reconnects; a player away when it starts is waited for", () => {
+    const { io, s } = campaignRoom(["Léo", "Alice", "Bob"]);
+    s.handle("p0", { type: "coopPlay", index: 0 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    clearLevel(s);
+    s.handle("p0", { type: "coopBack" });
+    // Bob's connection drops in the lobby; the host starts at the third level.
+    s.setConnected("p2", false);
+    s.handle("p0", { type: "coopPlay", index: 2 });
+    expect(io.last("coopLevel")!.seats.map((x) => x.id).sort()).toEqual(["p0", "p1", "p2"]);
+    expect(io.last("coopPause")).toMatchObject({ waitingFor: "p2" });
+    const mark = io.sent.length;
+    s.setConnected("p2", true);
+    const toBob = io.sent.slice(mark).filter((m) => m.to === "p2" || m.to === "*").map((m) => m.msg.type);
+    expect(toBob).not.toContain("coopCleared");
+    expect(toBob).toContain("coopLevel");
+    expect(io.last("coopPause")).toMatchObject({ waitingFor: null });
+    // A player who joined during the earlier level (waiting) plays this one.
+    const late = campaignRoom(["Léo", "Alice"]);
+    late.s.handle("p0", { type: "coopPlay", index: 0 });
+    expect(late.s.addPlayer("p2", "Chloé", COOP_PROTOCOL_VERSION)).toBeNull();
+    late.s.handle("p0", { type: "coopBack" });
+    late.s.handle("p0", { type: "coopPlay", index: 1 });
+    expect(late.io.last("coopLevel")!.seats.map((x) => x.id)).toContain("p2");
+    expect(late.io.last("coopLobby")!.lobby.players.every((p) => !p.waiting)).toBe(true);
+  });
+});
+
 describe("the client's inputs while the world waits (CoopInputSender)", () => {
   it("sends only heartbeats during a pause; after the resume nothing replays and its keys apply at once", () => {
     const r = playing(["Léo", "Alice", "Bob"]);

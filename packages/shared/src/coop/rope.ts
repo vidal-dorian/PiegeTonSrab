@@ -42,7 +42,8 @@
  *   straight up the wall towards the corner, then climbs over it with the mantle (world.ts).
  * - Nobody outruns the rope: a body pulled back against friends right behind it, or standing on a
  *   friend, takes them back too (a train), each never further than where it stood when the step
- *   began: the rope undoes this step's moves, it never pushes anyone.
+ *   began: the rope undoes this step's moves, it never pushes anyone. (Bodies shove each other by
+ *   weight, before the step: world.shoveBodies; a shove counts like a carry for the give-back.)
  * - Haul speed: within a step the rope never brings a body higher than its haul speed x dt above
  *   where it started the step, nor above where its own move took it, and the speed it gives a body
  *   upwards is capped at that haul speed (no trampoline). Pulling a body back up after its own fall

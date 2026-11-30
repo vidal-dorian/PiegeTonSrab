@@ -151,6 +151,14 @@ floor, the jump's apex 3.0). The last one on brings the weight to W: the tray le
 cells/s, 4.0 s). At the far notch it waits while the top gets off first and walks on past the
 door; Ruben, with the key, gets off last, stops at the door and opens it; everyone goes in.
 
+Shoves (2026-11-30): the friend on Ruben's head stands 0.1 above the upper floor (Ruben is 0.9
+tall in a notch 1 deep), so a friend walking up to the tower from the floor touches him. Bodies
+shove only bodies standing level with them (feet at most 0.05 apart, `SHOVE_LEVEL`), so leaning
+into the tower from the floor is a harmless bump at every team size, wherever Ruben stands on the
+tray (`coopShove.test.ts`, « coop06: a friend pressing into the tray tower… », Ruben at cx 41.5,
+41.6, 41.8, 3-5 players). Before that rule, 0.25 s of pressing shoved the rider off Ruben's head
+into the fryer.
+
 ### Bot times (checker)
 
 | Players | Total | Beat 1 | Beat 2 | Beat 3 |

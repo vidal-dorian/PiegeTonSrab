@@ -168,6 +168,8 @@ export function deathQuip(e: DeathEvent, names: readonly string[], attempt: numb
       return pick([`${b} a appuyé sur l'interrupteur. Personne ne lui avait rien demandé.`, `Les étagères ont changé grâce à ${b}. ${v} était dessus.`], seed);
     case "catapult":
       return pick([`${b} a sauté un peu fort sur la bascule. Bel envol de ${v}.`, `Décollage réussi pour ${v}. L'atterrissage, moins. Merci ${b}.`], seed);
+    case "shove":
+      return pick([`${b} a poussé ${v} un peu trop loin. Techniquement, c'est du travail d'équipe.`, `D'après mes calculs, ${v} ne voulait pas avancer. ${b} a insisté.`], seed);
     case "self":
       break;
   }

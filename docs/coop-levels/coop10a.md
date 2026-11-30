@@ -218,7 +218,7 @@ them):
 |---|---|
 | a lone friend jumps up the muret | 3 high, a lone jump tops at exactly 3 |
 | Ruben on top of the tower at the muret | nobody can carry Ruben: he slides off |
-| a lone friend jumps from the rim to the flight | 3 up: exactly the lone apex |
+| a lone friend jumps from the rim to the flight | 3 up: exactly the lone apex (since the shove, 2026-11-30, the others first step back behind F0: the haul bunches the team at the floor's end and the ones behind shoved F0 0.5 past the rim's spot; walking back he leaned on two friends and could not shove them) |
 | a friend jumps over the footbridge | the beam over its middle (1 high) stops the jump; he lands on it |
 | Ruben jumps over the footbridge (with a run-up) | same beam: he comes down on it and it gives |
 | Ruben dragged over the footbridge (the friends walk on) | he walks onto it and it gives |

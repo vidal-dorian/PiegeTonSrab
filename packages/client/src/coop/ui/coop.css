@@ -322,7 +322,10 @@
   font-size: 13px;
 }
 .coop-level.cleared .coop-level-tick { background: var(--ink); color: var(--surface); }
-.ui-coop-lobby .coop-levels { max-height: 190px; }
+/* Never squashed by the panel's column: on a short screen the panel scrolls instead. */
+.ui-coop-lobby .coop-levels { max-height: 190px; flex: none; }
+/* The lobby's « Choisir un autre niveau »: a small button under the ways in, opening the level list. */
+.ui-coop-lobby .coop-level-toggle { align-self: center; padding: 4px 12px; font-size: 14px; box-shadow: var(--shadow-small); }
 
 /* The campaign's recap after its last level (« Semestre validé ! »). */
 .coop-cleared[data-finale] { width: min(900px, calc(100vw - 32px)); }
