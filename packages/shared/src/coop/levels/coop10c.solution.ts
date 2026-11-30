@@ -4,7 +4,7 @@
  * front and Ruben at the back (the level's `rubenSpawnsLeft`), right along floor 1, then left along
  * floor 2. Map, beats and windows: docs/coop-levels/coop10c.md.
  */
-import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, use, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, jumpTo, mount, roleIndex, seq, use, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT } from "../coopTuning";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import type { CoopWorld } from "../world";
@@ -55,20 +55,6 @@ export function hop(holdSteps = 50): Goal {
       return c.t < holdSteps ? BIT_JUMP : 0;
     },
     done: (c) => air > 2 && c.w.bodies[c.i]!.grounded,
-  };
-}
-
-/** Walk towards x, and from `from` on keep the direction held (onto a spring, in the air); done once standing at x. */
-function ride(x: number): Goal {
-  const w0 = walk(x, { ...never, tol: 0.15 });
-  return {
-    label: `ride to ${x}`,
-    step(c) {
-      const b = c.w.bodies[c.i]!;
-      if (!b.grounded) return x > b.cx ? BIT_RIGHT : BIT_LEFT;
-      return w0.step(c);
-    },
-    done: (c) => w0.done!(c),
   };
 }
 
