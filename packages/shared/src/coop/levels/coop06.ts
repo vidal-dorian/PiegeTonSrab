@@ -19,10 +19,10 @@ export const coop06: CoopLevelDef = {
     "########################################.............................................##",
     "########################################..*..........................................##",
     "########################################.............................................##",
-    "########################################..K..########.#nnnnnnn####g..uu.vv.ww.g####..##",
-    "##############################...............########.#.......#####...........#####..##",
-    "##############################...............########.#*******#####***********#####..##",
-    "##############################...............########m#############################..##",
+    "########################################.....########.#nnnnnnn####g..uu.vv.ww.g####..##",
+    "##############################............K..########.#.......#######.........#####..##",
+    "##############################...............########.#*******#######*********#####..##",
+    "##############################...............########M#############################..##",
     "##############################...............######################################..##",
     "##############################...............######################################..##",
     "##############################l###########TTT######################################..##",
@@ -51,16 +51,35 @@ export const coop06: CoopLevelDef = {
     h: { kind: "mover", need: 2, alone: true, dy: -9, speed: 5 },
     l: { kind: "mover", link: "grille" }, // still (nothing sets "grille"): a one-way floor over the shaft
     // 4. Le micro-ondes: the plate at the bottom of its well holds the floor over the slicers.
-    m: { kind: "plate", need: 1, link: "micro", timer: 9 },
+    // Its timer grows with the team (one more friend to hop over the well behind the hauled one).
+    m: { kind: "plate", need: 1, link: "micro", timer: 3.2 },
+    o: { kind: "plate", need: 1, link: "micro", timer: 3.9 },
+    q: { kind: "plate", need: 1, link: "micro", timer: 4.6 },
+    j: { kind: "plate", need: 1, link: "micro", timer: 5.4 },
     n: { kind: "gate", link: "micro", inverted: true },
     // 5. Les lampes chauffantes: pendulums from the ceiling over the slicers, out of step by a tenth of a swing.
     u: { kind: "mover", arc: { px: 69, py: 1, degrees: 12.6, period: 2.8, phase: 0 } },
     v: { kind: "mover", arc: { px: 72, py: 1, degrees: 12.6, period: 2.8, phase: 0.1 } },
     w: { kind: "mover", arc: { px: 75, py: 1, degrees: 12.6, period: 2.8, phase: 0.2 } },
     // 6. Le plateau: the tray goes with the whole team on it; the shutter is open while the bell's timer runs.
-    b: { kind: "plate", need: 1, link: "rideau", timer: 4 },
+    b: { kind: "plate", need: 1, link: "rideau", timer: 4.5 },
     r: { kind: "gate", link: "rideau" },
     p: { kind: "mover", need: "W", dx: -10, waits: true },
   },
-  signs: [],
+  cells: {
+    M: { "2": "m", "3": "o", "4": "q", "5": "j" },
+  },
+  signs: [
+    { x: 13.5, y: 15, text: "La file du self" },
+    { x: 26.5, y: 16.45, text: "La plonge" },
+    { x: 35, y: 9, text: "Monte-plats : un seul à la fois" },
+    { x: 37, y: 3.5, text: "Le distributeur de plateaux" },
+    { x: 44.6, y: 5.5, text: "La trancheuse" },
+    { x: 37, y: 11, text: "Tout seul, la corde retient…" },
+    { x: 57.5, y: 4, text: "Le micro-ondes" },
+    { x: 58, y: 5.4, text: "Ruben pèse lourd…" },
+    { x: 72, y: 3, text: "Les lampes chauffantes" },
+    { x: 66, y: 16, text: "La friteuse" },
+    { x: 56.5, y: 15, text: "La caisse" },
+  ],
 };

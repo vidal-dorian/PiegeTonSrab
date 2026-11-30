@@ -13,7 +13,8 @@ import type { CoopWorld } from "../world";
 const body = (w: CoopWorld, r: Role) => w.bodies[roleIndex(r, w.bodies.length)]!;
 const never = { jump: "never" as const };
 const moverOf = (w: CoopWorld, ch: string) => w.props.movers.find((m) => m.thing.char === ch)!;
-const plateOn = (ch: string) => (w: CoopWorld) => w.props.plates.some((p) => p.thing.char === ch && p.active);
+/** Whether a plate of this link is active (the micro-ondes' plate has a variant by team size). */
+const plateOn = (link: string) => (w: CoopWorld) => w.props.plates.some((p) => p.thing.def.kind === "plate" && p.thing.def.link === link && p.active);
 const feet = (w: CoopWorld, r: Role) => body(w, r).y + body(w, r).height;
 /** Whether body i stands on the ground (terrain or a thing), not on someone's head. */
 const onGround = (w: CoopWorld, i: number) => {
@@ -103,14 +104,14 @@ function lazy(make: () => Goal, label = "later"): Goal {
 function self(n: number): Phase[] {
   const phases: Phase[] = [];
   if (n === 2) {
-    phases.push({ name: "1. Ruben steps onto the badge plate, the counter appears", do: { R: walk(PLATE1 - 0.1, { tol: 0.1 }), F0: walk(PLATE1 - 1.2, { tol: 0.15 }) }, until: cond.all(cond.near("R", PLATE1 - 0.1, 0.15), plateOn("a")), timeout: 10 });
+    phases.push({ name: "1. Ruben steps onto the badge plate, the counter appears", do: { R: walk(PLATE1 - 0.1, { tol: 0.1 }), F0: walk(PLATE1 - 1.2, { tol: 0.15 }) }, until: cond.all(cond.near("R", PLATE1 - 0.1, 0.15), plateOn("self")), timeout: 10 });
     phases.push({ name: "1. F0 gets past Ruben onto the counter", do: { F0: walk(11.5, { tol: 0.2 }) }, until: cond.near("F0", 11.5, 0.3), timeout: 8 });
     phases.push({ name: "1. Ruben leaves the plate last: both cross before the counter goes", do: { F0: walk(25.5, never), R: walk(24.6, never) }, until: cond.all(cond.near("F0", 25.5, 0.3), cond.near("R", 24.6, 0.3)), timeout: 8 });
     return phases;
   }
   const order = front(n);
   // Ruben leads onto the plate: the counter appears; the front ones walk out onto it, F1 and F0 take the plate.
-  phases.push({ name: "1. Ruben steps onto the badge plate, the counter appears", do: { R: walk(PLATE1 - 0.1, { tol: 0.1 }), "*": (i) => walk(PLATE1 - 1.2 - 0.9 * (n - 2 - i), { tol: 0.15 }) }, until: cond.all(cond.near("R", PLATE1 - 0.1, 0.15), plateOn("a")), timeout: 10 });
+  phases.push({ name: "1. Ruben steps onto the badge plate, the counter appears", do: { R: walk(PLATE1 - 0.1, { tol: 0.1 }), "*": (i) => walk(PLATE1 - 1.2 - 0.9 * (n - 2 - i), { tol: 0.15 }) }, until: cond.all(cond.near("R", PLATE1 - 0.1, 0.15), plateOn("self")), timeout: 10 });
   const spots: Partial<Record<Role, number>> = { F0: 7.45, F1: 8.45 };
   order.slice(0, n - 2).forEach((r, k) => (spots[r] = 9.8 + 3.3 * (n - 3 - k)));
   const d: Phase["do"] = {};
@@ -185,15 +186,16 @@ function plonge(n: number): Phase[] {
  * floor (else it throws him again).
  */
 function keyThrow(): Goal {
+  const run = walk(47, { tol: 0.2 });
   let thrown = false;
   return {
     label: "onto the dispenser, held by the rope: the key",
     step(c) {
       const b = c.w.bodies[c.i]!;
-      if (!b.grounded) thrown = true;
-      if (!thrown) return BIT_RIGHT;
+      if (b.vy < -18) thrown = true; // the spring's throw (23.5 cells/s; a jump starts at 15.4)
+      if (!thrown) return run.step(c); // over the notch onto the dispenser
       if (b.vy < 0) return Math.abs(SPRING - b.cx) > 0.05 ? (SPRING > b.cx ? BIT_RIGHT : BIT_LEFT) : 0; // rising: straight up the chimney, under the key
-      return Math.abs(41.4 - b.cx) > 0.1 ? (41.4 > b.cx ? BIT_RIGHT : BIT_LEFT) : 0;
+      return Math.abs(40.6 - b.cx) > 0.1 ? (40.6 > b.cx ? BIT_RIGHT : BIT_LEFT) : 0;
     },
     done: (c) => thrown && c.w.bodies[c.i]!.grounded && c.w.bodies[c.i]!.cx < 42,
   };
@@ -208,9 +210,10 @@ const onLedge = (w: CoopWorld, i: number) => {
 /** Run right over the dispenser with the others and keep steering right: onto the ledge, then on in a queue (hauling whoever hangs). */
 function flyer(): Goal {
   const q = queue(52.3);
+  const run = walk(47, { tol: 0.2 });
   return {
     label: "over the dispenser, then on in a queue",
-    step: (c) => (onLedge(c.w, c.i) ? q.step(c) : BIT_RIGHT),
+    step: (c) => (onLedge(c.w, c.i) ? q.step(c) : c.w.bodies[c.i]!.grounded ? run.step(c) : BIT_RIGHT),
     done: (c) => onLedge(c.w, c.i) && q.done!(c),
   };
 }
@@ -219,11 +222,11 @@ function distributeur(n: number): Phase[] {
   const order = front(n);
   const nb = order[1]!;
   const phases: Phase[] = [];
-  phases.push({ name: `3. Ruben by the dispenser, ${nb} holds the rope behind him`, do: { R: walk(41.4, { ...never, tol: 0.1 }), [nb]: walk(40.4, { ...never, tol: 0.1 }) }, until: cond.all(at("R", 41.4, 0.15), at(nb, 40.4, 0.15)), timeout: 6 });
-  phases.push({ name: "3. Ruben onto the dispenser, held by the rope: the key, under the slicer", do: { R: keyThrow() }, until: (w) => cond.keyTaken(w) && at("R", 41.4, 0.3)(w), timeout: 8 });
+  phases.push({ name: `3. Ruben by the dispenser, ${nb} holds the rope behind him`, do: { R: walk(40.6, { ...never, tol: 0.1 }), [nb]: walk(39.7, { ...never, tol: 0.1 }) }, until: cond.all(at("R", 40.6, 0.15), at(nb, 39.7, 0.15)), timeout: 6 });
+  phases.push({ name: "3. Ruben onto the dispenser, held by the rope: the key, under the slicer", do: { R: keyThrow() }, until: (w) => cond.keyTaken(w) && at("R", 40.6, 0.3)(w), timeout: 8 });
   phases.push(line(order, HAUL, "3. back in a line before the dispenser", { jump: false }));
   phases.push({ name: "3. « tous ensemble ! »: everyone runs over the dispenser at once, onto the ledge", do: { "*": () => flyer() }, until: (w) => w.bodies.every((_, i) => onLedge(w, i) && Math.abs(w.bodies[i]!.vx) < 0.5), timeout: 15 });
-  phases.push(line(order, LEDGE_FRONT, "3. on the ledge, Ruben in front"));
+  phases.push(line(order, LEDGE_FRONT, "3. on the ledge, Ruben in front", { gap: 1.0 }));
   return phases;
 }
 
@@ -273,16 +276,16 @@ function queue(maxX: number): Goal {
  * (the timer starts as his weight leaves the plate); the others hop over once he is out, one after
  * the other, and everyone is across before the floor goes.
  */
-function microOndes(n: number): Phase[] {
+function microOndes(n: number, who?: Role, name = "drops into the micro-ondes"): Phase[] {
   const order = front(n);
-  const presser = order[1]!;
+  const presser = who ?? order[1]!;
   const others = order.filter((r) => r !== presser);
   const phases: Phase[] = [];
   // The others close up to the well's lip once he is in (the rope lets him down onto the plate).
   const inWell = (w: CoopWorld) => body(w, presser).cx > 53 && feet(w, presser) > LEDGE + 0.5;
   const drop: Phase["do"] = { [presser]: walk(WELL, { drop: true, tol: 0.15 }) };
   others.forEach((r, k) => (drop[r] = when(inWell, walk(52.55 - 0.85 * k, { ...never, tol: 0.1 }))));
-  phases.push({ name: `4. ${presser} gets past Ruben and drops into the micro-ondes`, do: drop, until: (w) => plateOn("m")(w) && cond.near(presser, WELL, 0.3)(w), timeout: 10 });
+  phases.push({ name: `4. ${presser} ${name}`, do: drop, until: (w) => plateOn("micro")(w) && cond.near(presser, WELL, 0.3)(w), timeout: 10 });
   const go: Phase["do"] = { [presser]: hauledOut(queue(RIM0)) };
   const ahead = [presser, ...others.slice(1)];
   others.forEach((r, k) => (go[r] = k === 0 ? overWell(queue(RIM0)) : when((w) => body(w, ahead[k - 1]!).cx > 56.2 && feet(w, ahead[k - 1]!) <= LEDGE + 0.01, overWell(queue(RIM0)))));
@@ -440,7 +443,7 @@ function plateau(n: number): Phase[] {
     { name: "6. Ruben steps down onto the tray", do: { R: walk(TRAY, { drop: true, jump: "never", tol: 0.1 }) }, until: (w) => (read(w), cond.near("R", TRAY, 0.2)(w) && feet(w, "R") > LOW + 0.9), timeout: 6 },
   ];
   for (let k = 1; k < n - 1; k++) phases.push({ name: `6. the ${k + 1}th of the line climbs onto the stack`, do: kth(k, (o) => mount(o[k - 1]!)), timeout: 8 });
-  phases.push({ name: "6. the last one rings the bell (the shutter opens)", do: kth(n - 1, () => walk(BELL, { tol: 0.1, ...never })), until: (w) => plateOn("b")(w) && cond.near(st.order[n - 1]!, BELL, 0.15)(w), timeout: 6 });
+  phases.push({ name: "6. the last one rings the bell (the shutter opens)", do: kth(n - 1, () => walk(BELL, { tol: 0.1, ...never })), until: (w) => plateOn("rideau")(w) && cond.near(st.order[n - 1]!, BELL, 0.15)(w), timeout: 6 });
   phases.push({ name: "6. the last one climbs on top: the tray leaves", do: kth(n - 1, (o) => mount(o[n - 2]!)), timeout: 8 });
   phases.push({ name: "6. through the shutter, over the fryer", do: {}, until: (w) => tray(w).p >= 1, timeout: 8 });
   // Off at the far side, top first, each one a place further from the tray than the next; Ruben (with the key) last.
@@ -452,12 +455,224 @@ function plateau(n: number): Phase[] {
   return phases;
 }
 
-export const solution: CoopSolution = (n) => [...self(n), ...plonge(n), ...distributeur(n), ...microOndes(n), ...lampes(n), ...descente(n), ...plateau(n)];
+/** The beats in order (the last one is the drop and the tray). */
+const BEATS: Array<(n: number) => Phase[]> = [self, plonge, distributeur, (n) => microOndes(n), (n) => lampes(n), (n) => [...descente(n), ...plateau(n)]];
+/** Every beat before beat k (1-based). */
+const upTo = (n: number, k: number): Phase[] => BEATS.slice(0, k - 1).flatMap((b) => b(n));
+/** Every beat from beat k (1-based) on. */
+const from = (n: number, k: number): Phase[] => BEATS.slice(k - 1).flatMap((b) => b(n));
 
-export const shortcuts: Record<string, CoopSolution> = {};
+export const solution: CoopSolution = (n) => from(n, 1);
 
-export const recoveries: Record<string, CoopSolution> = {};
+// --- Shortcuts that must fail --------------------------------------------------------------
 
-void hold;
-void jumpTo;
+// Each one plays the solution up to the beat it tries to skip, then the attempt (the phase named
+// "ATTEMPT", which must fail: time out, or kill), then what would finish the level had it worked.
 
+/** Pump a swing: push the way the body already moves. */
+function pump(): Goal {
+  return {
+    label: "pump the swing",
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (b.grounded) return BIT_RIGHT;
+      return b.vx >= 0 ? BIT_RIGHT : BIT_LEFT;
+    },
+  };
+}
+
+/** Stay at x and jump (a full jump) every 0.6 s: stamping on the lift, or jumping for the shaft's top. */
+function stamp(x: number): Goal {
+  return {
+    label: `stamp at ${x}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      const t = c.t % 72;
+      let bits = Math.abs(x - b.cx) > 0.1 ? (x > b.cx ? BIT_RIGHT : BIT_LEFT) : 0;
+      if (t === 0 && b.grounded) bits |= BIT_JUMP | BIT_JUMP_PRESS;
+      else if (t < 30) bits |= BIT_JUMP;
+      return bits;
+    },
+  };
+}
+
+/** Everyone walks back (front first at x, the others behind it; `gap` between the first two). */
+function backOff(n: number, x: number, name: string, gap = 0.9): Phase {
+  const order = front(n);
+  const spots = order.map((_, k) => (k === 0 ? x : x - gap - 0.9 * (k - 1)));
+  const d: Phase["do"] = {};
+  order.forEach((r, k) => (d[r] = walk(spots[k]!, { ...never, tol: 0.15 })));
+  return { name, do: d, until: cond.all(...order.map((r, k) => cond.near(r, spots[k]!, 0.3))), timeout: 10 };
+}
+
+/** The tallest tower: each one in turn climbs onto the one before (Ruben at the base). */
+function tower(order: Role[], side?: -1 | 1): Phase[] {
+  return order.slice(1).map((r, k) => ({ name: `${r} climbs onto ${order[k]}`, do: { [r]: mount(order[k]!, side ? { side } : {}) }, until: cond.on(r, order[k]!), timeout: 8 }));
+}
+
+const liftOf = (w: CoopWorld) => moverOf(w, "h");
+const trayOf = (w: CoopWorld) => moverOf(w, "p");
+
+export const shortcuts: Record<string, CoopSolution> = {
+  /** Beat 1 with one friend on the badge plate (weight 1): he walks on over the pit, no counter comes. */
+  "a friend alone on the badge plate": (n) => {
+    const nb = front(n)[1]!;
+    return [
+      { name: `${nb} jumps over Ruben onto the badge plate alone`, do: { [nb]: walk(PLATE1, { tol: 0.1 }) }, until: (w) => cond.near(nb, PLATE1, 0.15)(w) && body(w, nb).cx > body(w, "R").cx, timeout: 8 },
+      { name: `ATTEMPT: ${nb} walks on over the pit to the far lip`, do: { [nb]: walk(21.5, { drop: true, jump: "never" }) }, until: (w) => cond.standsAbove(nb, 19)(w) && body(w, nb).cx > 20, timeout: 6 },
+      ...from(n, 2),
+    ];
+  },
+
+  /** Beat 1 without the counter: the others hold the rope at the lip, the front one swings across the pit. */
+  "a rope swing over the counter's pit": (n) => {
+    const order = front(n);
+    const lineUp: Phase["do"] = {};
+    order.forEach((r, k) => (lineUp[r] = walk(5.6 - 0.9 * k, { tol: 0.15 })));
+    return [
+      { name: "the team lines up behind the badge plate", do: lineUp, until: cond.all(...order.map((r, k) => cond.near(r, 5.6 - 0.9 * k, 0.3))), timeout: 15 },
+      { name: "Ruben jumps over the plate and walks off the lip", do: { R: walk(10.5, { drop: true }) }, until: (w) => feet(w, "R") > 19.5, timeout: 4 },
+      { name: "ATTEMPT: Ruben pumps the swing up onto the far lip", do: { R: pump() }, until: (w) => cond.standsAbove("R", 19)(w) && body(w, "R").cx > 20, timeout: 15 },
+      ...from(n, 2),
+    ];
+  },
+
+  /**
+   * Beat 1 without the counter: the whole team down the stairs, the highest tower on the pit floor
+   * (Ruben at the base; at 5 players the top mounted from the lowest step), carried to the far wall,
+   * and the top jumps for the far lip 7 above.
+   */
+  "a tower in the counter's pit": (n) => {
+    const order = front(n);
+    const waits = [15.5, 14.5, 13.6, 12.5, 11.6];
+    const down: Phase["do"] = {};
+    order.forEach((r, k) => (down[r] = walk(waits[k]!, { drop: true, jump: "never", tol: 0.15 })));
+    const top = order[n - 1]!;
+    return [
+      { name: "the team walks out into the pit (the counter Ruben brought up goes after 2.5 s)", do: down, until: cond.all(...order.map((r, k) => (w: CoopWorld) => cond.near(r, waits[k]!, 0.3)(w) && feet(w, r) > 20)), timeout: 15 },
+      ...tower(order, -1),
+      { name: "Ruben carries the tower to the far wall", do: { R: walk(19.4, { ...never, tol: 0.1 }) }, until: cond.near("R", 19.4, 0.15), timeout: 8 },
+      { name: `ATTEMPT: ${top} jumps from the top of the tower for the far lip`, do: { [top]: jumpTo(21.5) }, until: (w) => cond.standsAbove(top, 19)(w) && body(w, top).cx > 20, timeout: 6 },
+      ...from(n, 2),
+    ];
+  },
+
+  /** Beat 2 without Ruben: his neighbour jumps over him and goes down the dumbwaiter's well himself. */
+  "a friend first down the dumbwaiter's well": (n) => {
+    const nb = front(n)[1]!;
+    return [
+      ...upTo(n, 2),
+      plonge(n)[0]!,
+      backOff(n, 26.6, "the team backs off into the corridor, Ruben in front"),
+      { name: `${nb} jumps over Ruben`, do: { [nb]: walk(28.4, { tol: 0.2 }) }, until: (w) => body(w, nb).cx > body(w, "R").cx + 0.5 && body(w, nb).grounded, timeout: 6 },
+      { name: `ATTEMPT: ${nb} down the well onto the lift, stamping and jumping for the shaft's top`, do: { [nb]: stamp(LIFT), R: walk(28.6, { ...never, tol: 0.15 }) }, until: (w) => liftOf(w).p > 0.05 || cond.standsAbove(nb, UP)(w), timeout: 8 },
+      ...from(n, 3),
+    ];
+  },
+
+  /** Beat 2 without the haul: Ruben up and waiting on the grille, his neighbour stamping on the lift, the next one pushing in after him. */
+  "two friends in the dumbwaiter's well": (n) => {
+    const order = front(n);
+    const nb = order[1]!;
+    const d: Phase["do"] = { R: walk(LIFT, { ...never, tol: 0.1 }), [nb]: stamp(LIFT) };
+    if (n > 2) d[order[2]!] = hold(1);
+    const up = (w: CoopWorld) => cond.standsAbove(nb, UP)(w) || (n > 2 && cond.standsAbove(order[2]!, UP)(w));
+    return [
+      ...upTo(n, 2),
+      ...plonge(n).slice(0, 2),
+      { name: "the lift goes back down", do: { R: walk(LIFT, { ...never, tol: 0.1 }) }, until: (w) => liftOf(w).p === 0, timeout: 4 },
+      { name: `ATTEMPT: ${nb} on the lift${n > 2 ? `, ${order[2]} pushing in behind him` : " stamping"}: it carries them up`, do: d, until: (w) => liftOf(w).p > 0.05 || up(w), timeout: 6 },
+      ...plonge(n).slice(2),
+      ...from(n, 3),
+    ];
+  },
+
+  /** Beat 4 with Ruben in the micro-ondes: he is too heavy to haul out before the floor goes. */
+  "Ruben in the micro-ondes": (n) => {
+    const phases = microOndes(n, "R", "drops into the micro-ondes");
+    const last = phases.at(-1)!;
+    return [...upTo(n, 4), ...phases.slice(0, -1), { ...last, name: `ATTEMPT: ${last.name}` }, ...from(n, 5)];
+  },
+
+  /** Beat 4 without the floor: a running jump from the lip over the well and the slicers. */
+  "a jump over the micro-ondes": (n) => [
+    ...upTo(n, 4),
+    backOff(n, 50.5, "the team backs off for Ruben's run-up"),
+    { name: "ATTEMPT: Ruben runs and jumps over the well and the slicers", do: { R: walk(64) }, until: (w) => cond.standsAbove("R", LEDGE)(w) && body(w, "R").cx > FAR4, timeout: 6 },
+    ...from(n, 5),
+  ],
+
+  /** Beat 5 without the lamps: a running jump over the lamp pit. */
+  "a jump over the lamp pit": (n) => [
+    ...upTo(n, 5),
+    line(front(n), 64.5, "the team lines up back from the lip", { jump: false }),
+    { name: "ATTEMPT: Ruben runs and jumps over the lamp pit", do: { R: walk(80.5) }, until: (w) => cond.standsAbove("R", LEDGE)(w) && body(w, "R").cx > 78, timeout: 6 },
+    ...from(n, 6),
+  ],
+
+  /** Beat 6 one short: everyone on the tray but the last one, who rings the bell and stays on it (the tray needs the whole team). */
+  "the tray one short": (n) => {
+    const p = plateau(n);
+    // Up to the bell rung by the last one (he stays on it).
+    const k = p.findIndex((q) => q.name.startsWith("6. the last one climbs on top"));
+    return [...upTo(n, 6), ...descente(n), ...p.slice(0, k), { name: "ATTEMPT: the tray leaves with the last one still on the bell", do: {}, until: (w) => trayOf(w).p > 0.2, timeout: 6 }, ...p.slice(k)];
+  },
+
+  /** Beat 6 without the tray: a running jump over the fryer from the bell's floor. */
+  "a jump over the fryer": (n) => [
+    ...upTo(n, 6),
+    ...descente(n),
+    { name: "ATTEMPT: Ruben runs and jumps over the fryer", do: { R: walk(57) }, until: (w) => cond.standsAbove("R", LOW)(w) && body(w, "R").cx < 61, timeout: 6 },
+    ...plateau(n),
+  ],
+};
+
+// --- Recoveries: a mistake, and the way back (they must finish) ----------------------------
+
+/** Everyone walks back towards the wall until all stand on the start floor (the first ones up haul the others up the stairs). */
+function backToStart(n: number, name: string): Phase {
+  const d: Phase["do"] = {};
+  front(n).forEach((r, k) => (d[r] = walk(1.5 + 0.9 * (n - 1 - k), { tol: 0.15 })));
+  return { name, do: d, until: (w) => w.bodies.every((b) => b.grounded && b.y + b.height <= 19.01 && b.cx < 8.9), timeout: 25 };
+}
+
+export const recoveries: Record<string, CoopSolution> = {
+  /**
+   * Beat 1: the presser steps off the badge plate backwards while the front ones are out on the
+   * counter: it goes after 2.5 s and they drop into the pit (no death); everyone back up the
+   * stairs, and the beat again.
+   */
+  "the counter goes under the front ones, back up the stairs": (n) => {
+    const s = self(n);
+    const k = s.findIndex((p) => p.name.includes("leave the plate last") || p.name.includes("leaves the plate last"));
+    const back: Phase["do"] = n === 2 ? { R: walk(5.5, { tol: 0.2 }) } : { F1: walk(5.6, { tol: 0.2 }), F0: walk(4.7, { tol: 0.2 }) };
+    return [
+      ...s.slice(0, k),
+      { name: "the presser steps off the plate backwards: the counter goes under the front ones", do: back, until: (w) => !plateOn("self")(w) && w.bodies.some((b) => b.y + b.height > 19.5 && b.grounded), timeout: 8 },
+      backToStart(n, "everyone back up the stairs onto the start floor"),
+      ...solution(n),
+    ];
+  },
+
+  /** Beat 2: a friend goes down the dumbwaiter's well first (it does not move); the others haul him back out, then Ruben goes. */
+  "a friend first down the dumbwaiter's well, hauled back out": (n) => {
+    const nb = front(n)[1]!;
+    return [
+      ...upTo(n, 2),
+      plonge(n)[0]!,
+      backOff(n, 26.6, "the team backs off into the corridor, Ruben in front"),
+      { name: `${nb} jumps over Ruben and drops into the well`, do: { [nb]: walk(LIFT, { drop: true, tol: 0.1 }), "*": (i) => (roleOf(i, n) === nb ? idle() : when((w) => body(w, nb).cx > 29.6, walk(29.3 - 0.85 * front(n).filter((r) => r !== nb).indexOf(roleOf(i, n)), { ...never, tol: 0.1 }))) }, until: (w) => feet(w, nb) > 21.5 && body(w, nb).grounded, timeout: 6 },
+      // The others walk back (leaving him a place behind Ruben): he is hauled out and gets back there, over Ruben.
+      {
+        name: "the lift does not move: the others walk back and haul him out, he gets back behind Ruben",
+        do: { "*": (i) => (roleOf(i, n) === nb ? walk(23.6, { tol: 0.15 }) : walk(24.5 - 0.9 * front(n).indexOf(roleOf(i, n)), { ...never, tol: 0.2 })) },
+        until: (w) => at(nb, 23.6)(w) && at("R", 24.5)(w),
+        timeout: 12,
+      },
+      ...from(n, 2),
+    ];
+  },
+
+};
+
+void SPRING;
