@@ -337,7 +337,7 @@ const ON_U = 39.0;
 const RIGHT_OF_SAW = 27.5;
 const PLATE_RIGHT = 24.4;
 const BEFORE_SPIKES = 25.5;
-const ON_V = 18.6;
+const ON_V = 29.6;
 const ON_O = 14.6;
 const ON_J = 15.4;
 
@@ -364,12 +364,9 @@ const spikesJustIn = (w: CoopWorld) => {
   return ph > 0.41 && ph < 0.45;
 };
 
-/** Where the friends stand at the end, over Ruben at the jury's terminal: F0 at the projo, Ruben's neighbour at v. */
+/** Where the friends stand at the end, over Ruben at the jury's terminal: F0 at the projo, the others to his right (not over Ruben). */
 function atEnd(n: number): Array<[Role, number]> {
-  const fs = friends(n);
-  if (n === 2) return [["F0", ON_V]];
-  const mid = fs.slice(1, -1).map((r, k): [Role, number] => [r, 16.6 + k]);
-  return [["F0", ON_O], ...mid, [fs[fs.length - 1]!, ON_V]];
+  return friends(n).map((r, k): [Role, number] => [r, k === 0 ? ON_O : 15.6 + k]);
 }
 
 function demo(n: number): Phase[] {
@@ -377,15 +374,18 @@ function demo(n: number): Phase[] {
   const nb = fs[fs.length - 1]!;
   const plate = boothLine(n, PLATE_RIGHT);
   const over = boothLine(n, 38.0);
+  const atV = boothLine(n, ON_V);
   const end = atEnd(n);
   return [
     { name: "8. Ruben to his terminal, the friends over him", do: { ...goTo(over), R: walk(ON_U, { ...never, tol: 0.2 }) }, until: allNear([...over, ["R", ON_U]], 0.3), timeout: 8 },
     { name: "8. Ruben prompts « Annule la mise à jour »: inverted, the update starts and the bugs go", do: { R: use() }, until: linkOn("maj"), timeout: 2 },
+    { name: "8. Ruben over the bugs to the saw; the friends along the booth to v", do: { ...goTo(atV), R: walk(RIGHT_OF_SAW, { ...never, tol: 0.15 }) }, until: allNear([...atV, ["R", RIGHT_OF_SAW]], 0.3), timeout: 10 },
+    { name: `8. ${nb} prompts « Annule la mise à jour »: the update stops, the bugs come out behind Ruben`, do: { [nb]: use() }, until: (w) => !w.props.linkOn("maj"), timeout: 2 },
     {
-      name: "8. Ruben over the bugs to the saw; every friend onto the wifi plate: the saw goes up into the booth",
-      do: { ...goTo(plate), R: walk(RIGHT_OF_SAW, { ...never, tol: 0.15 }) },
-      until: cond.all(allNear([...plate, ["R", RIGHT_OF_SAW]], 0.3), linkOn("wifi"), sawAt("W", 1)),
-      timeout: 12,
+      name: "8. every friend onto the wifi plate: the saw goes up into the booth, behind them",
+      do: goTo(plate),
+      until: cond.all(allNear(plate, 0.3), linkOn("wifi"), sawAt("W", 1)),
+      timeout: 10,
     },
     { name: "8. Ruben under the risen saw, up to the clock spikes", do: { R: walk(BEFORE_SPIKES, { ...never, tol: 0.15 }) }, until: cond.near("R", BEFORE_SPIKES, 0.2), timeout: 4 },
     {
@@ -394,8 +394,6 @@ function demo(n: number): Phase[] {
       until: allNear([...end, ["R", ON_J]], 0.3),
       timeout: 10,
     },
-    { name: `8. ${nb} prompts « Annule la mise à jour »: the update stops (the bugs are out again)`, do: { [nb]: use() }, until: (w) => !w.props.linkOn("maj"), timeout: 2 },
-    ...(n === 2 ? [{ name: "8. F0 to the projo", do: { F0: walk(ON_O, { ...never, tol: 0.15 }) }, until: cond.near("F0", ON_O, 0.2), timeout: 4 } as Phase] : []),
     { name: "8. F0 prompts « Allume le projo »", do: { F0: use() }, until: linkOn("projo"), timeout: 2 },
     { name: "8. Ruben prompts « Lance la démo »: for once it works", do: { R: use() }, until: linkOn("demo"), timeout: 2 },
   ];
@@ -611,8 +609,7 @@ export const shortcuts: Record<string, CoopSolution> = {
   /** La démo: Ruben walks on under the saw before the friends switched the Wi-Fi on. */
   "under the saw without the Wi-Fi": (n) => [
     ...upToStage(n),
-    ...demo(n).slice(0, 2),
-    { name: "Ruben over the bugs to the saw, the friends short of the wifi plate", do: { ...goTo(boothLine(n, 31.4)), R: walk(RIGHT_OF_SAW, { ...never, tol: 0.15 }) }, until: allNear([...boothLine(n, 31.4), ["R", RIGHT_OF_SAW]], 0.3), timeout: 10 },
+    ...demo(n).slice(0, 4),
     { name: "ATTEMPT: Ruben walks on under the saw", do: { R: walk(BEFORE_SPIKES, never) }, until: cond.near("R", BEFORE_SPIKES, 0.3), timeout: 4 },
   ],
 
@@ -621,8 +618,8 @@ export const shortcuts: Record<string, CoopSolution> = {
     const d = demo(n);
     return [
       ...upToStage(n),
-      ...d.slice(0, 5),
-      ...(n === 2 ? [{ name: "F0 to the projo", do: { F0: walk(ON_O, { ...never, tol: 0.15 }) }, until: cond.near("F0", ON_O, 0.2), timeout: 4 } as Phase] : []),
+      ...d.slice(0, 3),
+      ...d.slice(4, 7),
       { name: "F0 prompts « Allume le projo »", do: { F0: use() }, until: linkOn("projo"), timeout: 2 },
       { name: "ATTEMPT: Ruben prompts « Lance la démo »", do: { R: use() }, until: linkOn("demo"), timeout: 2 },
     ];
@@ -631,7 +628,7 @@ export const shortcuts: Record<string, CoopSolution> = {
   /** La démo: everything set but the projo: Ruben prompts. */
   "the demo without the projo": (n) => {
     const d = demo(n);
-    return [...upToStage(n), ...d.slice(0, 6), { name: "ATTEMPT: Ruben prompts « Lance la démo »", do: { R: use() }, until: linkOn("demo"), timeout: 2 }];
+    return [...upToStage(n), ...d.slice(0, 7), { name: "ATTEMPT: Ruben prompts « Lance la démo »", do: { R: use() }, until: linkOn("demo"), timeout: 2 }];
   },
 
   /** The jury's desk: F0 jumps for the key from the floor under it (its box starts 0.35 above a jump's reach). */
@@ -786,18 +783,42 @@ export const recoveries: Record<string, CoopSolution> = {
   },
 
   /**
-   * La démo: the saw is up, Ruben still waits right of it; F0 hops on the wifi plate (every friend
-   * on it is its need, so his landing is a new arrival): the Wi-Fi goes off and the saw comes back
-   * down in front of Ruben. He hops again: it goes back up.
+   * La démo: the saw is up, Ruben still waits right of it; his neighbour hops on the wifi plate
+   * (every friend on it is its need, so the landing is a new arrival): the Wi-Fi goes off and the
+   * saw comes back down in front of Ruben. He hops again: it goes back up.
    */
   "the Wi-Fi switched off again": (n) => {
     const d = demo(n);
+    const nb = friends(n)[n - 2]!;
+    return [
+      ...upToStage(n),
+      ...d.slice(0, 5),
+      { name: `${nb} hops on the wifi plate: the Wi-Fi goes off, the saw comes back down in front of Ruben`, do: { [nb]: hop() }, until: cond.all((w) => !w.props.linkOn("wifi"), sawAt("W", 0), (w) => w.bodies.every((b) => b.grounded)), timeout: 6 },
+      { name: `${nb} hops again: the Wi-Fi is on, the saw goes back up`, do: { [nb]: hop() }, until: cond.all(linkOn("wifi"), sawAt("W", 1), (w) => w.bodies.every((b) => b.grounded)), timeout: 6 },
+      ...d.slice(5),
+      ...desk(n),
+      { name: "8. the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
+    ];
+  },
+
+  /**
+   * La démo: the friends switch the Wi-Fi on before cancelling the update: the risen saw shuts the
+   * booth between them and v. Ruben's neighbour hops on the plate (the saw comes back down, Ruben
+   * still waits right of it), they walk back to v, cancel, and all step back onto the plate.
+   */
+  "the Wi-Fi before the cancel": (n) => {
+    const d = demo(n);
+    const nb = friends(n)[n - 2]!;
+    const plate = boothLine(n, PLATE_RIGHT);
+    const atV = boothLine(n, ON_V);
     return [
       ...upToStage(n),
       ...d.slice(0, 3),
-      { name: "F0 hops on the wifi plate: the Wi-Fi goes off, the saw comes back down in front of Ruben", do: { F0: hop() }, until: cond.all((w) => !w.props.linkOn("wifi"), sawAt("W", 0), (w) => w.bodies.every((b) => b.grounded)), timeout: 6 },
-      { name: "F0 hops again: the Wi-Fi is on, the saw goes back up", do: { F0: hop() }, until: cond.all(linkOn("wifi"), sawAt("W", 1), (w) => w.bodies.every((b) => b.grounded)), timeout: 6 },
-      ...d.slice(3),
+      { name: "every friend onto the wifi plate, the update still running: the saw goes up", do: goTo(plate), until: cond.all(allNear(plate, 0.3), linkOn("wifi"), sawAt("W", 1)), timeout: 10 },
+      { name: `${nb} hops on the plate: the Wi-Fi goes off, the saw comes back down`, do: { [nb]: hop() }, until: cond.all((w) => !w.props.linkOn("wifi"), sawAt("W", 0), (w) => w.bodies.every((b) => b.grounded)), timeout: 6 },
+      { name: "the friends back along the booth to v", do: goTo(atV), until: allNear(atV, 0.3), timeout: 8 },
+      d[3]!,
+      ...d.slice(4),
       ...desk(n),
       { name: "8. the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
     ];
