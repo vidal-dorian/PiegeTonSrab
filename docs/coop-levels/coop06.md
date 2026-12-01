@@ -58,13 +58,15 @@ plonge ends on a well 3 deep (the lift at its bottom) under a shaft 9 high.
           1111111111222222222233333333334444444444555555555566
 01234567890123456789012345678901234567890123456789012345678901
 ##############################################################   0-2
-##############################..............................##   3-5
+##############################.............JJJJJJJJYY.......##   3
+##############################.............HHHHHHHH.........##   4
+##############################.............jjjjjjjj.........##   5
 ##############################........................D.....##   6
 ##############################K.......................D.....##   7
 ##############################l##########...........##########   8
 #.......................######.##########p..........##########   9
 #.......................######.##########~~~~~~~~~~~##########  10
-#..............................###############################  11
+#.......................z......###############################  11
 #..............................###############################  12
 #.S............................###############################  13
 ########g..aa.bb.cc.g#########.###############################  14
@@ -97,12 +99,16 @@ plonge ends on a well 3 deep (the lift at its bottom) under a shaft 9 high.
 | `~` | fryer (deadly pit) | x 41-51, row 10: two below the rims, one below the tray | |
 | — | far rim | top 8, x 52-59 | |
 | `D` | door | x 54, rows 6-7 | |
+| `J` `H` `j` `Y` | la hotte (cells by team size) | x 43-50 (and x 51-52 at 4-5 players), rows 3-5 | 2-3 players: rows 3-4 solid, spikes pointing down (`x`) in row 5; 4-5 players: spikes pointing down (`y`) in row 3, x 43-52; traps, 2026-12-01 |
+| `z` | spikes pointing down (the plonge's lintel) | x 24, row 11: under the corridor's ceiling at its mouth | traps, 2026-12-01 |
 
 Signs: « Les lampes chauffantes », « La plonge » (in the corridor), « Monte-plats : un seul à la
 fois » (in the upper room over the shaft; it was « Monte-plats : Ruben seul », which gave the
 answer away: now the sign says the `alone` rule, which the lift's counter cannot show, and the
 counter's 0/2, 1/2 says who is heavy enough), « Tout le monde dessus, il part ! », « Ruben en bas ! »,
-« La friteuse » (just over the oil). None sits on solid wall any more.
+« La friteuse » (just over the oil), and since the traps « La hotte : pas de saut ! » (under the
+hood); « Tout le monde dessus, il part ! » and « Ruben en bas ! » moved from over the fryer to over the
+upper floor (x 36-38.5), out of the hood's way. None sits on solid wall any more.
 
 ## Beats and the exact solution (bots)
 
@@ -164,9 +170,11 @@ into the fryer.
 | Players | Total | Beat 1 | Beat 2 | Beat 3 |
 |---|---|---|---|---|
 | 2 | 22.6 s | 8.9 s | 6.8 s | 6.8 s |
-| 3 | 33.0 s | 16.0 s | 8.7 s | 8.5 s |
-| 4 | 38.1 s | 17.3 s | 10.7 s | 10.2 s |
-| 5 | 47.4 s | 22.8 s | 12.5 s | 12.2 s |
+| 3 | 33.0 s | 16.0 s | 8.8 s | 8.6 s |
+| 4 | 38.0 s | 17.3 s | 10.6 s | 10.3 s |
+| 5 | 47.4 s | 22.8 s | 12.5 s | 12.3 s |
+
+(With the traps of 2026-12-01; before them 22.6 / 33.0 / 38.1 / 47.4 s.)
 
 The lamps depend on when the team arrives: started 0 to 2.7 s late (28 offsets per size), the
 bots finish in 22.6-25.8 / 31.5-38.6 / 38.1-45.1 / 44.6-51.7 s (the wait included), 0 failures in
@@ -225,6 +233,8 @@ Each shortcut in `coop06.solution.ts` plays the solution up to the beat it tries
 | a tower at the fryer's lip | a friend on Ruben's head at the lip jumps for the far side | falls into the oil (and the rope would stop him short anyway) |
 | the tray without F0 | everyone on the tray but F0, who stays on the floor | one short of W: the tray does not move |
 | hanging from the tray | everyone on the tray but F0, who jumps past the stack to hang from it (his weight would count) | the oil is one below the tray and two below the lip: he dies in it (at 5 players the tower of four is in his way and he never gets past) |
+| a jump off the moving tray (2026-12-01) | once the tray is under the hood, the top of the stack leaps for the far rim | he dies in the spikes under the hood (x 44.5-45.1, 2-5 players) |
+| a jump into the plonge (2026-12-01) | Ruben, first across the lamps, stops at the corridor's mouth and jumps into it | he dies in the lintel's spikes (x 24.2-25.1, 2-5 players) |
 
 ### Accepted
 
@@ -258,9 +268,11 @@ Each shortcut in `coop06.solution.ts` plays the solution up to the beat it tries
 
 ## Deadly moments
 
-One, late: the fryer (falling off the stack, a jump at the wrong moment, anyone off the tray
-during the ride). Beats 1 and 2 cannot kill: the lamp pit has a floor and the well is 3 deep with
-a floor. The first critic's probes, re-run on this map (each lamp rider walks off left or right,
+Three since the traps of 2026-12-01 (see "Traps (2026-12-01)"): the fryer (falling off the stack,
+anyone off the tray during the ride), the hood over it (a jump off the moving stack, or off the top
+at the far notch at 4-5 players) and the plonge's lintel (a jump at the corridor's mouth). Before
+them there was one, late: the fryer. Beat 1 cannot kill; beat 2 kills only a jump under the
+lintel: the lamp pit has a floor and the well is 3 deep with a floor. The first critic's probes, re-run on this map (each lamp rider walks off left or right,
 then no input): all standing at the freeze, 45 s idle, 0 deaths in 36 / 64 / 66 / 124 walk-offs at
 2 / 3 / 4 / 5 players (were 0 / 2 / 0 / 1); freeze every 0.1 s (mid-hops too), 30 s idle, 0 deaths
 in 188 / 382 / 572 / 942 (were 7 / 12 / 12 / 4). The cases that killed (a friend hanging between
@@ -484,3 +496,51 @@ a lamp.
 - The rope engine's lip rests (a friend hanging just under the lamp pit's far lip, or under the
   corridor's edge in the well, at rest until someone hauls), and the lift waiting at the stop for a
   neighbour held fast ("Wave C's skeptic", 2): the team frees both, Ruben cannot.
+
+## Traps (2026-12-01)
+
+Dorian asked for harder levels from level 5 on. Le RU's lamps are its first beat, and their safety
+(the pit's floor and stairs) is what the walk-off probes above proved: no trap there. La plonge's
+corridor is where the team queues and where the rope drags Ruben's neighbour and the hauled ones
+into the shaft, and the upper floor is the haul's run-out and the queue before the tray: no floor
+trap there either. So the traps are ones that only a jump reaches.
+
+| Trap | Where | What it punishes | Why it is fair |
+|---|---|---|---|
+| La hotte (spikes pointing down) | over the ride, x 43-50: at 2-3 players a hood (rows 3-4 solid) with spikes in row 5 (deadly strip 5.0-5.45), at 4-5 players spikes under the ceiling in row 3 (strip 3.0-3.45) | jumping from the top of the moving stack (to leap for the far rim before the tray gets there, or by reflex) | about two cells over the top of the stack: 1.75 / 0.85 / 1.95 / 1.05 cells between the top's head and the spikes at 2 / 3 / 4 / 5 players (the kill test uses a box 0.1 inside the body); a rider standing still is never touched; a full jump from the top reaches it at every size; « La hotte : pas de saut ! » under it |
+| La hotte, over the far notch (4-5 players only) | x 51-52, row 3 | jumping off the top of the stack at the far side instead of walking off it | the ones above the rim walk off (falls of 0.8 to 2.6); the friend on Ruben's head hops 0.1 up onto the rim (even his full jump keeps his head 0.75 under the spikes) and Ruben steps up from the notch (1.65 under them). At 2-3 players it stops at x 50: there the friend on Ruben's head has to hop onto the rim, and a full jump would reach a row-5 hood |
+| The plonge's lintel (spikes pointing down) | x 24, row 11: under the corridor's ceiling, over its first cell | a jump from a standstill at the corridor's mouth or under its first cell (hopping in, hopping over a friend there) | a body standing there has 2.1 of room under the ceiling, its head 1.65 under the spikes; a jump taken 2 cells before the mouth only bonks the lintel's face and drops in under it, and a running jump from the mouth gets under it before it rises that high: it bites only a jump taken right under it |
+
+Placement notes:
+
+- At 2-3 players the hood's spikes are in row 5 (the 3-player top's head 0.85 under them, the
+  2-player top's 1.75): one row higher would leave the 2-player top's jump short of it. At 4-5 they
+  are in row 3, under the ceiling: the 5-player top's head is 1.05 under them; one row lower would
+  touch a stack of five.
+- The hood starts at x 43: the stack is built at x 41-42 (the fifth one jumps from the floor at x
+  40-41, apex 3.0, top of the body 4.2) and the tray leaves before it gets there.
+- A ceiling saw over the far notch (a « ventilo ») was tried instead of the hood's extension and
+  dropped: at 2 players the friend on Ruben's head must hop up onto the rim right under it (a forced
+  precise hop), and at 5 players the top's head was 0.55 under it.
+- The lintel is one cell (x 24) and not two: with x 24-25, the shortcut "a tower in the well" (the
+  friends hop over Ruben in the corridor to get ahead of him) died before its attempt. With x 24
+  Ruben backs off to x 25.95 instead of 25.4 and the friends' hops (taken at x 25.1 or more) clear
+  it; the tower reaches the same heights as before (feet 13.69 / 12.82 / 12.82 / 11.89).
+- Drags under the lintel (scratch probe `lintel.mts`): the plonge queue shifted 1 to 6 cells to
+  the left, Ruben's neighbour and the others idle while Ruben rides (or walking as in the
+  solution), then the hauls, then 30 s idle, at 2-5 players: no death, and no body under the lintel
+  ever higher than standing (head 13.10). With the neighbour idling 5-6 cells back the lift waits
+  at the rope's stop past the bots' 12 s (the documented « Lâche, il t'attend ! »), not a death.
+- The lamps' arrivals wait on the far floor at x 20.8-24.4 at 5 players, the last one under the
+  lintel: standing, safe.
+
+Deadly moments: 3 (the fryer, the hood, the lintel).
+
+Bot times: 22.6 / 33.0 / 38.0 / 47.4 s at 2 / 3 / 4 / 5 players (were 22.6 / 33.0 / 38.1 / 47.4).
+The bots' dismount changed: the ones above the rim walk off the stack (`drop`, no jump) instead of
+the walk's automatic jump over the drop, which the hood over the far notch kills at 4-5 players.
+
+New shortcuts (both fail by death in their ATTEMPT phase at 2, 3, 4 and 5 players): "a jump off the
+moving tray" (the top dies in the hood's spikes at x 44.5-45.1) and "a jump into the plonge"
+(Ruben dies in the lintel's spikes at x 24.2-25.1). The older shortcuts still fail at their attempt
+("a tower in the well" with Ruben backing off to x 25.95, above), and the three recoveries finish.

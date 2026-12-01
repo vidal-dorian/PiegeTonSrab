@@ -88,6 +88,16 @@ const UNDER_H = 25.15;
 const UNDER_R = 15.4;
 const Q_X = 12.4;
 const ROOM_END = 14.35;
+/**
+ * Traps (2026-12-01). The footbridge's spike x (x 8, top 5): the one jumping it takes off at
+ * SPIKE_R (clear of it by 0.4, and of the cage's bar u by 0.5: no bonk) and lands at SPIKE_L
+ * (clear by 0.4); the ones across wait from SPIKE_WAIT leftwards, leaving the landing free. The spiked back wall y (x 30, rows 5-6, its points at x
+ * 30.55) is why a tower on L1 stands at TOWER_X, not against the wall.
+ */
+const SPIKE_R = 9.7;
+const SPIKE_L = 7.3;
+const SPIKE_WAIT = 6.4;
+const TOWER_X = 29.9;
 
 function chain(n: number): Role[] {
   return [...friends(n), "R"];
@@ -264,8 +274,70 @@ function inversion(n: number): Phase[] {
  * footbridge to the door; everyone through the door.
  */
 function reserve(n: number): Phase[] {
+  return [...reserveToHit(n), ...overTheSpike(n), { name: "4. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 }];
+}
+
+/** Beat 4 up to the last hit: the line along the reading room, the key, the hit that drops F0 onto the footbridge. */
+function reserveToHit(n: number): Phase[] {
+  return [...reserveLineUp(n), ...reserveKey(), reserveHit(n)];
+}
+
+/** Who hits the réserve's switch r: Ruben at 2 players, F1 from 3. */
+const reserveHitter = (n: number): Role => (n === 2 ? "R" : "F1");
+
+/** Beat 4, the last hit: the hitter hits r (A), the key's shelf goes and F0 drops onto the footbridge. */
+function reserveHit(n: number): Phase {
+  const hitter = reserveHitter(n);
+  return {
+    name: `4. ${hitter} hits r (A): the key's shelf goes, F0 drops onto the footbridge`,
+    do: { [hitter]: hop() },
+    until: cond.all(active("A"), cond.standsAbove("F0", 5), (w) => feetOf(w, "F0") > 4.5),
+    timeout: 4,
+  };
+}
+
+/** Beat 4, the key: F0 hops onto the key's shelf (B), jumps for the key and lands back on its middle. */
+function reserveKey(): Phase[] {
+  return [
+    { name: "4. F0 hops onto the key's shelf", do: { F0: seq(jumpTo(Q_X), walk(Q_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 4), cond.near("F0", Q_X, 0.15)), timeout: 4 },
+    { name: "4. F0 jumps for the key", do: { F0: hop() }, until: cond.keyTaken, timeout: 3 },
+    { name: "4. F0 lands back on the key's shelf", do: {}, until: cond.standsAbove("F0", 4), timeout: 3 },
+  ];
+}
+
+/**
+ * Beat 4, the footbridge's spike (x 8): the team lines up right of it, F0 in front, and jumps it
+ * one at a time in chain order; the ones across step left to leave the landing free, the next one
+ * steps up once the jumper has left. Neighbours stay within 3.3 of each other: nobody is dragged.
+ */
+function overTheSpike(n: number): Phase[] {
   const c = chain(n);
-  const hitter: Role = n === 2 ? "R" : "F1";
+  const stage = (k: number, first: number) => SPIKE_R + 0.9 * (k - first);
+  const across = (k: number, crossed: number) => SPIKE_WAIT - 0.9 * (crossed - 1 - k);
+  const line: Phase["do"] = {};
+  c.forEach((r, k) => (line[r] = walk(stage(k, 0), { ...never, tol: 0.1 })));
+  const phases: Phase[] = [
+    { name: "4. the team lines up on the footbridge, right of its spike, F0 in front", do: line, until: cond.all(...c.map((r, k) => cond.near(r, stage(k, 0), 0.15))), timeout: 10 },
+  ];
+  c.forEach((r, k) => {
+    const d: Phase["do"] = { [r]: seq(walk(SPIKE_R, { ...never, tol: 0.08 }), jumpTo(SPIKE_L), walk(SPIKE_WAIT, { ...never, tol: 0.1 })) };
+    for (let j = 0; j < k; j++) d[c[j]!] = walk(across(j, k + 1), { ...never, tol: 0.1 });
+    // The ones behind step up once the jumper has left the take-off spot.
+    for (let i = k + 1; i < n; i++) d[c[i]!] = when((w) => body(w, r).cx < SPIKE_R - 0.6, walk(stage(i, k + 1), { ...never, tol: 0.1 }));
+    phases.push({
+      name: `4. ${r} jumps the footbridge's spike`,
+      do: d,
+      until: cond.all(cond.near(r, SPIKE_WAIT, 0.15), ...c.slice(0, k).map((q, j) => cond.near(q, across(j, k + 1), 0.2)), ...c.slice(k + 1).map((q, i) => cond.near(q, stage(k + 1 + i, k + 1), 0.25))),
+      timeout: 6,
+    });
+  });
+  return phases;
+}
+
+/** Beat 4: everyone along the reading room, F0 by the key's shelf, the hitter under r. */
+function reserveLineUp(n: number): Phase[] {
+  const c = chain(n);
+  const hitter = reserveHitter(n);
   const line: Phase["do"] = { F0: walk(ROOM_END, never), [hitter]: walk(UNDER_R, never) };
   const others = c.filter((r) => r !== "F0" && r !== hitter);
   others.forEach((r, k) => (line[r] = walk(UNDER_R + 0.9 * (k + 1), never)));
@@ -276,16 +348,6 @@ function reserve(n: number): Phase[] {
       until: cond.all(cond.near("F0", ROOM_END, 0.15), cond.near(hitter, UNDER_R, 0.2), ...others.map((r, k) => cond.near(r, UNDER_R + 0.9 * (k + 1), 0.3))),
       timeout: 15,
     },
-    { name: "4. F0 hops onto the key's shelf", do: { F0: seq(jumpTo(Q_X), walk(Q_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 4), cond.near("F0", Q_X, 0.15)), timeout: 4 },
-    { name: "4. F0 jumps for the key", do: { F0: hop() }, until: cond.keyTaken, timeout: 3 },
-    { name: "4. F0 lands back on the key's shelf", do: {}, until: cond.standsAbove("F0", 4), timeout: 3 },
-    {
-      name: `4. ${hitter} hits r (A): the key's shelf goes, F0 drops onto the footbridge`,
-      do: { [hitter]: hop() },
-      until: cond.all(active("A"), cond.standsAbove("F0", 5), (w) => feetOf(w, "F0") > 4.5),
-      timeout: 4,
-    },
-    { name: "4. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 },
   ];
 }
 
@@ -322,7 +384,8 @@ function towerOnL1(n: number): Phase[] {
   const phases: Phase[] = [
     { name: `${base} to the rim's end`, do: { ...behind, [base]: walk(RIM_END, never) }, until: cond.near(base, RIM_END, 0.3), timeout: 15 },
     { name: `${base} jumps onto L1`, do: { ...behind, [base]: jumpTo(L1_X) }, until: cond.all(cond.standsAbove(base, 9), cond.near(base, L1_X, 0.4)), timeout: 4 },
-    { name: `${base} to L1's right end`, do: { ...behind, [base]: walk(30.4, { ...never, tol: 0.1 }) }, until: cond.near(base, 30.4, 0.15), timeout: 3 },
+    // As far right as the spiked back wall lets the tower stand (its riders lean up to 0.1 more): still all under the cap.
+    { name: `${base} to L1's right part, under the cap`, do: { ...behind, [base]: walk(TOWER_X, { ...never, tol: 0.1 }) }, until: cond.near(base, TOWER_X, 0.15), timeout: 3 },
   ];
   for (let i = 1; i < tower.length; i++) {
     const r = tower[i]!;
@@ -480,11 +543,34 @@ export const shortcuts: Record<string, CoopSolution> = {
     ];
   },
 
+  /**
+   * Trap (2026-12-01), beats 2-3: the alcove's front one (Ruben at 2 players) runs out onto L2 at
+   * full speed and keeps holding right after landing, as a careless runner does: past L2's right
+   * end the spiked back wall (x 30, rows 5-6) is waiting. Must fail by death, not by a timeout.
+   */
+  "the runner overshoots L2 into the spiked wall": (n) => {
+    const r = chain(n)[1]!;
+    return [
+      ...sas(n),
+      ...escalier(n),
+      ...intoRoom(),
+      hitForL2(),
+      { name: `ATTEMPT: ${r} runs out of the alcove onto L2 and keeps running right`, do: { [r]: seq(runJump(26.9, 31), hold(1)) }, until: cond.all(cond.standsAbove(r, 7), timer(2.5)), timeout: 4 },
+      // Had the wall not killed him (he stands against it on L2's end, dragging F0 out from under h):
+      { name: "F0 back under h", do: { F0: walk(UNDER_H, { ...never, tol: 0.04 }) }, until: cond.near("F0", UNDER_H, 0.06), timeout: 4 },
+      ...swap(n).slice(2),
+      ...reserve(n),
+    ];
+  },
+
   /** Beat 4 without the cage open: in A (the footbridge there) F0 jumps for the key through its bars, under it and on both sides. */
   "the key through the bars": (n) => {
     const hitter: Role = n === 2 ? "R" : "F1";
     return [
-      ...solution(n).slice(0, -5),
+      ...sas(n),
+      ...escalier(n),
+      ...inversion(n),
+      ...reserveLineUp(n),
       { name: `${hitter} hits r (A): the footbridge is back, the cage shuts`, do: { [hitter]: hop() }, until: active("A"), timeout: 3 },
       {
         name: "ATTEMPT: F0 jumps for the key from the footbridge (A)",
@@ -498,8 +584,25 @@ export const shortcuts: Record<string, CoopSolution> = {
 
   /** Beat 4 without the last hit: F0 takes the key on its shelf (B) and leaps from there for the door, pressing ↓ in the air. The deadly pit is under him. */
   "the door from the key's shelf in one leap": (n) => [
-    ...solution(n).slice(0, -2),
+    ...sas(n),
+    ...escalier(n),
+    ...inversion(n),
+    ...reserveLineUp(n),
+    ...reserveKey(),
     { name: "ATTEMPT: F0 runs off the key's shelf and leaps for the door", do: { F0: seq(walk(13.4, never), leap(2.5)) }, until: cond.inside("F0"), timeout: 5 },
+    { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 },
+  ],
+
+  /**
+   * Trap (2026-12-01), beat 4: after the last hit F0 walks straight along the footbridge to the
+   * door, without jumping its spike (x 8). Must fail by death.
+   */
+  "the footbridge walked without jumping its spike": (n) => [
+    ...sas(n),
+    ...escalier(n),
+    ...inversion(n),
+    ...reserveToHit(n),
+    { name: "ATTEMPT: F0 walks along the footbridge to the door, over the spike", do: { F0: walk(3, never) }, until: cond.near("F0", 3, 0.3), timeout: 4 },
     { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 },
   ],
 };

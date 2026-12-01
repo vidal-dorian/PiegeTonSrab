@@ -889,3 +889,120 @@ describe("a key held while the level screen starts over (keepHeldKeys)", () => {
     expect(heldOf(io, "p1")).toBe(0);
   });
 });
+
+describe("a player who reloads the page takes their seat back (browser key or pseudo)", () => {
+  const KEY_A = "keyAlice123";
+  const KEY_B = "keyBob45678";
+  /** A level running with keys: Léo (host), Alice (Ruben) and Bob. */
+  function keyed() {
+    const io = new FakeIO();
+    const s = new CoopSession(io, "ABCD", [sandboxLevel]);
+    expect(s.addPlayer("p0", "Léo", COOP_PROTOCOL_VERSION, "keyLeo12345")).toBeNull();
+    expect(s.addPlayer("p1", "Alice", COOP_PROTOCOL_VERSION, KEY_A)).toBeNull();
+    expect(s.addPlayer("p2", "Bob", COOP_PROTOCOL_VERSION, KEY_B)).toBeNull();
+    s.handle("p1", { type: "coopRuben", playerId: "p1" });
+    const takeovers: Array<[string, string]> = [];
+    s.onTakeover = (from, to) => takeovers.push([from, to]);
+    s.handle("p0", { type: "coopPlay", index: 0 });
+    io.advance(COOP_LEVEL_LEAD_MS);
+    const r = { io, s, ids: ["p0", "p1", "p2"] };
+    beat(r, r.ids, 500);
+    return { ...r, takeovers };
+  }
+
+  it("a dropped player coming back with the same key gets the same seat and role, and the level resumes at once", () => {
+    const r = keyed();
+    const { io, s } = r;
+    const seat = seatOf(io, "p1");
+    s.setConnected("p1", false);
+    expect(io.last("coopPause")).toMatchObject({ waitingFor: "p1" });
+    beat(r, ["p0", "p2"], 2000);
+    expect(s.addPlayer("p1b", "Alice", COOP_PROTOCOL_VERSION, KEY_A)).toBeNull();
+    expect(r.takeovers).toEqual([["p1", "p1b"]]);
+    expect(io.last("coopPause")).toMatchObject({ waitingFor: null });
+    const level = io.last("coopLevel")!;
+    expect(level.seats[seat]).toMatchObject({ id: "p1b", name: "Alice", isRuben: true });
+    expect(level.seats.some((x) => x.id === "p1")).toBe(false);
+    // The returning player got the level and a snapshot of their own.
+    expect(io.last("coopLevel", "p1b")!.seats[seat]!.id).toBe("p1b");
+    const lobby = io.last("coopLobby")!.lobby;
+    expect(lobby.players.map((p) => p.id).sort()).toEqual(["p0", "p1b", "p2"]);
+    expect(lobby.rubenId).toBe("p1b");
+    expect(lobby.players.find((p) => p.id === "p1b")).toMatchObject({ connected: true, waiting: false });
+    // The world goes on, and the new connection's inputs drive Alice's body.
+    const frozen = lastWorld(io).tick;
+    beat(r, ["p0", "p1b", "p2"], COOP_LEVEL_LEAD_MS + 500);
+    expect(lastWorld(io).tick).toBeGreaterThan(frozen + 50);
+    s.handle("p1b", { type: "coopIn", e: epochOf(io), k: [[tickNow(io) + 1, BIT_RIGHT]] });
+    beat(r, ["p0", "p1b", "p2"], 300);
+    expect(heldOf(io, "p1b") & BIT_RIGHT).toBeTruthy();
+    // The old connection names nobody any more: its late inputs and its drop do nothing.
+    expect(s.hasPlayer("p1")).toBe(false);
+    s.setConnected("p1", false);
+    s.removePlayer("p1");
+    expect(io.last("coopPause")).toMatchObject({ waitingFor: null });
+    expect(io.last("coopLevel")!.seats).toHaveLength(3);
+  });
+
+  it("a reload seen before the old connection is detected dead: the key takes the seat over, and everyone gets the renamed seats", () => {
+    const r = keyed();
+    const { io, s } = r;
+    const epoch = epochOf(io);
+    expect(s.addPlayer("p2b", "Bob", COOP_PROTOCOL_VERSION, KEY_B)).toBeNull();
+    expect(r.takeovers).toEqual([["p2", "p2b"]]);
+    expect(io.last("coopLevel")!.seats.map((x) => x.id)).toContain("p2b");
+    expect(io.last("coopLevel")!.seats.map((x) => x.id)).not.toContain("p2");
+    expect(epochOf(io)).toBe(epoch + 1);
+    expect(io.last("coopLobby")!.lobby.players).toHaveLength(3);
+  });
+
+  it("from another device, the pseudo of a dropped player takes the seat back; a pseudo never takes a connected player's", () => {
+    const r = keyed();
+    const { io, s } = r;
+    // Bob is still connected: a newcomer named Bob is a new player waiting for the next level.
+    expect(s.addPlayer("x", "bob", COOP_PROTOCOL_VERSION, "otherDevice1")).toBeNull();
+    expect(r.takeovers).toEqual([]);
+    expect(io.last("coopLobby")!.lobby.players.find((p) => p.id === "x")!.waiting).toBe(true);
+    s.removePlayer("x");
+    // The host drops (the role goes to a connected player, as for any drop); a phone named
+    // "Léo" takes his seat back.
+    s.setConnected("p0", false);
+    const host = io.last("coopLobby")!.lobby.hostId;
+    expect(host).not.toBe("p0");
+    expect(s.addPlayer("phone", "Léo", COOP_PROTOCOL_VERSION)).toBeNull();
+    expect(r.takeovers).toEqual([["p0", "phone"]]);
+    expect(io.last("coopLobby")!.lobby.hostId).toBe(host);
+    expect(io.last("coopPause")).toMatchObject({ waitingFor: null });
+    expect(io.last("coopLevel")!.seats[0]!.id).toBe("phone");
+  });
+
+  it("in the lobby a second tab of the same browser is a new player; a dropped player's key takes their place back", () => {
+    const io = new FakeIO();
+    const s = new CoopSession(io, "ABCD", [sandboxLevel]);
+    const takeovers: string[] = [];
+    s.onTakeover = (from) => takeovers.push(from);
+    expect(s.addPlayer("p0", "Léo", COOP_PROTOCOL_VERSION, KEY_A)).toBeNull();
+    s.handle("p0", { type: "coopRuben", playerId: "p0" });
+    expect(s.addPlayer("tab2", "Léo 2", COOP_PROTOCOL_VERSION, KEY_A)).toBeNull();
+    expect(takeovers).toEqual([]);
+    expect(io.last("coopLobby")!.lobby.players).toHaveLength(2);
+    s.removePlayer("tab2");
+    s.setConnected("p0", false);
+    expect(s.addPlayer("p0b", "Léo", COOP_PROTOCOL_VERSION, KEY_A)).toBeNull();
+    expect(takeovers).toEqual(["p0"]);
+    const lobby = io.last("coopLobby")!.lobby;
+    expect(lobby).toMatchObject({ hostId: "p0b", rubenId: "p0b" });
+    expect(lobby.players.map((p) => p.id)).toEqual(["p0b"]);
+  });
+
+  it("a player who reloads on the end-of-level card gets the card again, with their new id in it", () => {
+    const r = keyed();
+    const { io, s } = r;
+    clearLevel(s);
+    s.setConnected("p2", false);
+    expect(s.addPlayer("p2b", "Bob", COOP_PROTOCOL_VERSION, KEY_B)).toBeNull();
+    const card = io.last("coopCleared", "p2b")!;
+    expect(card.seats.map((x) => x.id)).toContain("p2b");
+    expect(card.seats.map((x) => x.id)).not.toContain("p2");
+  });
+});

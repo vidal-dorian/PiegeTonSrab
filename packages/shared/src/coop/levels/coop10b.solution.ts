@@ -26,6 +26,10 @@ function mayJump(x: number, feet: number): boolean {
   return x < 12.95 || feet < 9.5;
 }
 
+/** Steps of jump held for a hop on the desk: rises about 2.1, clear of the lamp's spikes (a full jump rises 3). */
+const DESK_HOP = 15;
+const feetOf = (b: { y: number; height: number }) => b.y + b.height;
+
 /**
  * Walk to a target that can move (`at` is read every step), jumping over a body or a step in the
  * low rooms only (never in the 1-high crawl over pan r or in the mouth, under the switch).
@@ -52,7 +56,9 @@ function go(at: (w: CoopWorld) => number, tol = 0.15): Goal {
       stuck = Math.abs(b.vx) < 0.5 ? stuck + 1 : 0;
       if (stuck >= 8) {
         stuck = 0;
-        held = 50;
+        // On the desk a low hop (about 2.1 high): the step is 1 high and the jury's lamp hangs its
+        // spikes 3.55 over the desk (a full jump meets them). In the start room a full one.
+        held = feetOf(b) < 9.5 ? DESK_HOP : 50;
         bits |= BIT_JUMP | BIT_JUMP_PRESS;
       }
       return bits;
@@ -379,7 +385,67 @@ export const shortcuts: Record<string, CoopSolution> = {
       ...hisse(n),
     ];
   },
+
+  // The traps (2026-12-01): careless moves that must fail by a death (the checker's output reads
+  // « ... died (hazard) » in the ATTEMPT phase).
+
+  /**
+   * The pillar's top (x 23, top 8): Ruben, thrown, steers right instead of left. At the top of his
+   * flight his feet clear the pillar's top by 0.1, he drifts onto it and its spikes kill him.
+   */
+  "Ruben steers right at the top of his flight": (n) => {
+    const nb = line(n)[1]!;
+    const c = catapulte(n);
+    const k = c.findIndex((p) => p.name.startsWith("3. « Vas-y"));
+    return [
+      ...pousse(n),
+      ...traverse(n),
+      ...c.slice(0, k),
+      { name: `ATTEMPT: « Vas-y ! »: ${nb} jumps into the switch, Ruben flies and steers right`, do: { [nb]: jumpUp(), R: seq(fly(23.8, 13), hold(1)) }, until: onDesk("R"), timeout: 4 },
+      ...c.slice(k + 1),
+      ...hisse(n),
+    ];
+  },
+
+  /**
+   * The jury's lamp (spikes under it over x 10-14, strip 5-5.45): on the way to the door Ruben takes
+   * the step with a full jump instead of a hop; his head meets the spikes.
+   */
+  "a full jump onto the step under the jury's lamp": (n) => {
+    const h = hisse(n);
+    // First the team closes up on the desk behind Ruben, in chain order; then they follow him (a
+    // taut link behind him would hold his jump back and down).
+    const close: Phase["do"] = { R: go(() => 16.0, 0.15) };
+    const attempt: Phase["do"] = { R: leapLeft(14.6) };
+    line(n).slice(1).forEach((r, k) => {
+      close[r] = go(() => 17.0 + 0.9 * k, 0.2);
+      attempt[r] = go(() => 15.6 + 0.9 * k, 0.2);
+    });
+    return [
+      ...pousse(n),
+      ...traverse(n),
+      ...catapulte(n),
+      ...h.slice(0, -1),
+      { name: "the team closes up on the desk behind Ruben", do: close, until: cond.all(cond.near("R", 16.0, 0.2), ...line(n).slice(1).map((r, k) => cond.near(r, 17.0 + 0.9 * k, 0.3))), timeout: 8 },
+      { name: "ATTEMPT: Ruben runs left on the desk and takes the step with a full jump, the others behind him", do: attempt, until: (w) => body(w, "R").cx < 10.95 && body(w, "R").grounded, timeout: 4 },
+      ...h.slice(-1),
+    ];
+  },
 };
+
+/** Run left and, once the centre is at or left of x, a full jump (still running left); never ends by itself. */
+function leapLeft(x: number): Goal {
+  let t0 = -1;
+  return {
+    label: `run left and leap at ${x}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (t0 < 0 && b.cx <= x && b.grounded) t0 = c.t;
+      const k = t0 < 0 ? -1 : c.t - t0;
+      return BIT_LEFT | (k === 0 ? BIT_JUMP | BIT_JUMP_PRESS : k > 0 && k < 50 ? BIT_JUMP : 0);
+    },
+  };
+}
 
 // --- Recoveries: a mistake, then the way back, played to the end ---------------------------
 

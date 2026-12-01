@@ -1106,10 +1106,8 @@ Wave A (2026-11-28; two lanes from `5bfc5e9`, each through a skeptic, then integ
 - Bot times (2 / 3 / 4 / 5 players) unchanged: coop01 25.4 / 26.0 / 27.2 / 28.4 s, coop02 14.5 / 25.6 / 30.7 /
   35.9 s, coop03 16.2 / 17.9 / 19.2 / 21.9 s, coop04 20.9 / 22.8 / 24.1 / 26.8 s, coop05 15.7 / 17.5 / 20.2 /
   23.5 s.
-- Open: the wall bob (above); co-op rooms do not use main's comeback key yet (a reloaded player waits for the
-  30 s window, see "Main merged"); race spikes in co-op levels are drawn with main's taller teeth but still
-  kill at 0.45 of the cell, so a body sinks into the teeth before it dies (cosmetic); the 1 random-play step
-  past 5.5 in coop02 (pre-existing).
+- Open: the wall bob (above); the 1 random-play step past 5.5 in coop02 (pre-existing). Closed on 2026-12-01
+  (see « Co-op comeback and spike art »): the comeback key in co-op rooms, the race spikes' taller teeth.
 
 M5 wave C (2026-11-28; three lanes from `bc2eacf`, each designed, criticised, fixed and put through
 a skeptic, then integrated on `worktree-wf_dc380978-85a-15`):
@@ -1682,7 +1680,61 @@ Status at the end of M4 (2026-11-26):
   setting (see "Réactivité setting" above).
 - Next: M5 (levels 6 to 10c, polish, docs, final review), when Dorian asks.
 
+Co-op comeback and spike art (2026-12-01):
+
+- A player who reloads the page (or comes back from another device) takes their seat back at once instead
+  of waiting out the 30 s window: `CoopSession.addPlayer` takes the browser key the client already sent
+  (`pts.playerKey`) and finds the returning player as the race does (`returningPlayer`: a disconnected player
+  with that key, else the only disconnected player with that pseudo, else, outside the lobby, a player still
+  seen connected with that key, a reload whose old connection is not detected dead yet; in the lobby a second
+  tab of one browser stays a new player). `takeOver` renames the id everywhere the session keeps it (players,
+  host, Ruben, the pause, seats, the intro cast, the last end card), drops the old connection's keys and
+  reconnects the player: a level paused for them resumes (a new epoch, everyone gets the renamed seats); one
+  that was not paused moves its clock too, for the same reason. `CoopRoom` mirrors `GameRoom`: `onTakeover`
+  closes the old connection (TAKEN_OVER_CODE, the client already shows its message) and cancels its
+  reconnection, `onDrop` ignores a connection that names nobody, `maxClients` is 10 (headroom for a
+  comeback while the old seat is held). No protocol change. Unchanged: the host role a drop handed to
+  someone else stays with them; a player removed after the 30 s window comes back as a new player (waiting
+  for the next level), unlike the race, which keeps in-game players for good.
+- Tests: `coopSession.test.ts`, « a player who reloads the page takes their seat back » (5: key during a
+  pause, a reload before the drop is seen, pseudo from another device and never over a connected player,
+  the lobby's second tab, the end card). Checked end to end on the real server with two `@colyseus/sdk`
+  clients: the cut connection's seat is taken back 1 s later, the level resumes with the renamed seat.
+- Race spikes `^` in co-op levels are drawn with teeth only as tall as their deadly strip
+  (`ObjectViews(scene, { coopSpikesDepth: COOP_RACE_SPIKES_DEPTH })`, a thin plate under them): a body no
+  longer sinks into the teeth before dying. The race scenes keep main's art. Checked on a screenshot of
+  coop09 (`?coopLocal=2&level=coop09`).
+
+Traps from level 5 on (2026-12-01, asked by Dorian: « des pièges pour rendre plus difficile la progression »):
+
+- Only the existing hazards (`^`, `spikes` with a direction, `~`), no engine change. Each level's sheet has
+  a « Traps (2026-12-01) » section (where, what it punishes, why it is fair) and a new shortcut per trap
+  that must fail by death. Never in a first beat, a queue, a parking spot or an idle team's slide.
+- coop05: a fakir mat on the mezzanine under a spiked pull-up bar (a medium hop only). coop06: spikes
+  under a hood over the tray ride, under the plonge corridor's lintel. coop07: spikes on L2's back
+  wall, a spike on the footbridge. coop08: the cage grille moves to x 38, a deadly pit behind it (walled
+  off until the pair), ceiling spikes over the stack. coop09: a spike at the ledge's foot (covered by the
+  pushed PC tower), a spike bed under the staircase (a missed countdown now kills, it used to be a
+  recovery), ceiling spikes over the fragile bridge. coop10a: rebar over the footbridge's near cell (one
+  trap only: every floor there is used). coop10b: spikes on the pillar's top, the jury's lamp before the
+  door (a short hop only). coop10c: roof spikes over the bridge, a tunnel spike under a notch, a doorstep
+  spike.
+- Deadly moments now: coop05 3, coop06 3, coop07 4, coop08 2, coop09 3 + the wall, coop10a 2, coop10b 2,
+  coop10c 3. Bot times (2/3/4/5): coop05 16.4 / 18.1 / 19.7 / 23.4; coop06 22.6 / 33.0 / 38.0 / 47.4;
+  coop07 13.5 / 17.2 / 20.5 / 24.2; coop08 11.8 / 14.1 / 16.3 / 18.6; coop09 and coop10a unchanged;
+  coop10b unchanged; coop10c 14.7 / 14.8 / 15.4 / 15.9. coop09's wall margins unchanged.
+- Checked: `check-coop-level --all`, 1045 tests, typecheck. Not played in a browser.
+- Likeliest unfair deaths, to watch in the playtest: coop09's countdown (4 friends within 0.6 s of
+  Ruben at 5 players, a miss is a restart with the wall); coop10b's pillar (a Ruben still holding right
+  when thrown); coop07's back wall; coop05's bar for a player whose taut rope keeps his jump full
+  (an engine rule: a body hanging taut cannot cut its jump); coop08's old ending (walking off Ruben's
+  head to the key) now kills. coop10a could take a saw over the trou de mémoire if
+  `coop10aMontee.test.ts` let F0 go in with a short hop.
+
 ## Open questions for Dorian
+
+- Traps from level 5 on: playtest them (see « Traps from level 5 on »). Keep, soften or remove each one;
+  the deadly-moment limit went from 3 to about 5 per level for them.
 
 - Rope v2: try the pulley (`?coopLocal=2&level=sandbox&spawn=61&noruben`) and the give. Should a link
   stretched between two players standing still come back (see "Rope v2 review fixes": who gives)? Is 20 % the right amount,

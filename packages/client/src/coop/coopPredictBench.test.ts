@@ -902,7 +902,7 @@ describe("co-op prediction bench (step B, the screen's PredictedPlay end to end)
     results.push(`riding (p1 on p2): corrections p95 ${fmt(p95(corr))}, max ${fmt(Math.max(...corr))}; rider drawn off its carrier by at most ${fmt(worst)}`);
   });
 
-  it("replays 20 steps of a 5-player level in under 2 ms (median)", () => {
+  it("replays 20 steps of a 5-player level in under 2 ms (median)", async () => {
     const line: string[] = [];
     for (const def of COOP_LEVELS) {
       const players = Array.from({ length: 5 }, (_, i) => ({ name: `p${i}`, isRuben: i === 4 }));
@@ -927,9 +927,16 @@ describe("co-op prediction bench (step B, the screen's PredictedPlay end to end)
         }
         return quantile(times.slice(10), 0.5);
       };
-      // A loaded machine (the other test files run meanwhile) gets a second chance.
+      // The other test files run meanwhile: on a loaded CI runner one measurement can come out at
+      // twice the code's cost (coop07 at 2.006 ms and coop09 at 2.11 ms on GitHub Actions, the same
+      // code measuring 0.98 ms on a quieter run). Up to 5 measurements, a quarter of a second apart
+      // so the load can move, keep the best: the budget is unchanged, and a replay that really got
+      // twice slower still fails every one of them.
       let median = measure();
-      if (median >= 2) median = Math.min(median, measure());
+      for (let attempt = 1; attempt < 5 && median >= 2; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        median = Math.min(median, measure());
+      }
       expect(median, def.id).toBeLessThan(2);
       line.push(`${def.id} ${median.toFixed(2)} ms`);
     }

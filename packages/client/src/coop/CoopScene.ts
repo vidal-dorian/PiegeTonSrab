@@ -18,6 +18,7 @@ import {
   BIT_RESTART,
   COOP,
   addClear,
+  COOP_RACE_SPIKES_DEPTH,
   COOP_DT,
   COOP_HZ,
   COOP_LEVELS,
@@ -454,7 +455,7 @@ export class CoopScene extends Phaser.Scene {
     }
 
     drawLevel(this, drawableTerrain(this.level), { startPad: false, singleTextureSigns: true });
-    this.objects = new ObjectViews(this);
+    this.objects = new ObjectViews(this, { coopSpikesDepth: COOP_RACE_SPIKES_DEPTH });
     this.objects.sync(this.level.objects);
     this.things = new ThingViews(this, this.level);
     this.stains = new Stains(this);

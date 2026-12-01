@@ -20,7 +20,10 @@ Ruben's 2 (pan `cap`): the friends crowding onto it behind him never tie it whil
 on the project. 3) « Ça vole haut, votre
 projet ? »: the jury's heavy question falls onto a seesaw and throws Ruben onto the jury's desk; he
 hauls the others up. The question is a guided bar: 1.5 s after it dropped it is back on its shelf
-and the switch re-armed, so a miss is a retry, never a restart. Nothing kills in this level.
+and the switch re-armed, so a miss is a retry, never a restart. Nothing killed in this level until
+2026-12-01; since then two traps in the desk room (see "Traps (2026-12-01)"): spikes on the
+pillar's top punish Ruben steering the wrong way, the jury's lamp punishes a full jump at the step
+before the door.
 
 ## Map
 
@@ -30,13 +33,13 @@ and the switch re-armed, so a miss is a retry, never a restart. Nothing kills in
           11111111112222222
 012345678901234567890123456
 ###########################   0
-########................###   1
-########................###   2
-########................###   3
-########................###   4
-########................###   5
+###############.........###   1
+###############.........###   2
+###############.........###   3
+###############.........###   4
+########..vvvvv.........###   5
 ########................###   6
-########.D..............###   7
+########.D.............^###   7
 ########.D.##.......K..#c##   8
 ###########..#########.#h##   9
 #.......p....#########.#.##  10
@@ -71,13 +74,18 @@ and the switch re-armed, so a miss is a retry, never a restart. Nothing kills in
 | `c` | crate, the question | x 24, row 8, on `h`, in a closed niche (the pillar's top x 23 row 8, wall over it) | need 6, weight 10, `rack` (after 1.5 s) |
 | — | the jury's desk | x 8-21, top 9; the room over it rows 1-8, x 8-23; a 1-high step at x 11-12 (top 8, the lid of the project's column) | |
 | `K` | key | x 20, row 8 | |
+| `^` | floor spikes (trap) | x 23, row 7: on the pillar's top (top 8), the 1-wide ledge right of Ruben's shaft | not solid, kill in the bottom 0.45 of the cell |
+| — | the jury's lamp (trap) | x 8-14, rows 1-4: a block hung from the desk room's ceiling over the step | solid |
+| `v` | spikes under the lamp (trap) | x 10-14, row 5 | `spikes`, dir down: strip 5-5.45 (3.55 over the desk, 2.55 over the step) |
 | `D` | door | x 9, rows 7-8 | |
 
 Signs (French): over the start room « Question 1 : » « il pèse combien, votre projet ? », under its
 floor « Ruben pousse comme deux » and, beside pan r's pit, « Question 2 : » « et Ruben, il passe
 comment ? » « Ruben pèse autant que le projet » « Dans le tunnel : Ruben devant », and under pan r's
 pit « Tombés avec Ruben ? / Grimpez sur sa tête ! »; in the jury's
-room « Question 3 : ça vole haut ? » and « Raté ? Le jury repose la question. »; under the crawl, right of the pit, « Au bout : saute dans le bloc /
+room « Question 3 : ça vole haut ? » (moved right of the lamp on 2026-12-01) and « Raté ? Le jury
+repose la question. », on the lamp « Lampe du jury : / pas de grand saut ! » and over the pillar's top
+« À droite ? Ça pique ! »; under the crawl, right of the pit, « Au bout : saute dans le bloc /
 quand Ruben dit « Vas-y ! » / puis ne bouge plus » and « Ruben : pas de saut, tiens ← ». The pans
 are drawn without the beam and ropes of La Salle's pulley (they are set in floors, under ceilings):
 each shows its weight counter (pan r's reads « 2 max » when it carries more than it counts).
@@ -137,7 +145,7 @@ a friend who crossed first hops back over Ruben.
 - A friend alone on pan r weighs 1 against the project's 2: the bridge holds him. So a friend can
   cross before Ruben (see recoveries).
 
-### 3. « Ça vole haut, votre projet ? » (x 21-24, no death)
+### 3. « Ça vole haut, votre projet ? » (x 21-24; since 2026-12-01 the spikes on the pillar's top)
 
 Ruben walks out of the mouth and steps down 0.45 onto pad A; the pillar stops him over it. He cannot
 walk back (a 0.65 step up into a 1-high mouth). His neighbour takes the mouth, under the switch.
@@ -167,7 +175,7 @@ desk by the key and takes it.
   question dropped and came back for ever (random play, 2 of 1120 runs).
 - Raised, pad A is 0.25 under the mouth's floor: the friends walk onto it from the mouth.
 
-### 4. The haul and the door
+### 4. The haul and the door (since 2026-12-01 under the jury's lamp)
 
 Ruben walks left on the desk and hauls his neighbour out of the mouth and up the shaft, then the two
 of them the next one, ..., F0 last; everyone through the door at the desk's far end. The desk behind
@@ -245,6 +253,11 @@ Closed (each is an ATTEMPT in `coop10b.solution.ts`, failing at 2-5 players):
   mouth's floor, a 1-high mouth); a hop in the mouth only rises into the switch (which now drops a
   question that comes back: the tower still never forms).
 - « a coyote jump from the mouth to the desk »: apex 10, the desk at 9.
+- « Ruben steers right at the top of his flight » (trap, 2026-12-01): he lands on the pillar's top
+  and dies on its spikes (22.7, 7.5).
+- « a full jump onto the step under the jury's lamp » (trap, 2026-12-01): the team closed up behind
+  him, Ruben runs left and takes the step with a full jump; his head meets the lamp's spikes (12.6,
+  5.8).
 
 Checked with the wave D2b changes (no new ATTEMPT needed): the project's column has a solid lid (the
 step on the desk), so the risen project or a stack on the floor between the pans reaches nothing new
@@ -329,8 +342,49 @@ Accepted:
 
 ## Deadly moments
 
-None: no spikes, saws or deadly pits. The pit under pan r is 3.5 deep with the pan on its stop; the
-shafts end on the seesaw.
+Two since 2026-12-01 (none before), both in the desk room: the spikes on the pillar's top (Ruben, or
+a friend thrown by the question, steering right at the top of the flight) and the spikes under the
+jury's lamp (a full jump at the step before the door). Beats 1 and 2 still kill nothing: no saw, no
+deadly pit; the pit under pan r is 3.5 deep with the pan on its stop; the shafts end on the seesaw.
+
+## Traps (2026-12-01)
+
+Dorian asked for traps on every level from 5 on. Beats 1 and 2 (the project, the balance, the
+crawl, pan r's pit) are packed with recoveries that drop Ruben and friends into pits and haul them
+out, and the crawl is 1-2 high (a 1-cell spike there cannot be jumped: the head bonks after 1.1 of
+rise), so both traps are in the desk room, the level's last part. Proof scripts: `traps/` in the
+session scratchpad (`lampwin.mts`, `lampmargin.mts`, `idle.mts`, `all.mts`).
+
+| Trap | Where | What it punishes | Why it is fair |
+|---|---|---|---|
+| Spikes on the pillar's top (`^`) | (23, 7): the 1-wide ledge (top 8) between Ruben's shaft and the right wall | Ruben (or a friend thrown by the question) steering → at the top of the flight: his feet clear the pillar's top by 0.1, he drifts onto it and dies. Before, he only landed there. The sign under the seesaw already says « tiens ← » | not steering, he flies straight up against the pillar and passes it 0.14 clear (the « miss » recovery), steering ← (the plan) 0.32 clear; the rope to the mouth pulls left; visible from pad A, sign « À droite ? Ça pique ! » over it |
+| The jury's lamp (`v` under a hung block) | spikes x 10-14 row 5 (strip 5-5.45), under a block x 8-14 rows 1-4, over the step (x 11-12, top 8) on the way to the door | a full jump at the step: from the desk a jump held 0.3 s or more (36+ steps) dies, 0.25 s or less (up to 30 steps) climbs the step, at 2 and 5 players, taking off anywhere from x 13.8 to 15.4 (`lampwin.mts`); from the step itself any jump over 1.75 high | walking under it leaves 2.65 (on the step 1.65); the 1-high step needs only a hop (a tap rises 1.0, the bots' 15-step hop 2.1: 0.62 under the strip, `lampmargin.mts`); nobody needs to jump at the door (walk off the step to it); a shove is sideways, never up into it; sign « Lampe du jury : / pas de grand saut ! » on the lamp |
+
+Rules checked:
+
+- Deadly moments: 2 (none before). Bot times unchanged: 11.2 / 14.1 / 15.9 / 17.9 s at 2 / 3 / 4 / 5
+  players; recoveries within 0.1 s of before.
+- Idle safety (`idle.mts`): the solution and every recovery cut at every phase boundary and 0.3 s
+  into every phase, then 30 s idle: 1142 poses at 2-5 players, no death.
+- No queue at a trap: the queue to the door waits on the desk and the step under the lamp, which
+  only kills upwards; the hauls run on the desk at floor height; nobody is parked on the pillar's top.
+- The haul run-out on the desk (9 flat cells) and the flight are unchanged (the lamp is over x 8-14,
+  rows 1-5; the flight peaks at feet 7.9 over x 22).
+
+Bots: `go` (coop10b.solution.ts) hops 15 steps of jump on the desk instead of a full jump (the step
+is 1 high); with the old full hop every size died at the step (« everyone over the step and through
+the door »: Ruben at (12.2, 5.8)). No other change: Ruben never steered right and nobody walks onto
+the pillar's top.
+
+New shortcuts (in `shortcuts`, failing by a death in their ATTEMPT phase at 2-5 players): « Ruben
+steers right at the top of his flight » and « a full jump onto the step under the jury's lamp »
+(above, "Shortcuts").
+
+Concerns: a human Ruben who holds → on pad A (to stay against the pillar) and keeps holding it when
+thrown now dies where he used to land on the ledge; the sign says « tiens ← », and it is the point of
+the trap, but it is the likeliest new death. The lamp is the last thing before the door: a death
+there restarts the whole level. A friend standing on another's head near the step and jumping dies
+too (a 2-tower's top under the lamp).
 
 ## Ruben's active moment
 
