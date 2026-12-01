@@ -540,11 +540,11 @@ const crateOf = (w: CoopWorld) => w.props.crates[0]!;
 const TILL = 42.05;
 
 /** Press left in the row behind the trolley until it is on the till (then stand still). */
-function pushRow(): Goal {
+function pushRow(to = TILL): Goal {
   return {
     label: "push the trolley in the row",
-    step: (c) => (crateOf(c.w).x > TILL ? BIT_LEFT : 0),
-    done: (c) => crateOf(c.w).x <= TILL + 0.01,
+    step: (c) => (crateOf(c.w).x > to ? BIT_LEFT : 0),
+    done: (c) => crateOf(c.w).x <= to + 0.01,
   };
 }
 
@@ -603,7 +603,7 @@ function overTrolley(x: number, jumps = false): Goal {
  * its weight (2) holds the till's floor over fryer B for good. Everyone gets over the trolley onto
  * that floor, Ruben (with the key) to the door, and in.
  */
-function caisse(n: number): Phase[] {
+function caisse(n: number, to = TILL): Phase[] {
   // The two in front push (two friends, or a friend and Ruben: strength 2 at least); the others follow
   // a place apart, without pressing (a row pressing hard enough shoves a friend up onto the next one's head).
   const d: Phase["do"] = {
@@ -613,11 +613,11 @@ function caisse(n: number): Phase[] {
         label: "push or follow the trolley",
         step(c) {
           if (k < 0) k = c.w.bodies.filter((b) => b.cx < c.w.bodies[c.i]!.cx).length;
-          if (k < 2) return pushRow().step(c);
+          if (k < 2) return pushRow(to).step(c);
           const cr = crateOf(c.w);
           return walk(cr.x + cr.w + 0.45 + 0.95 * k, { ...never, tol: 0.1 }).step(c);
         },
-        done: (c) => crateOf(c.w).x <= TILL + 0.01,
+        done: (c) => crateOf(c.w).x <= to + 0.01,
       };
     },
   };
@@ -638,7 +638,7 @@ function caisse(n: number): Phase[] {
   };
   return [
     { name: "7. in a line behind the trolley (off anyone's head)", do: lineUp, timeout: 10 },
-    { name: "7. everyone pushes the trolley in a row, over its floor onto the till", do: d, until: (w) => crateOf(w).x <= TILL + 0.01, timeout: 15 },
+    { name: "7. everyone pushes the trolley in a row, over its floor onto the till", do: d, until: (w) => crateOf(w).x <= to + 0.01, timeout: 15 },
     {
       name: "7. over the trolley onto the till's floor, in a tight line (whoever is in front goes furthest)",
       // In rope order, one after the other (each one once the one before is over): F0 to 36.2, F1 next
@@ -840,6 +840,22 @@ export const shortcuts: Record<string, CoopSolution> = {
     return [...upTo(n, 6), ...descente(n), ...p.slice(0, k), { name: "ATTEMPT: the tray leaves with the last one still on the bell", do: {}, until: (w) => trayOf(w).p > 0.2, timeout: 6 }, ...p.slice(k)];
   },
 
+  /**
+   * Beat 7 with the trolley left short of the till (on the far floor): nothing heavy on the till, no
+   * floor over fryer B; the one in front jumps the trolley and goes for the door: 7 wide, he falls in.
+   */
+  "the trolley short of the till: a jump over its fryer": (n) => [
+    ...upTo(n, 7),
+    ...caisse(n, 44.05).slice(0, 2),
+    {
+      name: "ATTEMPT: the one in front jumps the trolley and runs and jumps for the door",
+      do: { "*": (i) => lazyBy((w) => (w.bodies.every((b) => b.cx >= w.bodies[i]!.cx) ? overTrolleyTo(() => DOOR) : idle())) },
+      until: (w) => w.bodies.some((b, i) => onGround(w, i) && b.cx < 34.6),
+      timeout: 8,
+    },
+    ...caisse(n).slice(1),
+  ],
+
   /** Beat 6 without the tray: a running jump over the fryer from the bell's floor. */
   "a jump over the fryer": (n) => [
     ...upTo(n, 6),
@@ -859,6 +875,22 @@ function backToStart(n: number, name: string): Phase {
 }
 
 export const recoveries: Record<string, CoopSolution> = {
+  /**
+   * Beat 7: the team stops pushing half-way and steps back off the trolley's floor: it goes from
+   * under the trolley, which falls into fryer A and comes back home; they push it again.
+   */
+  "the trolley falls into the fryer, back home, pushed again": (n) => [
+    ...upTo(n, 7),
+    ...caisse(n, 50.0).slice(0, 2),
+    {
+      name: "everyone steps back off the trolley's floor; it goes, the trolley falls in and comes home",
+      do: { "*": (i) => lazyBy((w) => walk(57.6 + 0.95 * w.bodies.filter((b) => b.cx < w.bodies[i]!.cx).length, { ...never, tol: 0.15 })) },
+      until: (w) => crateOf(w).x > 55.5 && crateOf(w).y < 18.5 && w.bodies.every((_, i) => onGround(w, i)),
+      timeout: 20,
+    },
+    ...caisse(n),
+  ],
+
   /**
    * Beat 1: the counter goes under someone. At 2 players Ruben steps off the badge backwards while
    * his friend is out on the counter; from 3 players Ruben walks the tower out and stops in the middle.
