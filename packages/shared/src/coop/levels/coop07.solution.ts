@@ -1,5 +1,11 @@
 /**
- * Bot solution of "La BU" (coop07.ts). WIP.
+ * Bot solution of "La BU" (coop07.ts), the ways round the puzzles that must fail, and the mistakes
+ * that must not soft-lock the level. Map, beats and numbers: docs/coop-levels/coop07.md.
+ *
+ * Roles: R is Ruben, F0..F3 the friends in seat order (the chain is F0-F1-...-R). The light
+ * switches are toggle plates: every arrival flips them, so the bots check a light's state and
+ * press only when it is wrong (a walk onto it from off it, or a hop when standing on it); goals
+ * keep their state, so a phase is never played twice (recoveries build fresh phases).
  */
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import { cond, enter, friends, jumpTo, mount, roleIndex, seq, takeKeyFrom, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
@@ -184,7 +190,7 @@ function accueil(n: number): Phase[] {
       timeout: 6,
     },
   ];
-  // A queue, Ruben first, one shelf at a time: the shelves are 2 wide, and nobody moves on while
+  // A queue, Ruben first, one shelf at a time (d and e are 2 wide, l 1): nobody moves on while
   // the one behind him would be out of the rope's reach.
   const up = [...c].reverse();
   const ladder: Spot[] = [
@@ -198,7 +204,7 @@ function accueil(n: number): Phase[] {
     { x: CORR_IN, feet: 17, jump: true, rise: 0.1 },
     ...Array.from({ length: n - 1 }, (_, k) => ({ x: CORR_IN + 0.95 * (k + 1), feet: 17 })),
   ];
-  phases.push({ name: "1. the queue: two dark shelves and up into the corridor, Ruben first", do: queueClimb(up, ladder), until: cond.all(...up.map((r) => cond.all(cond.standsAbove(r, 17), (w: CoopWorld) => body(w, r).cx > 17.4))), timeout: 25 });
+  phases.push({ name: "1. the queue: three dark shelves and up into the corridor, Ruben first", do: queueClimb(up, ladder), until: cond.all(...up.map((r) => cond.all(cond.standsAbove(r, 17), (w: CoopWorld) => body(w, r).cx > 17.4))), timeout: 25 });
   return phases;
 }
 
@@ -343,11 +349,12 @@ function rayonnages(n: number): Phase[] {
 // --- Beat 3: Les archives ----------------------------------------------------------------------
 
 /**
- * The pocket (x 32-35, floor top 9) behind its mouth M (x 31, open in the dark): badge b (x 32-33),
- * the archive door g (x 34, a & b & light on), the key (x 35). From 3 players Ruben climbs in, the
- * friend two links down the chain holds badge a (x 24-25) and works the light switch N (x 26-27)
- * beside it, Ruben's neighbour holds the rope in between. At 2 players F0 climbs in (b needs 1)
- * and Ruben, under the pocket, works the light switch n (x 33-34) and holds badge A (x 31-32).
+ * The pocket (x 58-61, floor top 9) behind its mouth M (x 57, open in the dark): badge b (x 58-59),
+ * the archive door g (x 60, a & b & light on), the key (x 61, its alcove's floor a badge b too).
+ * From 3 players Ruben climbs in, the friend two links down the chain holds badge a (x 51-52) and
+ * Ruben's neighbour, on the archive's light switch N (x 53-54), works it between them. At 2
+ * players F0 climbs in (badge B needs 1) and Ruben, under the pocket, works the light switch n
+ * (x 59-60) and holds badge A (x 57-58).
  */
 const JUMP_IN = 55.6;
 const IN_POCKET = 58.3;
@@ -405,7 +412,7 @@ function archives(n: number): Phase[] {
 
 /**
  * Three floors over a deadly pit, right to left: seg2 (A, x 38-43), seg3 (in the dark, x 32-37),
- * seg4 (B, x 26-31); the right bank (x 44-47) has the light switch t (x 46-47) under the switch
+ * seg4 (B, x 26-31); the right bank (x 44-47) has the light switch t (x 46) beside the switch
  * block k (x 45); the switch block f hangs over seg3 (x 34). The team arrives in B: lights off,
  * A (seg2 and seg3 both there), everyone onto seg3, B from seg3 (seg2 goes from under nobody,
  * seg4 comes), and on to the left bank.
@@ -758,5 +765,3 @@ export const recoveries: Record<string, CoopSolution> = {
   },
 };
 
-void feetOf;
-void active;
