@@ -1,16 +1,18 @@
 /**
  * Le RU (coop06), the redesign of the harder half: what coopLevels.test.ts does not check. The
- * timer plates' numbers (the badge's counter, the micro-ondes' floor by team size, the bell's
- * shutter) and the margins the bots leave on them; the dispenser (a throw held by the rope stays
- * under the slicer and takes the key, a free throw straight up dies on it, held it falls short of
- * the ledge); the bell rung before the stack is built closes the shutter on the team from 3 players;
- * the lamps survive any arrival time. Notes: docs/coop-levels/coop06.md.
+ * timer plates' numbers (the badge's counter, the micro-ondes' floor, the bell's shutter, the
+ * trolley's floor by team size) and the margins the bots leave on them, also at human pace
+ * (`paced` 1.5); the dispenser (a throw held by the rope stays under the slicer and is steered onto
+ * the shelf: the key and the ledge's gate; the group throw alone takes neither; a free throw
+ * straight up dies on the slicer); the slicer shown in beat 0 out of reach; the bell rung before
+ * the stack is built closes the shutter on the team from 3 players; the lamps survive any arrival
+ * time. Notes: docs/coop-levels/coop06.md.
  */
 import { describe, expect, it } from "vitest";
 import { COOP_DT, CoopWorld, parseCoopLevel, type CoopEvent } from "@game/shared/coop";
-import { jumpTo, roleOf, runSolution, seq, walk, type Phase } from "@game/shared/coop/bots";
+import { jumpTo, paced, roleOf, runSolution, seq, walk, type Phase } from "@game/shared/coop/bots";
 import { coop06 } from "../../../shared/src/coop/levels/coop06";
-import { solution } from "../../../shared/src/coop/levels/coop06.solution";
+import { shortcuts, solution } from "../../../shared/src/coop/levels/coop06.solution";
 
 const make = (n: number) => new CoopWorld(parseCoopLevel(coop06, n), Array.from({ length: n }, (_, i) => ({ name: roleOf(i, n), isRuben: i === n - 1 })));
 const sec = (s: number) => Math.round(s / COOP_DT);
@@ -29,7 +31,7 @@ const plate = (w: CoopWorld, link: string) => w.props.plates.find((p) => p.thing
 const gate = (w: CoopWorld, ch: string) => w.props.gates.find((g) => g.thing.char === ch)!;
 
 describe("Le RU (coop06), redesign", () => {
-  it("the timers: badge 3 s (the team but one), micro-ondes 3.2 / 3.9 / 4.6 / 5.4 s, bell 6 s, trolley 5.5 / 5.5 / 8 / 9.6 s", () => {
+  it("the timers: badge 3 s (the team but one), micro-ondes 3.2 s at every size, bell 5 s, trolley 5.5 / 5.5 / 8 / 11 s", () => {
     const timers = [2, 3, 4, 5].map((n) => {
       const w = make(n);
       const t = (link: string) => (plate(w, link).thing.def as { timer?: number }).timer;
@@ -37,11 +39,18 @@ describe("Le RU (coop06), redesign", () => {
       return [t("self"), t("micro"), t("rideau"), t("chariot")];
     });
     expect(timers).toEqual([
-      [3, 3.2, 6, 5.5],
-      [3, 3.9, 6, 5.5],
-      [3, 4.6, 6, 8],
-      [3, 5.4, 6, 9.6],
+      [3, 3.2, 5, 5.5],
+      [3, 3.2, 5, 5.5],
+      [3, 3.2, 5, 8],
+      [3, 3.2, 5, 11],
     ]);
+  });
+
+  it("at human pace (paced 1.5: a pause before every phase) the solution still finishes at 2 and 5 players", () => {
+    for (const n of [2, 5]) {
+      const r = runSolution(coop06, n, paced(coop06, n, solution, 1.5));
+      expect(r.failure, `${n} players`).toBeUndefined();
+    }
   });
 
   it("the counter: Ruben alone (2) is not enough from 3 players; Ruben with a friend on his head is (W-1); it stays 3 s after", () => {
@@ -130,8 +139,8 @@ describe("Le RU (coop06), redesign", () => {
     }
   });
 
-  it("the dispenser: held by a friend right behind, a throw takes the key and stays under the slicer; free, straight up, it dies on the slicer", () => {
-    // Held: Ruben dropped onto the spring at x 42, F0 standing at 40.6.
+  it("the dispenser: held by a friend right behind, a throw stays under the slicer and short of the ledge; free, straight up, it dies on the slicer", () => {
+    // Held: Ruben dropped onto the spring at x 42, F0 standing at 40.2.
     const w = make(2);
     w.placeBody(0, 40.2, 13 - H);
     w.placeBody(1, 42.1, 12);
@@ -141,17 +150,54 @@ describe("Le RU (coop06), redesign", () => {
       return [0, 0];
     });
     expect(ev.some((e) => e.kind === "death")).toBe(false);
-    expect(w.props.keyCarrier).toBe(1);
     // Its head stays at least 0.7 under the slicer's blade (row 5: its circle reaches 5.95).
     expect(top).toBeGreaterThan(5.95 + 0.7);
-    // Held, the throw falls short of the ledge (top 7): feet never above 7.3.
+    // Held, the throw falls short of the ledge (top 7) but rises above the shelf (top 9).
     expect(top + H).toBeGreaterThan(7.3);
+    expect(top + H).toBeLessThan(9 - 0.4);
+    // Straight up it does not reach the key (on the shelf, x 40) nor open the ledge's gate.
+    expect(w.props.keyCarrier).toBe(-1);
+    expect(gate(w, "G").open).toBe(false);
     // Free (nobody holding: the friend thrown with him), straight up: the slicer.
     const f = make(2);
     f.placeBody(0, 42.1, 11.5);
     f.placeBody(1, 42.1, 12.4);
     const ev2 = run(f, sec(1.2));
     expect(ev2.some((e) => e.kind === "death")).toBe(true);
+  });
+
+  it("the shelf: the held throw steered left lands on it (the key, the gate opens for good); the group throw alone never takes the key", () => {
+    for (const n of [2, 3, 4, 5]) {
+      // The solution up to the group throw: the key taken and the gate open, nobody dead.
+      const all = solution(n);
+      const upTo = all.findIndex((p) => p.name.startsWith("3. back in a line before the dispenser"));
+      const r = runSolution(coop06, n, () => all.slice(0, upTo));
+      expect(r.world.props.keyCarrier, `${n} players`).toBe(n - 1);
+      expect(gate(r.world, "G").open, `${n} players`).toBe(true);
+      // The reviewer's repro: the solution without the held throw. Nobody ever picks the key up, the
+      // ledge's gate stays shut (the run ends there).
+      let taken = false;
+      const g = runSolution(coop06, n, shortcuts["the group throw without the shelf"]!, { every: 1, trace: (w) => (taken ||= w.props.keyCarrier !== -1) });
+      expect(taken, `${n} players`).toBe(false);
+      expect(g.failure ?? "", `${n} players`).toMatch(/^ATTEMPT: 3\. « tous ensemble ! »/);
+      expect(gate(g.world, "G").open).toBe(false);
+    }
+  });
+
+  it("the slicer shown in beat 0 (27, 4) is out of reach: nobody's head comes within 1 cell of it", () => {
+    for (const n of [2, 5]) {
+      let top = 99;
+      runSolution(coop06, n, solution, {
+        every: 1,
+        trace: (w, phase) => {
+          if (phase.startsWith("0.")) for (const b of w.bodies) if (b.cx > 20) top = Math.min(top, b.y);
+        },
+      });
+      expect(top, `${n} players`).toBeGreaterThan(4.95 + 1);
+    }
+    // Thrown by the springs (heads to 4.1) the team is back down long before x 26.
+    const level = parseCoopLevel(coop06, 2);
+    expect(level.objects.some((o) => o.kind === "saw" && o.x === 27 && o.y === 4)).toBe(true);
   });
 
   it("the bell rung before the stack is built (Ruben rings it on his way to the tray): the shutter shuts on the team from 3 players", () => {
