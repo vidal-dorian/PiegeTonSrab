@@ -34,8 +34,9 @@ patterns the semester taught, one after the other, and the last one turned round
   him back up (« Tire ! »).
 
 A crescendo of hauls and heights (from the hall's floor at 25 to the room's at 6, the camera scrolls
-up the shaft), with no death possible until the very top: the trou de mémoire is the level's one
-deadly place, and only the whole team in it dies.
+up the shaft). Until 2026-12-01 no death was possible before the very top; since the traps the
+footbridge's rebar kills a jump at it (beat 3, see "Traps (2026-12-01)"). The trou de mémoire stays
+the level's one deadly place to fall into, and only the whole team in it dies.
 
 ## Map
 
@@ -61,7 +62,7 @@ deadly place, and only the whole team in it dies.
 ###..###########..###############.....................................#  14
 ###..###########..###############.....................................#  15
 ###..###########..###############.....................................#  16
-###..#######..................#.......................................#  17
+###..#######..................#x......................................#  17
 ###..#######..........................................................#  18
 ###..###########hh###########fff############g.........................#  19
 ###..###########..###########...#############.........................#  20
@@ -82,6 +83,7 @@ deadly place, and only the whole team in it dies.
 | `g` (flight) | grip: a non-slip floor's end over the gap | x 44, row 19 |
 | the corridor | floor top 19, 2 high (rows 17-18) | x 12-32 |
 | the beam | corridor 1 high over the footbridge's middle | x 30, row 17 |
+| `x` | rebar: spikes pointing down under the corridor's ceiling (traps, 2026-12-01) | (31, 17), beside the beam, over the footbridge's near cell (deadly from 17 to 17.45) |
 | `f` | fragile footbridge (holds one friend; Ruben or two friends break it) | x 29-31, row 19, over a dip 3 deep (floor top 22) |
 | `h` | the hatch: fragile, `heavy` (only Ruben's own weight breaks it) | x 16-17, row 19 (in the corridor floor) |
 | the pit | 3 deep under the hatch | x 16-17, rows 20-21 |
@@ -126,7 +128,8 @@ alone climbs back out to the rim; a deeper gap jammed the train (see "Probes").
 
 Into the corridor in rope order, F0 at the footbridge's near end (32.5). The footbridge holds one
 friend: each one walks over while the next waits at the near end (« un à la fois »), under the beam
-(1 high), which stops any jump over it. Ruben, last, steps on: it gives, he drops into the dip
+(1 high), which stops any jump over it; since 2026-12-01 the rebar beside the beam, over the
+footbridge's near cell, kills a jump from the near end (« Fers à béton : on ne saute pas »). Ruben, last, steps on: it gives, he drops into the dip
 (floor 22), and the friends walk on towards the hatch, his neighbour hauling him up the far face
 (1.2 cells/s, 11 flat cells to x 18). Two friends on it at once break it too (recovery below).
 
@@ -219,8 +222,9 @@ them):
 | a lone friend jumps up the muret | 3 high, a lone jump tops at exactly 3 |
 | Ruben on top of the tower at the muret | nobody can carry Ruben: he slides off |
 | a lone friend jumps from the rim to the flight | 3 up: exactly the lone apex (since the shove, 2026-11-30, the others first step back behind F0: the haul bunches the team at the floor's end and the ones behind shoved F0 0.5 past the rim's spot; walking back he leaned on two friends and could not shove them) |
-| a friend jumps over the footbridge | the beam over its middle (1 high) stops the jump; he lands on it |
-| Ruben jumps over the footbridge (with a run-up) | same beam: he comes down on it and it gives |
+| a friend jumps over the footbridge | since 2026-12-01 his head meets the rebar over the near cell: he dies (before, the beam stopped the jump and he landed on the footbridge) |
+| Ruben jumps over the footbridge (with a run-up) | the rebar: he dies (before, he came down on it and it gave) |
+| the next one hops onto the footbridge behind the first (traps, 2026-12-01) | F0 walks onto it; the next one steps up to the near end and hops after him (held 0.1 s): the rebar, he dies |
 | Ruben dragged over the footbridge (the friends walk on) | he walks onto it and it gives |
 | Ruben climbs out of the dip alone | 3 deep |
 | the friends break the hatch without Ruben (two side by side, a third on one's head from 4 players, all hopping) | it counts only the heaviest body's own weight (1) |
@@ -274,13 +278,66 @@ under his feet).
   friend in the 2-wide pit slides off into the free column only if there is one. Not seen in random
   play; a restart (R held) clears it if two friends fill both columns.
 
+## Traps (2026-12-01)
+
+Dorian asked for traps from level 5 on, to make progressing harder. La montée gets one new trap; a
+second one was built, measured and taken out (below). Probes in the session's scratchpad (`all.mts`
+plays the solution, every shortcut and recovery at 2-5 players; `idle.mts`, `edge.mts`, `rand.mts`,
+`saw.mts`, `saw2.mts`).
+
+| Trap | Where | What it punishes | Why it is fair |
+|---|---|---|---|
+| rebar: `spikes` pointing down (`x`) | (31, 17): under the corridor's ceiling beside the beam, over the footbridge's near cell (deadly from 17 to 17.45) | a jump at the footbridge from its near end (over it, or onto it after the one crossing: the impatient « un à la fois »); the old shortcuts there now die instead of landing on it | walking under it is safe (a head 0.75 under the points), and nothing in the route jumps there; it only kills a hop whose body is more than 0.1 over the footbridge (centre 32.3 or less), and a waiter overhanging the footbridge at all (centre under 32.4) already counts on it and breaks it with a friend crossing (`edge.mts`, 3 players): the spot « un à la fois » asks for (bots: 32.5) is safe to fidget on; a hop from further back, under the open stairwell, enters the corridor under the points; sign « Fers à béton : on ne saute pas » over it |
+
+Deadly moments: 2 (before: 1): the rebar and the trou de mémoire. Beats 1-2 stay safe.
+
+Bot times (checker), before and after: 31.8 / 36.6 / 39.5 / 44.4 s at 2 / 3 / 4 / 5 players,
+unchanged (the "Bot times" table above, 39.6 / 44.7 at 4 / 5, was measured on an earlier tree; the
+checker gives 39.5 / 44.4 with or without the trap). No deadline in this level.
+
+New shortcut: "the next one hops onto the footbridge behind the first" (F0 walks onto its middle, the
+next one steps up to the near end and hops after him): dies at (32.2-32.3, 17.6-17.7) in its ATTEMPT,
+2-5 players. Now failing by death too: "a friend jumps over the footbridge" (32.3, 17.5-17.7) and
+"Ruben jumps over the footbridge" (32.3, 17.4-17.5), 2-5 players. Every other shortcut fails as
+before; every recovery finishes, with the same times (the jump out of the dip from a friend's head
+in « two on the footbridge at once » is on the far side, clear of the rebar).
+
+Tried and taken out:
+
+- **Rebar on the far side of the beam too** (29, 17): the recovery « two on the footbridge at once »
+  died there (its jump out of the dip from the bottom one's head, at 28.8). Only the near side.
+- **A saw over the trou de mémoire** (a short hop, not a dive, into the catch). Over the curb (5, 2)
+  every hop held 0.16 s or more died: too precise. Over the pit's far column (3, 2) it was
+  forgiving (any hop held up to 0.25 s, or a full jump steered to 4.4, passed; a full leap at the far
+  wall died: `saw2.mts`), and the solution and every recovery finished with a short hop. But
+  `coop10aMontee.test.ts` (« the trou de mémoire » tests, not a file of this task) drops F0, and at 5
+  players four friends, in with a full jump steered to 3.8, which any saw over the pit kills; so it
+  is out. It is a candidate if that test is allowed to take a short hop.
+- **Spikes in a corridor's floor**: a bonked jump in a 2-high corridor clears about 1.5 cells with
+  the feet 0.35 up, too precise for a 1-cell trap; and every floor of this level is used by the trains
+  (the gap and the dip are dropped into on purpose, the haul run-outs are counted cell by cell, the
+  dead end is full at 5 players).
+- **Rebar in the jury's room ceiling**: it kills the trust fall's full jump (the test above) and the
+  2-player recovery's hop back over Ruben.
+
+Probes:
+
+- Idle tails (`idle.mts`, the solution cut at every phase start and 0.3 / 1.0 s into it, then 30 s
+  idle): 0 deaths in 288 tails; the recoveries « two on the footbridge at once » and « two in the
+  trou de mémoire » the same way: 0 in 294 and 291.
+- Random keys for 12 s then 20 s idle from the corridor's line-up (`rand.mts`, 30 seeds per size):
+  5 / 12 / 16 / 24 of 30 die on the rebar at 2 / 3 / 4 / 5 players, all during the keys (a jump every
+  0.5 s on average, by bodies standing on the footbridge's edge); no death in an idle tail. Random
+  keys jump far more than players waiting their turn, but it says how strong the rule is.
+
 ## Deadly moments
 
-One, at the very end: the trou de mémoire. It is a catch pit (the kill line 23 under its rim, the
+Two since 2026-12-01 (one before): the footbridge's rebar (beat 3, a jump at the footbridge; see
+"Traps (2026-12-01)") and, at the very end, the trou de mémoire. It is a catch pit (the kill line 23 under its rim, the
 rules ask at least 6), so a fall into it is caught by the rope: one, two, three or (at 5 players)
 four friends in it hang from whoever stands against the curb, and an idle team rests like that for
 good (probes below). Only the whole team in the pit dies: at 2 players both jumping in, at 5 all
-five. Nothing else in the level kills (no hazard; every other pit has a floor).
+five. Nothing else in the level kills but the rebar (every other pit has a floor).
 
 ## Ruben's active moment
 

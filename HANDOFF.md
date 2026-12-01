@@ -1682,7 +1682,36 @@ Status at the end of M4 (2026-11-26):
   setting (see "Réactivité setting" above).
 - Next: M5 (levels 6 to 10c, polish, docs, final review), when Dorian asks.
 
+Traps from level 5 on (2026-12-01, asked by Dorian: « des pièges pour rendre plus difficile la progression »):
+
+- Only the existing hazards (`^`, `spikes` with a direction, `~`), no engine change. Each level's sheet has
+  a « Traps (2026-12-01) » section (where, what it punishes, why it is fair) and a new shortcut per trap
+  that must fail by death. Never in a first beat, a queue, a parking spot or an idle team's slide.
+- coop05: a fakir mat on the mezzanine under a spiked pull-up bar (a medium hop only). coop06: spikes
+  under a hood over the tray ride, under the plonge corridor's lintel. coop07: spikes on L2's back
+  wall, a spike on the footbridge. coop08: the cage grille moves to x 38, a deadly pit behind it (walled
+  off until the pair), ceiling spikes over the stack. coop09: a spike at the ledge's foot (covered by the
+  pushed PC tower), a spike bed under the staircase (a missed countdown now kills, it used to be a
+  recovery), ceiling spikes over the fragile bridge. coop10a: rebar over the footbridge's near cell (one
+  trap only: every floor there is used). coop10b: spikes on the pillar's top, the jury's lamp before the
+  door (a short hop only). coop10c: roof spikes over the bridge, a tunnel spike under a notch, a doorstep
+  spike.
+- Deadly moments now: coop05 3, coop06 3, coop07 4, coop08 2, coop09 3 + the wall, coop10a 2, coop10b 2,
+  coop10c 3. Bot times (2/3/4/5): coop05 16.4 / 18.1 / 19.7 / 23.4; coop06 22.6 / 33.0 / 38.0 / 47.4;
+  coop07 13.5 / 17.2 / 20.5 / 24.2; coop08 11.8 / 14.1 / 16.3 / 18.6; coop09 and coop10a unchanged;
+  coop10b unchanged; coop10c 14.7 / 14.8 / 15.4 / 15.9. coop09's wall margins unchanged.
+- Checked: `check-coop-level --all`, 1045 tests, typecheck. Not played in a browser.
+- Likeliest unfair deaths, to watch in the playtest: coop09's countdown (4 friends within 0.6 s of
+  Ruben at 5 players, a miss is a restart with the wall); coop10b's pillar (a Ruben still holding right
+  when thrown); coop07's back wall; coop05's bar for a player whose taut rope keeps his jump full
+  (an engine rule: a body hanging taut cannot cut its jump); coop08's old ending (walking off Ruben's
+  head to the key) now kills. coop10a could take a saw over the trou de mémoire if
+  `coop10aMontee.test.ts` let F0 go in with a short hop.
+
 ## Open questions for Dorian
+
+- Traps from level 5 on: playtest them (see « Traps from level 5 on »). Keep, soften or remove each one;
+  the deadly-moment limit went from 3 to about 5 per level for them.
 
 - Rope v2: try the pulley (`?coopLocal=2&level=sandbox&spawn=61&noruben`) and the give. Should a link
   stretched between two players standing still come back (see "Rope v2 review fixes": who gives)? Is 20 % the right amount,

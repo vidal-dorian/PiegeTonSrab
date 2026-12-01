@@ -106,7 +106,8 @@ A death restarts the whole level for everyone, things included.
 
 - One idea per level, in 2 or 3 beats: shown without danger, then turned around. Once known, a
   level is replayed in 45 to 60 s; the bots at 2 players finish in 90 s at most.
-- The first beats never kill; deadly moments come late, 3 at most per level.
+- The first beats never kill; deadly moments come late, 3 at most per level (from level 5 on, up to
+  about 5 since the traps pass of 2026-12-01, asked by Dorian: see each sheet's « Traps » section).
 - Heights keep a margin of at least 0.3 cell on every target; ceilings stop taller towers from
   skipping a beat. Height rules hold from 2 to 5 players.
 - Widths: a lone player jumps about 5 cells; the rope (4.5, at most 5.4 under load) is not longer,
