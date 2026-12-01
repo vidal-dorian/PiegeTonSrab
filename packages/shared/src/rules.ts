@@ -34,9 +34,16 @@ export interface GameConfig {
   killCap: number;
   /**
    * Chance (0 to 1) that one of a player's cards for a round is the eraser instead of an
-   * object. Never more than one per hand, and only when another player's object can be erased.
+   * object, depending on how many objects the players have put on the map (see eraserChance):
+   * eraserChanceMin up to eraserRampFrom objects, rising in a straight line to eraserChanceMax
+   * at eraserRampTo objects and beyond. A nearly empty map keeps its traps, a crowded one gets
+   * cleaned up (decided 2026-12-01: short games ended too fast for lack of traps). Never more
+   * than one eraser per hand, and only when another player's object can be erased.
    */
-  eraserChance: number;
+  eraserChanceMin: number;
+  eraserChanceMax: number;
+  eraserRampFrom: number;
+  eraserRampTo: number;
 }
 
 /** Point values (decided 2026-11-25). The rules screen and the tutorial read them from here. */
@@ -64,8 +71,22 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
   lateOnlyFromPlayers: 5,
   extraOffered: 0,
   killCap: 2,
-  eraserChance: 0.15,
+  eraserChanceMin: 0.03,
+  eraserChanceMax: 0.3,
+  eraserRampFrom: 12,
+  eraserRampTo: 60,
 };
+
+/**
+ * Chance that a hand holds the eraser when `placedObjects` objects placed by players (the
+ * level's own objects not counted) are on the map. See GameConfig.eraserChanceMin.
+ */
+export function eraserChance(cfg: GameConfig, placedObjects: number): number {
+  const span = cfg.eraserRampTo - cfg.eraserRampFrom;
+  const t = span <= 0 ? (placedObjects >= cfg.eraserRampTo ? 1 : 0) : (placedObjects - cfg.eraserRampFrom) / span;
+  const k = Math.min(1, Math.max(0, t));
+  return cfg.eraserChanceMin + (cfg.eraserChanceMax - cfg.eraserChanceMin) * k;
+}
 
 /** Objects each player places in round `round` (1-based) when `players` are in the game. */
 export function objectsForRound(cfg: GameConfig, round: number, players: number): number {
@@ -85,7 +106,7 @@ export function createRng(seed: number): () => number {
   };
 }
 
-/** Relative chance of each object in the draw. The eraser is drawn apart (GameConfig.eraserChance). */
+/** Relative chance of each object in the draw. The eraser is drawn apart (see eraserChance). */
 export const DRAW_WEIGHTS: Record<ObjectKind, number> = {
   saw: 1,
   spikes: 1,

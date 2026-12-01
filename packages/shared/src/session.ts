@@ -24,10 +24,11 @@ import {
   type ObjectKind,
   type PlacedObject,
 } from "./objects";
-import { erasureKeepsPath, PathGuard } from "./reachability";
+import { cellXY, erasureKeepsPath, PathGuard } from "./reachability";
 import {
   createRng,
   DEFAULT_GAME_CONFIG,
+  eraserChance,
   drawOffer,
   gameWinner,
   objectsForRound,
@@ -422,9 +423,11 @@ export class GameSession {
     this.round++;
     this.needed = objectsForRound(this.cfg, this.round, this.inGamePlayers().length);
     this.placementEndsAt = this.io.now() + this.cfg.placementTime * 1000;
+    // The more objects the players have put on the map, the likelier an eraser (GameConfig).
+    const placed = this.objects.filter((o) => o.ownerId !== undefined).length;
+    const chance = eraserChance(this.cfg, placed);
     for (const p of this.inGamePlayers()) {
-      const eraserChance = hasErasable(this.objects, p.id) ? this.cfg.eraserChance : 0;
-      p.offer = drawOffer(this.rng, this.needed + this.cfg.extraOffered, eraserChance);
+      p.offer = drawOffer(this.rng, this.needed + this.cfg.extraOffered, hasErasable(this.objects, p.id) ? chance : 0);
       p.choice = [];
       p.doneAt = null;
       this.sendPlacement(p);
@@ -922,8 +925,7 @@ function reachableSoon(pose: PlayerPose, cells: readonly number[], level: Level,
   const y0 = Math.floor(pose.y) - L.up;
   const y1 = Math.floor(pose.y + m.bodyHeight) + L.down;
   const inBox = (cell: number) => {
-    const cx = cell % level.width;
-    const cy = Math.floor(cell / level.width);
+    const { x: cx, y: cy } = cellXY(cell, level.width);
     return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
   };
   return guard.cellsWithin(cells, L.hops, inBox);
@@ -944,7 +946,8 @@ function blockNearBody(pose: PlayerPose, x: number, y: number, margin: number): 
 function landingCellsOf(pose: PlayerPose, collision: Level): number[] {
   const m = DEFAULT_MOVEMENT;
   const cells = new Set<number>();
-  const top = Math.max(0, Math.floor(pose.y + m.bodyHeight - 0.01));
+  // From the row above the level: a player can stand on top of a solid top row.
+  const top = Math.max(-1, Math.floor(pose.y + m.bodyHeight - 0.01));
   const cols = [Math.floor(pose.x + m.bodyWidth / 2), Math.floor(pose.x + 0.01), Math.floor(pose.x + m.bodyWidth - 0.01)];
   for (const cx of cols) {
     if (cx < 0 || cx >= collision.width) continue;

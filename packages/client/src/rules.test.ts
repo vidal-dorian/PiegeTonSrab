@@ -3,6 +3,7 @@ import {
   createRng,
   DEFAULT_GAME_CONFIG as cfg,
   drawOffer,
+  eraserChance,
   gameWinner,
   objectsForRound,
   scoreRound,
@@ -35,18 +36,29 @@ describe("rules", () => {
     expect(a).toEqual(b);
   });
 
-  it("eraser: never without the chance, at most one per offer, rare with the default chance", () => {
+  it("eraser chance: low on a nearly empty map, rising with the objects players placed", () => {
+    expect(eraserChance(cfg, 0)).toBe(cfg.eraserChanceMin);
+    expect(eraserChance(cfg, cfg.eraserRampFrom)).toBe(cfg.eraserChanceMin);
+    expect(eraserChance(cfg, cfg.eraserRampTo)).toBeCloseTo(cfg.eraserChanceMax);
+    expect(eraserChance(cfg, cfg.eraserRampTo + 50)).toBeCloseTo(cfg.eraserChanceMax);
+    const mid = (cfg.eraserRampFrom + cfg.eraserRampTo) / 2;
+    expect(eraserChance(cfg, mid)).toBeCloseTo((cfg.eraserChanceMin + cfg.eraserChanceMax) / 2);
+    expect(cfg.eraserChanceMin).toBeLessThan(cfg.eraserChanceMax);
+    for (let n = 1; n <= 80; n++) expect(eraserChance(cfg, n)).toBeGreaterThanOrEqual(eraserChance(cfg, n - 1));
+  });
+
+  it("eraser: never without the chance, at most one per offer, as often as the chance says", () => {
     const rng = createRng(7);
     for (let i = 0; i < 200; i++) expect(drawOffer(rng, 5, 0)).not.toContain("eraser");
     let offersWithEraser = 0;
     for (let i = 0; i < 2000; i++) {
-      const offer = drawOffer(rng, 5, cfg.eraserChance);
+      const offer = drawOffer(rng, 5, cfg.eraserChanceMax);
       const erasers = offer.filter((k) => k === "eraser").length;
       expect(erasers).toBeLessThanOrEqual(1);
       expect(offer).toHaveLength(5);
       offersWithEraser += erasers;
     }
-    expect(offersWithEraser / 2000).toBeCloseTo(cfg.eraserChance, 1);
+    expect(offersWithEraser / 2000).toBeCloseTo(cfg.eraserChanceMax, 1);
   });
 
   it("finish 2, first +1, only finisher +1, kills +1 each", () => {

@@ -20,8 +20,14 @@
  * Safety margin: traps are treated as PATH_SAFETY_MARGIN bigger than they are, so the path
  * that remains never depends on threading a pixel-wide gap between two traps.
  *
+ * Above the level: the sky is open, so a move can fly above the top row, and the top of a
+ * solid top row (terrain or an object) is a place to stand and walk on (ROOF_ROWS).
+ *
  * Objects (build step 5):
- * - A cannon's whole line of fire counts as deadly, so the answer never depends on timing.
+ * - A cannon's line of fire is deadly to stay in, but can be crossed: a body that spends at
+ *   most LINE_CROSS_TIME in it in one go (jumping over a vertical line, falling through a
+ *   horizontal one) passes, since a ball only fills a point of the line about 0.2 s every 2 s
+ *   and players can time it. Running or climbing along the line, or standing in it, cannot.
  * - Springs are played for real by the controller: landing on one (or running into a
  *   sideways one, or bumping a ceiling one) throws the character and the move goes on until
  *   it lands somewhere else. The top of an upward spring is never a place to stand.
@@ -59,10 +65,28 @@ const MAX_MOVE_TIME = 4;
 /** A walk that has not left the ground after this long is dropped, seconds. */
 const MAX_WALK_TIME = 2;
 const MAX_WALL_JUMPS = 10;
-/** Pseudo node id for "touched the finish". */
-const FINISH = -1;
+/**
+ * Longest stay in a cannon's line of fire, in one go, that still counts as a safe crossing,
+ * seconds. A ball covers a point of its line for about (2 x 0.28 + 0.8) / 7 = 0.2 s every
+ * CANNON_PERIOD (2 s), so a 0.4 s crossing leaves about 1.4 s in every 2 s to start it.
+ */
+export const LINE_CROSS_TIME = 0.4;
+/** Rows above the level where a node can be: standing on top of a solid top row. */
+const ROOF_ROWS = 1;
+/**
+ * Pseudo node id for "touched the finish". Not -1: node ids of the row above the level
+ * (standing on the roof) are negative.
+ */
+export const REACH_FINISH = -0x40000000;
+const FINISH = REACH_FINISH;
 
-type Steer = "keep" | "stop" | "late";
+/** The cell (x, y) of a node or cell id (y * width + x), including the rows above the level. */
+export function cellXY(cell: number, width: number): { x: number; y: number } {
+  return { x: ((cell % width) + width) % width, y: Math.floor(cell / width) };
+}
+
+/** none, keep, stop, late: see Move.steer. rise: no sideways input until near the top of the jump. */
+type Steer = "keep" | "stop" | "late" | "rise";
 type WallMode = "none" | "climb" | "bounce";
 
 interface Move {
@@ -76,6 +100,8 @@ interface Move {
 }
 
 const LATE_STEER_DELAY = 0.15;
+/** "rise" steering: sideways input starts this long after take-off (about the top of a full jump). */
+const RISE_STEER_DELAY = 0.3;
 
 function buildMoves(): Move[] {
   const moves: Move[] = [];
@@ -88,6 +114,10 @@ function buildMoves(): Move[] {
     }
   }
   for (const hold of [0.08, 0.18, 1]) moves.push({ dir: 0, trigger: "now", hold, steer: "keep" });
+  // Jump straight up, then drift sideways: onto a ledge right above, round an overhang.
+  for (const dir of [-1, 1] as const) {
+    for (const hold of [0.18, 1]) moves.push({ dir, trigger: "now", hold, steer: "rise" });
+  }
   return moves;
 }
 
@@ -112,11 +142,14 @@ export interface ReachGraph {
 class HazardIndex {
   private byCell = new Map<number, Hazard[]>();
 
+  /** `lines`: index only cannons' lines of fire; otherwise every other hazard. */
   constructor(
     private width: number,
     objects: readonly PlacedObject[],
+    lines: boolean,
   ) {
     for (const obj of objects) {
+      if ((obj.kind === "cannon") !== lines) continue;
       for (const hz of staticHazards(obj)) {
         const b = hz.shape === "circle" ? { x: hz.cx - hz.r, y: hz.cy - hz.r, w: hz.r * 2, h: hz.r * 2 } : hz;
         const [x0, x1] = cellSpan(b.x, b.w);
@@ -151,6 +184,8 @@ class HazardIndex {
 class Explorer {
   private collision: Level;
   private hazards: HazardIndex;
+  /** Cannons' lines of fire: deadly to stay in, fine to cross quickly (LINE_CROSS_TIME). */
+  private lines: HazardIndex;
   private c: CharacterController;
   private w: number;
   private h: number;
@@ -163,7 +198,8 @@ class Explorer {
   ) {
     const prepared = alreadyPrepared ? objects : prepareObjects(level, objects);
     this.collision = withSolidObjects(level, prepared);
-    this.hazards = new HazardIndex(level.width, prepared);
+    this.hazards = new HazardIndex(level.width, prepared, false);
+    this.lines = new HazardIndex(level.width, prepared, true);
     this.c = new CharacterController(this.collision, tuning);
     this.w = tuning.bodyWidth;
     this.h = tuning.bodyHeight;
@@ -174,19 +210,25 @@ class Explorer {
   }
 
   isStandCell(cx: number, cy: number): boolean {
-    if (cx < 0 || cx >= this.level.width || cy < 0 || cy >= this.level.height) return false;
+    if (cx < 0 || cx >= this.level.width || cy < -ROOF_ROWS || cy >= this.level.height) return false;
     if (isSolidCell(this.collision, cx, cy) || !isSolidCell(this.collision, cx, cy + 1)) return false;
     // Nobody stands on a spring: landing on it throws you up.
     if (isBouncyCell(this.collision, cx, cy + 1)) return false;
     const x = cx + (1 - this.w) / 2;
     const y = cy + 1 - this.h;
-    return !boxOverlapsSolid(this.collision, x, y, this.w, this.h) && !this.hitsHazard(x, y, 0, 0);
+    return !boxOverlapsSolid(this.collision, x, y, this.w, this.h) && !this.hitsHazard(x, y, 0, 0) && !this.inLine(x, y);
   }
 
   private hitsHazard(x: number, y: number, vy: number, vx: number): boolean {
     // Traps count as PATH_SAFETY_MARGIN bigger than they are, so the remaining path is comfortable.
     const inset = HAZARD_INSET - PATH_SAFETY_MARGIN;
     return this.hazards.hits(x + inset, y + inset, this.w - 2 * inset, this.h - 2 * inset, vy, vx);
+  }
+
+  /** Whether the body (grown like for traps) is in a cannon's line of fire. */
+  private inLine(x: number, y: number): boolean {
+    const inset = HAZARD_INSET - PATH_SAFETY_MARGIN;
+    return this.lines.hits(x + inset, y + inset, this.w - 2 * inset, this.h - 2 * inset, 0, 0);
   }
 
   private touchesFinish(): boolean {
@@ -213,7 +255,7 @@ class Explorer {
       let safe = true;
       for (let s = 0; s <= 10 && safe; s++) {
         const x = cx + (1 - this.w) / 2 + (d * s) / 10;
-        if (this.hitsHazard(x, y, 0, d)) safe = false;
+        if (this.hitsHazard(x, y, 0, d) || this.inLine(x, y)) safe = false;
       }
       if (safe) edges.push({ to: this.key(nx, cy), cells: new Set([this.key(cx, cy), this.key(nx, cy)]) });
     }
@@ -249,6 +291,8 @@ class Explorer {
     let wallJumps = 0;
     let steerOverride: -1 | 1 | null = null;
     let stuckTime = 0;
+    /** Time spent in a cannon's line of fire since the body last was out of every line. */
+    let lineTime = 0;
 
     for (let t = 0; t < MAX_MOVE_TIME; t += DT) {
       // --- Choose this step's input -----------------------------------------
@@ -270,6 +314,7 @@ class Explorer {
       if (steerOverride !== null) dir = steerOverride;
       else if (airborne && move.steer === "stop") dir = 0;
       else if (airborne && move.steer === "late" && airTime < LATE_STEER_DELAY) dir = 0;
+      else if (move.steer === "rise" && airTime < RISE_STEER_DELAY) dir = 0;
 
       const input: StepInput = { left: dir < 0, right: dir > 0, jumpHeld, jumpPressed };
       c.step(DT, input);
@@ -283,6 +328,8 @@ class Explorer {
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cells.add(y * width + x);
 
       if (c.fellOut || this.hitsHazard(c.x, c.y, c.vy, c.vx)) return { result: null, cells, touchedWall };
+      lineTime = this.inLine(c.x, c.y) ? lineTime + DT : 0;
+      if (lineTime > LINE_CROSS_TIME) return { result: null, cells, touchedWall };
       if (this.touchesFinish()) return { result: FINISH, cells, touchedWall };
       if (!c.grounded && c.wallSide !== 0) touchedWall = true;
 
@@ -333,7 +380,8 @@ export function buildReachGraph(
   edges.set(start, []);
   while (queue.length > 0) {
     const node = queue.shift()!;
-    const out = ex.edgesFrom(node % level.width, Math.floor(node / level.width));
+    const { x, y } = cellXY(node, level.width);
+    const out = ex.edgesFrom(x, y);
     edges.set(node, out);
     for (const e of out) {
       if (e.to === FINISH) reachable = true;

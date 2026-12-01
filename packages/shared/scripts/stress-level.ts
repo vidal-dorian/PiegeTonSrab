@@ -56,6 +56,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   buildReachGraph,
   canPlaceAt,
+  cellXY,
   canPlaceObject,
   createRng,
   DEFAULT_GAME_CONFIG,
@@ -69,6 +70,7 @@ import {
   placementKeepsPath,
   prepareObjects,
   RACE_LEVELS,
+  REACH_FINISH,
   reachableWithout,
   supportFirst,
   type Dir,
@@ -97,7 +99,7 @@ const CRIT_SAMPLE = 200;
 /** Quick refusals confirmed with a full rebuild per round (each costs one graph build). */
 const CRIT_CONFIRM = 12;
 /** Pseudo node id of the finish in the reach graph (see reachability.ts). */
-const FINISH = -1;
+const FINISH = REACH_FINISH;
 
 // --- Types --------------------------------------------------------------------------------
 
@@ -223,7 +225,7 @@ function hopsToFinish(g: ReachGraph): Map<number, number> {
 
 /** Shortest route weighted by each move's Manhattan length (Dijkstra; graphs are a few hundred nodes). */
 function routeCells(g: ReachGraph, level: Level): number {
-  const pos = (n: number) => (n === FINISH && level.finish ? level.finish : { x: n % g.width, y: Math.floor(n / g.width) });
+  const pos = (n: number) => (n === FINISH && level.finish ? level.finish : cellXY(n, g.width));
   const dist = new Map<number, number>([[g.start, 0]]);
   const done = new Set<number>();
   for (;;) {

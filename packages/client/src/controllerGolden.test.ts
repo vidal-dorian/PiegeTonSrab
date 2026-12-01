@@ -16,6 +16,9 @@
  * now); the two "turned springs and spikes" scenarios were added to cover main's sideways and
  * downward spring throws, which the hooks the co-op controller overrides (moveX, moveY) now carry.
  *
+ * Reach graphs re-recorded on 2026-12-01 after an intended change of the path check (stand cells
+ * on top of the level, cannon lines that can be crossed, "rise" jumps); trajectories unchanged.
+ *
  * To re-record after an intended change of the race mode (from packages/client):
  *   GOLDEN_RECORD=1 npx vitest run controllerGolden --silent=false --reporter=verbose
  */
@@ -408,17 +411,17 @@ const GOLDEN = {
     "turned springs and spikes 10": "3a95fec4",
   } as Record<string, string>,
   graphs: {
-    "Le Parc": "896e8cf3",
-    "La Tour": "068d346d",
-    "La Grotte": "496356dd",
-    "Les Toits": "33756b46",
-    "L'Usine": "e2e91672",
-    "Le Puits": "0aa70a58",
-    "Le Grand Huit": "ba13d252",
-    "Le Labyrinthe": "ff6f8d47",
-    "La Jungle": "54efc4d3",
-    "Le Pont": "0b55eb1f",
-    "Test du personnage": "fa4f093e",
+    "Le Parc": "8ac0f546",
+    "La Tour": "777c7704",
+    "La Grotte": "4161c273",
+    "Les Toits": "34cc79e6",
+    "L'Usine": "4663b9f2",
+    "Le Puits": "1796eb11",
+    "Le Grand Huit": "d5d505a0",
+    "Le Labyrinthe": "4774913f",
+    "La Jungle": "b19e568c",
+    "Le Pont": "c4f56b12",
+    "Test du personnage": "b97c6fdb",
   } as Record<string, string>,
 };
 

@@ -130,13 +130,18 @@ describe("cannon", () => {
     expect(findKiller([cannon!], { ...box, x: box.x + 3 }, 0, t)).toBeNull();
   });
 
-  it("its whole line of fire counts for the reachability check, so its direction matters", () => {
-    // A cannon in the top row, over the only lane: pointing down it covers the lane.
+  it("its line of fire can be crossed quickly but not followed, for the reachability check", () => {
+    // A cannon in the top row, over the only lane: pointing down, its line crosses the lane,
+    // and a runner times the balls (one every 2 s, about 0.2 s in any point of the line).
     const down: PlacedObject = { id: 5, kind: "cannon", x: 10, y: 1, dir: 1 };
     const up: PlacedObject = { id: 6, kind: "cannon", x: 10, y: 1, dir: 3 };
+    // On the floor just past the start zone, pointing at the finish: its line fills the lane
+    // up to the finish zone, 9 cells that would have to be run along (LINE_CROSS_TIME).
+    const along: PlacedObject = { id: 7, kind: "cannon", x: 6, y: 2, dir: 0 };
     const graph = buildReachGraph(corridor, [], tuning);
-    expect(placementKeepsPath(corridor, [], down, tuning, graph)).toBe(false);
+    expect(placementKeepsPath(corridor, [], down, tuning, graph)).toBe(true);
     expect(placementKeepsPath(corridor, [], up, tuning, graph)).toBe(true);
+    expect(placementKeepsPath(corridor, [], along, tuning, graph)).toBe(false);
     const [prepared] = prepareObjects(corridor, [down]);
     expect(footprintCells(prepared!, corridor.width)).toEqual([1 * 20 + 10, 2 * 20 + 10]);
   });

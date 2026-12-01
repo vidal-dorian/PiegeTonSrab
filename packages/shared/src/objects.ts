@@ -72,7 +72,7 @@ export const OBJECT_KINDS = Object.keys(OBJECT_DEFS) as ObjectKind[];
 
 /**
  * What a player can be dealt in the draw: an object to place, or the eraser, which removes
- * an object another player placed in an earlier round. Rare (see GameConfig.eraserChance).
+ * an object another player placed in an earlier round. Rare on a nearly empty map, more common on a crowded one (see eraserChance in rules.ts).
  */
 export type CardKind = ObjectKind | "eraser";
 

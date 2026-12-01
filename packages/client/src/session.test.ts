@@ -350,7 +350,9 @@ describe("GameSession", () => {
     const io = new FakeIO();
     // Always offer an eraser once something can be erased, so the test does not depend on luck.
     const s = new GameSession(io, "ABCD", [openField]);
-    (s as unknown as { cfg: { eraserChance: number } }).cfg.eraserChance = 1;
+    const cfg = (s as unknown as { cfg: { eraserChanceMin: number; eraserChanceMax: number } }).cfg;
+    cfg.eraserChanceMin = 1;
+    cfg.eraserChanceMax = 1;
     s.addPlayer("a", "A");
     s.addPlayer("b", "B");
     toPlacement(io, s, ["a", "b"]);
