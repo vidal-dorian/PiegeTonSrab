@@ -3,7 +3,7 @@
  * the shortcuts that must fail and the recoveries that must finish (docs/coop-levels/coop10b.md).
  */
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
-import { cond, enter, friends, hold, roleIndex, seq, standsOn, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, hold, idle, roleIndex, seq, standsOn, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT, COOP_MOVEMENT } from "../coopTuning";
 import type { CoopWorld } from "../world";
 
@@ -14,6 +14,7 @@ const feet = (w: CoopWorld, r: Role) => body(w, r).y + body(w, r).height;
 const never = { jump: "never" as const };
 const crate = (char: string) => (w: CoopWorld) => w.props.crates.find((c) => c.thing.char === char)!;
 const draft = crate("p");
+const annexe = crate("A");
 const projet = crate("P");
 const question = crate("c");
 const gateOpen = (char: string) => (w: CoopWorld) => w.props.gates.some((g) => g.thing.char === char && g.open);
@@ -67,9 +68,22 @@ function go(at: (w: CoopWorld) => number, tol = 0.15, noHop = false): Goal {
   };
 }
 
-/** Like `go`, but never pushes a crate: with one right ahead in its row, it jumps over it. */
-function goOver(at: (w: CoopWorld) => number, tol = 0.2): Goal {
-  const g = go(at, tol);
+/** Pursue `before` (e.g. hold a place) until `c` first holds, then `after`. */
+function until(c: (w: CoopWorld) => boolean, before: Goal, after: Goal): Goal {
+  let t0 = -1;
+  return {
+    label: `${before.label} until … ${after.label}`,
+    step(ctx) {
+      if (t0 < 0 && c(ctx.w)) t0 = ctx.t;
+      return t0 < 0 ? before.step(ctx) : after.step({ w: ctx.w, i: ctx.i, t: ctx.t - t0 });
+    },
+    done: (ctx) => t0 >= 0 && after.done?.({ w: ctx.w, i: ctx.i, t: ctx.t - t0 }) === true,
+  };
+}
+
+/** Like `go`, but never pushes a crate: with one right ahead in its row, it jumps over it (and only then, with `onlyCrates`). */
+function goOver(at: (w: CoopWorld) => number, tol = 0.2, onlyCrates = false): Goal {
+  const g = go(at, tol, onlyCrates);
   let held = 0;
   return {
     label: "go over crates",
@@ -146,16 +160,30 @@ function hopAll(order: Role[], to: (k: number) => number, past: number): Phase["
 
 // --- Places (x of body centres; feet heights are floor tops, y down) ----------------------------
 
-/** Beat 1: the draft starts on plate b (x 8), plate a (x 12-13, exactly 2, latched), the door at x 20. */
-const DRAFT_ON_A = 12;
-/** Beat 2: the draft's pan k (x 26; the draft stops on it), the bridge n (x 27-28), the far floor x 29-34. */
-const DRAFT_ON_K = 26;
-const PAST_N = 29.45;
-/** Beat 3: the bridge r (x 35-36), the jury's pan l right after it (x 37-41, the jury at x 41). */
+/** Beat 1: plate a (x 7-8, exactly 2) behind the draft, which starts on plate b (x 11); crate stops at x 6 and 15; the door at x 20. */
+const DRAFT_STOP_RIGHT = 14;
+const DRAFT_ON_A = 7;
+/** Right of the draft at its right stop: Ruben next to it, the friends beyond (x 15-19). */
+const RIGHT_OF_DRAFT = (k: number) => 15.45 + 0.85 * k;
+/** After the push Ruben stands on plate a's right cell; the friends hop back over him to these spots. */
+const BEHIND_R = (k: number) => 6.3 - 0.95 * k;
+/** Off plates a and b, Ruben in front. */
+const OFF_A = (k: number) => 16.0 - 0.85 * k;
+/** Right of Ruben after the push, before the friends hop back over him. */
+const SPREAD = (k: number) => 9.2 + 0.9 * k;
+/** Beat 2: pan k (x 24-25; Ruben on its left cell, the crate stops on its right one), the bridge n (x 26-27), the crate's home x 28 (stop at 29). */
+const ON_K = 24.4;
+const CRATE_ON_K = 25;
+const PAST_CRATE = 29.65;
+/** Where the neighbour waits after the push (his rope back to the team behind Ruben), Ruben then just left of him. */
+const FAR_NB = 29.1;
+/** Beat 3: the bridge r (x 35-36), a floor cell (x 37), the jury's pan l (x 38-42, the jury at x 42). */
 const BEFORE_R = 34.4;
-const NB_ON_L = 38.8;
-const R_ON_L = 37.85;
+const NB_ON_L = 38.7;
+const R_FLOOR = 37.5;
 const NB_BACK = 36.0;
+const R_ON_L = 40.8;
+const L_SPOT = (k: number) => 39.95 - 0.85 * k;
 /** Beat 4: the timer plate t (x 49-54), the project (x 57), the mouth (last floor cell x 76), the bridge (x 77-83). */
 const T_SPOT = (k: number) => 53.5 - k;
 const MOUTH_CRATE = 76.25;
@@ -178,44 +206,88 @@ const G_FIRST = 77.4;
 const G_RUBEN = 73.5;
 const G_SPOT = (k: number) => 74.35 + 0.85 * k;
 /** Beat 7: plate x (x 67-71, exactly W-1), the saw (x 64-65), the door (x 58). */
-const X_SPOT = (k: number) => 67.5 + 0.85 * k;
+/** On plate x, the last one at its right end, next to the friend left off it (slack rope: a taut one drags him onto x). */
+const X_SPOT = (k: number, n: number) => 70.6 - 0.85 * (n - 2 - k);
 const OFF_X = 72.5;
 const DOOR = 58.5;
 
 // --- Phases ----------------------------------------------------------------------------------
 
-/** Beat 1: Ruben pushes the draft off plate b onto plate a (exactly 2: it latches), then on through the door onto pan k. */
+/**
+ * Beat 1: walking right pushes the draft off plate b, away from plate a; everyone over it, Ruben
+ * next to it, and he pushes it back left onto plate a (exactly 2 once he steps off): the door opens.
+ */
 function pesee(n: number): Phase[] {
   const order = line(n);
   const follow: Phase["do"] = { R: hold(1) };
   order.slice(1).forEach((r, k) => (follow[r] = go((w) => body(w, "R").cx - 0.85 * (k + 1), 0.2, true)));
+  const over = hopAll(order, (k) => RIGHT_OF_DRAFT(k), DRAFT_STOP_RIGHT + 1.1);
+  const back: Phase["do"] = { R: hold(-1) };
+  order.slice(1).forEach((r, k) => (back[r] = go((w) => body(w, "R").cx + 0.85 * (k + 1), 0.2, true)));
+  // The friends hop back over Ruben (nearest first), so that he walks in front again.
+  const fs = order.slice(1);
+  const behind: Phase["do"] = {};
+  fs.forEach((r, k) => {
+    const g = seq(hopOver(BEHIND_R(k)), go(() => BEHIND_R(k), 0.15, true));
+    // Waiting, each one queues right behind Ruben (the next to hop nearest him).
+    const queueSpot = (w: CoopWorld) => body(w, "R").cx + 0.95 + 0.85 * (k - fs.filter((f) => body(w, f).cx < body(w, "R").cx).length);
+    behind[r] = k === 0 ? g : until((w) => body(w, fs[k - 1]!).cx < BEHIND_R(k - 1) + 0.3 && body(w, fs[k - 1]!).grounded, go(queueSpot, 0.2), g);
+  });
+  const spread: Phase["do"] = {};
+  fs.forEach((r, k) => (spread[r] = goOver(() => SPREAD(k), 0.2, true)));
+  const off: Phase["do"] = {};
+  order.forEach((r, k) => (off[r] = goOver(() => OFF_A(k), 0.2, k > 0)));
   return [
-    { name: "1. Ruben pushes the draft off plate b onto plate a: exactly 2, the door opens", do: follow, until: cond.all((w) => draft(w).x >= DRAFT_ON_A - 1e-6, gateOpen("G")), timeout: 10 },
-    { name: "2. Ruben pushes the draft on through the door onto pan k", do: follow, until: (w) => draft(w).x >= DRAFT_ON_K - 1e-6, timeout: 12 },
+    { name: "1. walking right, Ruben pushes the draft off plate b to its stop: plate a stays empty", do: follow, until: (w) => draft(w).x >= DRAFT_STOP_RIGHT - 1e-6, timeout: 10 },
+    { name: "1. everyone over the draft, Ruben next to it", do: over, until: cond.all(...order.map((r, k) => cond.near(r, RIGHT_OF_DRAFT(k), 0.25))), timeout: 15 },
+    { name: "1. Ruben pushes the draft back left onto plate a", do: back, until: (w) => draft(w).x <= DRAFT_ON_A + 1e-6, timeout: 12 },
+    { name: "1. the friends spread out behind Ruben (nobody on a head)", do: spread, until: cond.all(...fs.map((r, k) => cond.near(r, SPREAD(k), 0.25))), timeout: 8 },
+    { name: "1. the friends hop back over Ruben", do: behind, until: cond.all(...fs.map((r, k) => cond.near(r, BEHIND_R(k), 0.25)), (w) => fs.every((r) => feet(w, r) > 13.99)), timeout: 15 },
+    { name: "1. everyone off plate a, Ruben in front: exactly 2, the door opens", do: off, until: cond.all(gateOpen("G"), ...order.map((r, k) => cond.near(r, OFF_A(k), 0.25))), timeout: 10 },
   ];
 }
 
-/** Beat 2: the draft on pan k holds the bridge n for 2 at a time: everyone crosses, one by one. */
-function brouillon(n: number): Phase[] {
+/**
+ * Beat 2: Ruben stands on pan k (the counterweight), his neighbour crosses the bridge, gets behind
+ * the crate on the far side and pushes it back onto k; then Ruben crosses, the neighbour steps
+ * back behind him, and the others cross.
+ */
+function annexes(n: number): Phase[] {
   const order = line(n);
-  const d: Phase["do"] = {};
+  const nb = order[1]!;
+  const toK: Phase["do"] = { R: go(() => ON_K, 0.12) };
+  order.slice(1).forEach((r, k) => (toK[r] = goOver(() => ON_K - 0.85 * (k + 1), 0.2)));
+  const queue: Phase["do"] = {};
+  // One at a time over the crate on k: each waits until the one ahead of him is past it.
   order.forEach((r, k) => {
-    const g = go(() => BEFORE_R - 0.85 * k, 0.2);
-    const ahead = order[k - 1];
-    d[r] = ahead ? when((w) => body(w, ahead).cx > PAST_N + 0.3 && body(w, ahead).grounded, g) : g;
+    const g = goOver(() => BEFORE_R - 0.85 * k, 0.2, true);
+    queue[r] = k < 2 ? g : until((w) => body(w, order[k - 1]!).cx > 27 && body(w, order[k - 1]!).grounded, idle(), g);
   });
-  return [{ name: "2. one by one over the draft and the bridge n, Ruben first", do: d, until: cond.all(...order.map((r, k) => cond.near(r, BEFORE_R - 0.85 * k, 0.25))), timeout: 20 }];
+  return [
+    { name: "2. through the door: Ruben onto pan k, the others behind him", do: toK, until: cond.all(...order.map((r, k) => cond.near(r, ON_K - 0.85 * k, 0.25))), timeout: 15 },
+    { name: `2. ${nb} hops over Ruben, crosses the bridge and gets behind the crate`, do: { [nb]: go(() => PAST_CRATE, 0.15), R: go(() => ON_K, 0.1, true) }, until: cond.all(cond.near(nb, PAST_CRATE, 0.2), (w) => feet(w, nb) > 13.99), timeout: 10 },
+    { name: `2. ${nb} pushes the crate back over the bridge onto pan k`, do: { [nb]: hold(-1), R: go(() => ON_K - 0.1, 0.1, true) }, until: (w) => annexe(w).x <= CRATE_ON_K + 1e-6, timeout: 8 },
+    { name: `2. ${nb} back onto the far floor`, do: { [nb]: go(() => FAR_NB, 0.15, true), R: go(() => ON_K - 0.1, 0.1, true) }, until: cond.near(nb, FAR_NB, 0.2), timeout: 6 },
+    { name: "2. Ruben hops over the crate and crosses", do: { R: goOver(() => FAR_NB - 0.9, 0.15) }, until: cond.near("R", FAR_NB - 0.9, 0.2), timeout: 8 },
+    { name: `2. ${nb} hops back over Ruben`, do: { [nb]: seq(hopOver(FAR_NB - 1.9), go(() => FAR_NB - 1.9, 0.15, true)), R: go(() => FAR_NB - 0.9, 0.1, true) }, until: cond.all(cond.near(nb, FAR_NB - 1.9, 0.2), (w) => body(w, nb).cx < body(w, "R").cx - 0.6), timeout: 6 },
+    { name: "2. the others cross over the crate; everyone up to the next bridge, Ruben in front", do: queue, until: cond.all(...order.map((r, k) => cond.near(r, BEFORE_R - 0.85 * k, 0.25))), timeout: 20 },
+  ];
 }
 
 /** Beat 3: the neighbour crosses the bridge r first and stands on the jury's pan; then Ruben; then he steps back behind Ruben. */
 function balance(n: number): Phase[] {
   const order = line(n);
   const nb = order[1]!;
+  const fs = order.slice(1);
+  const rest: Phase["do"] = {};
+  fs.forEach((r, k) => (rest[r] = go(() => L_SPOT(k), 0.15, true)));
   return [
     { name: `3. ${nb} hops over Ruben`, do: { [nb]: hopOver(BEFORE_R + 0.9) }, until: (w) => body(w, nb).cx > body(w, "R").cx + 0.5 && body(w, nb).grounded, timeout: 6 },
     { name: `3. ${nb} crosses alone and stands on the jury's pan`, do: { [nb]: go(() => NB_ON_L, 0.15, true) }, until: cond.near(nb, NB_ON_L, 0.2), timeout: 6 },
-    { name: "3. Ruben crosses alone onto the jury's pan", do: { R: go(() => R_ON_L, 0.15, true) }, until: cond.near("R", R_ON_L, 0.2), timeout: 6 },
-    { name: `3. ${nb} hops back over Ruben onto the bridge (the jury's pan holds him now)`, do: { [nb]: seq(hopOver(NB_BACK), go(() => NB_BACK, 0.15, true)) }, until: cond.near(nb, NB_BACK, 0.2), timeout: 6 },
+    { name: "3. Ruben crosses alone, onto the floor cell before the jury's pan", do: { R: go(() => R_FLOOR, 0.15, true) }, until: cond.near("R", R_FLOOR, 0.2), timeout: 6 },
+    { name: `3. ${nb} hops back over Ruben onto the bridge`, do: { [nb]: seq(hopOver(NB_BACK), go(() => NB_BACK, 0.15, true)) }, until: cond.near(nb, NB_BACK, 0.2), timeout: 6 },
+    { name: "3. Ruben onto the jury's pan: now it holds anyone", do: { R: go(() => R_ON_L, 0.15, true) }, until: cond.near("R", R_ON_L, 0.2), timeout: 6 },
+    { name: "3. the others cross onto the jury's pan behind Ruben", do: rest, until: cond.all(...fs.map((r, k) => cond.near(r, L_SPOT(k), 0.25))), timeout: 12 },
   ];
 }
 
@@ -289,15 +361,15 @@ function scie(n: number): Phase[] {
   const on = order.slice(0, -1);
   const last = order[order.length - 1]!;
   const d: Phase["do"] = { [last]: go(() => OFF_X, 0.15, true) };
-  on.forEach((r, k) => (d[r] = go(() => X_SPOT(k), 0.15, true)));
+  on.forEach((r, k) => (d[r] = go(() => X_SPOT(k, n), 0.15, true)));
   const sawUp = (w: CoopWorld) => w.props.saws[0]!.p >= 1 - 1e-6;
   return [
-    { name: `7. everyone but ${last} onto plate x (exactly W-1): the saw goes up`, do: d, until: cond.all(sawUp, cond.near(last, OFF_X, 0.2), ...on.map((r, k) => cond.near(r, X_SPOT(k), 0.2))), timeout: 12 },
+    { name: `7. everyone but ${last} onto plate x (exactly W-1): the saw goes up`, do: d, until: cond.all(sawUp, cond.near(last, OFF_X, 0.2), ...on.map((r, k) => cond.near(r, X_SPOT(k, n), 0.2))), timeout: 12 },
     { name: "7. everyone through the door before the saw comes back", do: { "*": () => seq(go(() => DOOR, 0.3), enter()) }, until: cond.won, timeout: 20 },
   ];
 }
 
-export const solution: CoopSolution = (n) => [...pesee(n), ...brouillon(n), ...balance(n), ...minuterie(n), ...catapulte(n), ...hisse(n), ...relais(n), ...scie(n)];
+export const solution: CoopSolution = (n) => [...pesee(n), ...annexes(n), ...balance(n), ...minuterie(n), ...catapulte(n), ...hisse(n), ...relais(n), ...scie(n)];
 
 
 // --- Shortcuts that must fail --------------------------------------------------------------
@@ -402,17 +474,53 @@ function catapultWithoutProject(n: number): Phase[] {
 }
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** Beat 2: the draft left on plate a; the bridge n carries more than its empty pan k, whoever steps on it. */
-  "Ruben crosses the draft's bridge with nothing on its pan": (n) => [
-    ...cut(n, "2. Ruben pushes"),
-    { name: "the draft stays on plate a; the team walks to the bridge n, Ruben in front", do: { R: go(() => 25.4, 0.15), ...followRuben(n) }, until: cond.near("R", 25.4, 0.2), timeout: 10 },
-    { name: "ATTEMPT: Ruben walks across the bridge n", do: { R: go(() => 31, 0.15, true) }, until: (w) => body(w, "R").cx > PAST_N && body(w, "R").grounded && feet(w, "R") < 14.05, timeout: 6 },
+  /**
+   * Beat 1: the most natural input, everyone holding right from the spawn: Ruben pushes the draft off
+   * plate b, away from plate a (behind it), to its stop. Plate a stays empty, the door stays shut.
+   */
+  "everyone walks right from the spawn: the door stays shut": (n) => [
+    { name: "ATTEMPT: everyone holds right; the door should open", do: { "*": () => hold(1) }, until: gateOpen("G"), timeout: 8 },
   ],
-  /** Beat 2: under the 2-high ceiling a jump rises 1.1 and carries about 1.7: it never clears the 2-wide bridge, and the bridge counts a body in the air over it. */
-  "a friend runs and jumps over the draft's bridge": (n) => [
-    ...cut(n, "2. Ruben pushes"),
-    { name: "the draft stays on plate a; F0 to the corridor, the others behind", do: { F0: go(() => 22.5, 0.15), R: go(() => 21.4, 0.2), ...Object.fromEntries(line(n).slice(1, -1).map((r, k) => [r, go(() => 20.6 - 0.85 * k, 0.3)])) }, until: cond.near("F0", 22.5, 0.2), timeout: 12 },
-    { name: "ATTEMPT: F0 runs and jumps over the bridge n", do: { F0: runAndJump(26.3, 1) }, until: (w) => body(w, "F0").cx > PAST_N && body(w, "F0").grounded && feet(w, "F0") < 14.05, timeout: 4 },
+  /**
+   * Beat 2: the natural walk on, Ruben in front and the others close behind: pan k is empty (the
+   * crate is on the far side), so the bridge sinks under Ruben into the deadly pit.
+   */
+  "everyone walks across the bridge n in single file": (n) => [
+    ...cut(n, "2. through the door"),
+    { name: "the team in the corridor, Ruben in front", do: { R: go(() => 22.6, 0.2), ...followRuben(n) }, until: cond.near("R", 22.6, 0.25), timeout: 12 },
+    { name: "ATTEMPT: everyone walks right in single file over pan k and the bridge n (hopping the crate)", do: { R: goOver(() => 33, 0.2), ...followRuben(n) }, until: allPast(PAST_CRATE - 0.2), timeout: 25 },
+  ],
+  /**
+   * Beat 2, the review's skip (2026-12): Ruben on pan k holds the bridge, the friends cross over his
+   * head, then Ruben steps onto the bridge (k empty) while the friends ahead walk on and pull him
+   * across on the rope. The pit is deadly right under the bridge (`~` at row 15): the rope does not
+   * hold him above it. Before the fix he hung 2.4 under the rim over the spikes and was pulled up.
+   */
+  "Ruben on pan k, the friends across, then they pull Ruben over the bridge": (n) => {
+    const order = line(n);
+    const fs = order.slice(1);
+    const toK: Phase["do"] = { R: go(() => ON_K, 0.12) };
+    fs.forEach((r, k) => (toK[r] = go(() => ON_K - 0.85 * (k + 1), 0.2)));
+    // The neighbour crosses over Ruben's head and past the crate (k holds 2); the rope keeps the others behind.
+    const over: Phase["do"] = { R: go(() => ON_K, 0.1, true), [fs[0]!]: go(() => PAST_CRATE, 0.15) };
+    const pull: Phase["do"] = { R: hold(1) };
+    fs.forEach((r) => (pull[r] = hold(1)));
+    return [
+      ...cut(n, "2. through the door"),
+      { name: "Ruben onto pan k, the others behind him", do: toK, until: cond.all(...order.map((r, k) => cond.near(r, ON_K - 0.85 * k, 0.25))), timeout: 15 },
+      { name: "Ruben's neighbour over his head and across the bridge (k holds 2)", do: over, until: cond.all(cond.near(fs[0]!, PAST_CRATE, 0.2), (w) => feet(w, fs[0]!) > 13.99), timeout: 15 },
+      { name: "ATTEMPT: Ruben steps onto the bridge (k empty) as his neighbour walks on and pulls", do: pull, until: (w) => body(w, "R").cx > 28.4 && body(w, "R").grounded && feet(w, "R") < 14.05, timeout: 8 },
+    ];
+  },
+  /**
+   * Beat 2: a running jump over the bridge with slack rope (the others follow): under the 2-high
+   * ceiling a jump rises 1.1 and carries about 1.7 cells, the bridge is 2 wide and counts a body in
+   * the air over it (`hover`), and k is empty.
+   */
+  "Ruben runs and jumps over the bridge n, the team following": (n) => [
+    ...cut(n, "2. through the door"),
+    { name: "the team in the corridor, Ruben in front", do: { R: go(() => 22.0, 0.2), ...followRuben(n) }, until: cond.near("R", 22.0, 0.25), timeout: 12 },
+    { name: "ATTEMPT: Ruben runs and jumps over pan k and the bridge n, the team following", do: { R: runAndJump(24.9, 1), ...followRuben(n, false) }, until: (w) => body(w, "R").cx > 28.4 && body(w, "R").grounded && feet(w, "R") < 14.05, timeout: 5 },
   ],
   /** Beat 3: the jury weighs 1, Ruben 2: Ruben first sinks the bridge r. */
   "Ruben crosses the jury's bridge first": (n) => [...cut(n, "3. "), { name: "ATTEMPT: Ruben walks across the bridge r onto the jury's pan", do: { R: go(() => R_ON_L, 0.15, true) }, until: cond.near("R", R_ON_L, 0.2), timeout: 6 }],
@@ -422,7 +530,7 @@ export const shortcuts: Record<string, CoopSolution> = {
     { name: "Ruben backs up", do: { R: go(() => 31.6, 0.15), ...Object.fromEntries(line(n).slice(1).map((r, k) => [r, go(() => 30.75 - 0.85 * k, 0.3)])) }, until: cond.near("R", 31.6, 0.2), timeout: 8 },
     { name: "ATTEMPT: Ruben runs and jumps over the bridge r", do: { R: runAndJump(34.3, 1) }, until: (w) => body(w, "R").cx > 37.4 && body(w, "R").grounded && feet(w, "R") < 14.05, timeout: 4 },
   ],
-  /** Beat 4: pressed first, the timer runs out while the project is still on the bridge (13.2 s for 10-10.5). */
+  /** Beat 4: pressed first, the timer runs out while the project is still on the bridge (the timer holds 10 s, 11.5 s from 4 players). */
   "everyone on the timer plate, then the project pushed from its home": (n) => {
     const order = line(n);
     const onT: Phase["do"] = {};
@@ -467,10 +575,10 @@ export const shortcuts: Record<string, CoopSolution> = {
   "everyone on plate x: the saw stays down": (n) => {
     const order = line(n);
     const d: Phase["do"] = {};
-    order.forEach((r, k) => (d[r] = go(() => X_SPOT(k), 0.15, true)));
+    order.forEach((r, k) => (d[r] = go(() => 67.5 + 0.85 * k, 0.15, true)));
     return [
       ...cut(n, "7. everyone but"),
-      { name: "everyone onto plate x", do: d, until: cond.all(...order.map((r, k) => cond.near(r, X_SPOT(k), 0.2))), timeout: 12 },
+      { name: "everyone onto plate x", do: d, until: cond.all(...order.map((r, k) => cond.near(r, 67.5 + 0.85 * k, 0.2))), timeout: 12 },
       { name: "ATTEMPT: the saw goes up", do: {}, until: (w) => w.props.saws[0]!.p >= 1 - 1e-6, timeout: 4 },
     ];
   },
@@ -484,6 +592,22 @@ export const shortcuts: Record<string, CoopSolution> = {
 // --- Recoveries that must finish -----------------------------------------------------------
 
 export const recoveries: Record<string, CoopSolution> = {
+  /**
+   * Beat 2: Ruben steps off pan k while his neighbour pushes the crate back: the crate on the empty
+   * bridge sinks it, falls into the deadly pit and is back home on the far floor (no soft-lock);
+   * everyone back as before the crossing (the neighbour back over Ruben on k), and the plan again.
+   */
+  "the crate pushed onto the bridge with nobody on pan k: it falls in and comes back": (n) => {
+    const nb = line(n)[1]!;
+    const back: Phase["do"] = { R: go(() => 23.3, 0.15, true) };
+    line(n).slice(2).forEach((r, k) => (back[r] = go(() => 21.75 - 0.85 * k, 0.2, true)));
+    return [
+      ...cut(n, `2. ${nb} pushes the crate`),
+      { name: `${nb} starts pushing the crate back`, do: { [nb]: hold(-1), R: go(() => ON_K - 0.1, 0.1, true) }, until: (w) => annexe(w).x <= 27.5, timeout: 6 },
+      { name: "Ruben steps back off pan k as the crate reaches the bridge: it sinks, the crate falls and is back home", do: { ...back, [nb]: until((w) => !annexe(w).atHome && annexe(w).y > 13.5, hold(-1), go(() => 29.4, 0.15, true)) }, until: (w) => annexe(w).atHome && body(w, nb).cx > 28.9 && body(w, nb).grounded, timeout: 10 },
+      ...from(n, "2. through the door"),
+    ];
+  },
   /** Beat 4: across without the project; the twin plate Y (everyone) brings the bridge back, and the plan again. */
   "across the timed bridge without the project, and back on the twin plate": (n) => {
     const order = line(n);
