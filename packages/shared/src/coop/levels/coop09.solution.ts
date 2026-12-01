@@ -142,14 +142,16 @@ function ponctualite(n: number): Phase[] {
 
 // --- Beat 2: le correcteur (the PC tower under two clock saws, the relay of plates, the step) --
 /**
- * The PC tower c (x 24, 1 x 2, need 2), saw g (x 27, period 6, up at t = 0: open while t mod 6 is
- * outside 2-4), saw h (x 33, up at t = 3: closed 5-7), plates m (x 35-36) and r (x 40-41, at the
- * foot of the step, 4 high) on the gate e (x 37). The whole line pushes (a row's strengths add up).
+ * The PC tower c (x 24, 1 x 2, need 2; a crate stop at x 23), saw g (x 27, period 6, up at t = 0: open
+ * while t mod 6 is outside 2-4), saw h (x 33, up at t = 3: closed 5-7), the door spikes e (x 37, out
+ * unless pc), plates m (x 35-36) and r (x 38-39, at the foot of the step, 4 high, x 40). The whole line
+ * pushes (a row's strengths add up): its back stands on m while the PC crosses the strip, the PC rests
+ * on r against the step and holds the strip in while the last one leaves m.
  */
 const SAWS = { period: 6, gFrom: 4.05, hFrom: 1.05 };
 const BOX_AT_G = 27.1;
 const BOX_AT_H = 32.6;
-const BOX_HOME = 41;
+const BOX_HOME = 39;
 const LEDGE = 21;
 
 function correcteur(n: number): Phase[] {
@@ -159,9 +161,9 @@ function correcteur(n: number): Phase[] {
     { name: "2. the PC pushed up to the first saw", do: push(BOX_AT_G), until: (w) => crateX(w) >= BOX_AT_G - 1e-3, timeout: 8 },
     { name: "2. under the first saw as it rises, the PC between the saws", do: push(BOX_AT_H, SAWS.gFrom), until: (w) => crateX(w) >= BOX_AT_H - 1e-3, timeout: 10 },
     {
-      name: "2. under the second saw as it rises, the PC over plate m (the gate opens), through the gate onto plate r",
+      name: "2. under the second saw as it rises, the PC over plate m (the spikes go in), over the strip onto plate r",
       do: push(BOX_HOME, SAWS.hFrom),
-      until: cond.all((w) => crateX(w) >= BOX_HOME - 1e-3, cond.gateOpen("e")),
+      until: cond.all((w) => crateX(w) >= BOX_HOME - 1e-3, linkOn("pc")),
       timeout: 10,
     },
   ];
@@ -169,11 +171,11 @@ function correcteur(n: number): Phase[] {
   l.forEach((r, k) => {
     // The ones up wait by the ledge's edge (a short rope to the climber below), and step on once he is on the PC.
     const onBox = (w: CoopWorld) => body(w, r).grounded && Math.abs(feetOf(w, r) - (LEDGE + 2)) < 0.05;
-    const up: Phase["do"] = Object.fromEntries(l.slice(0, k).map((q, j) => [q, seq(walk(42.45 + 0.9 * (k - 1 - j), { ...never, tol: 0.1 }), when(onBox, walk(43.6 + 0.9 * (k - 1 - j), never)))]));
+    const up: Phase["do"] = Object.fromEntries(l.slice(0, k).map((q, j) => [q, seq(walk(40.45 + 0.9 * (k - 1 - j), { ...never, tol: 0.1 }), when(onBox, walk(41.6 + 0.9 * (k - 1 - j), never)))]));
     phases.push({
       name: `2. ${r} up the PC tower onto the ledge`,
-      do: { ...up, ...goTo(queue(l.slice(k + 1), 40.35 - 0.9)), [r]: seq(walk(40.35, { ...never, tol: 0.15 }), jumpTo(41.5), jumpTo(43.0)) },
-      until: cond.all(cond.standsAbove(r, LEDGE), (w) => body(w, r).cx > 42.4),
+      do: { ...up, ...goTo(queue(l.slice(k + 1), 38.35 - 0.9)), [r]: seq(walk(38.35, { ...never, tol: 0.15 }), jumpTo(39.5), jumpTo(41.0)) },
+      until: cond.all(cond.standsAbove(r, LEDGE), (w) => body(w, r).cx > 40.4),
       timeout: 8,
     });
   });
@@ -555,15 +557,15 @@ export const smallTeamShortcuts: Record<string, CoopSolution> = {
       ...ponctualite(n),
       ps[0]!,
       ps[1]!,
-      { name: "under the second saw, the PC onto plate m only", do: Object.fromEntries(line(n).map((r) => [r, when(clockIn(SAWS.period, SAWS.hFrom, SAWS.hFrom + 0.3), pushTo(35.2))])), until: cond.all((w) => crateX(w) >= 35.2 - 1e-3, cond.gateOpen("e")), timeout: 10 },
+      { name: "under the second saw, the PC onto plate m only", do: Object.fromEntries(line(n).map((r) => [r, when(clockIn(SAWS.period, SAWS.hFrom, SAWS.hFrom + 0.3), pushTo(35.2))])), until: cond.all((w) => crateX(w) >= 35.2 - 1e-3, linkOn("pc")), timeout: 10 },
       {
         name: "one by one over the PC (not pushing it), through the gate to the step",
-        do: { F0: seq(jumpTo(37.4), walk(41.45, never)), R: seq(when((w) => body(w, "F0").cx > 37, walk(34.3, { ...never, tol: 0.1 })), jumpTo(37.4), walk(40.4, never)) },
-        until: cond.all(allNear([["F0", 41.45], ["R", 40.4]], 0.2), (w) => crateX(w) < 36),
+        do: { F0: seq(jumpTo(37.4), walk(39.45, never)), R: seq(when((w) => body(w, "F0").cx > 37, walk(34.3, { ...never, tol: 0.1 })), jumpTo(37.4), walk(38.4, never)) },
+        until: cond.all(allNear([["F0", 39.45], ["R", 38.4]], 0.2), (w) => crateX(w) < 36),
         timeout: 8,
       },
-      { name: "F0 climbs onto R", do: { F0: mount("R", { side: 1 }), R: walk(40.4, { ...never, tol: 0.05 }) }, until: cond.on("F0", "R"), timeout: 10 },
-      { name: "ATTEMPT: F0 jumps from Ruben's head for the ledge", do: { F0: seq(jumpTo(42.7), wait(0.3), jumpTo(42.7, { rise: 0.3 })) }, until: cond.all(cond.standsAbove("F0", LEDGE), (w) => body(w, "F0").cx > 42.3), timeout: 5 },
+      { name: "F0 climbs onto R", do: { F0: mount("R", { side: 1 }), R: walk(38.4, { ...never, tol: 0.05 }) }, until: cond.on("F0", "R"), timeout: 10 },
+      { name: "ATTEMPT: F0 jumps from Ruben's head for the ledge", do: { F0: seq(jumpTo(40.7), wait(0.3), jumpTo(40.7, { rise: 0.3 })) }, until: cond.all(cond.standsAbove("F0", LEDGE), (w) => body(w, "F0").cx > 40.3), timeout: 5 },
     ];
   },
 
