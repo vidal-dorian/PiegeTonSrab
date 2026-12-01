@@ -92,7 +92,7 @@ function trainTo(x: number, top: number, foot: number): Goal {
 // --- Beat 1: la générale ----------------------------------------------------------------------
 /**
  * The top floor, going right: the corridor (x 1-31, floor top 6, 2 high; the team spawns at its left
- * end) under the gallery (x 11-40, floor top 3, a grille: the rope passes). The hole up into the
+ * end) under the gallery (x 11-43, floor top 3, a grille: the rope passes). The hole up into the
  * gallery (x 9-10) is a train of towers: each friend on the head of the one behind him, the last on
  * Ruben, who stays below. Ruben's latched plate N (x 13-14) opens the gallery's gate O (x 16); the
  * friends' latched plate P (x 18-22, every friend) opens the corridor's gate Q (x 17); Ruben's plate R
@@ -213,21 +213,27 @@ function downTo(x: number, feet: number): Goal {
   return { label: `down at ${x}`, step: (c) => w0.step(c), done: (c) => c.w.bodies[c.i]!.y + c.w.bodies[c.i]!.height >= feet && c.w.bodies[c.i]!.grounded };
 }
 
-// --- Beat 3: l'escalier -----------------------------------------------------------------------
+// --- Beat 3: le compte à rebours --------------------------------------------------------------
 /**
- * Floor 1: the corridor (floor top 26) from the shaft's foot to the approach (x 31-36), S1 (A, x
- * 37-42, top 24), the switch s over x 37, S2h (B, x 37-38, top 23), S2 (B, x 39-42, top 22), the
- * bridge (B, x 43-50, top 22).
+ * Floor 1: the corridor (floor top 26) from the shaft's foot to the approach (x 31-36), the minuterie
+ * g (x 31-35, need 2, 4 s), the first step S1 (I, x 37-42, top 24: solid only while g runs), the
+ * switch s over x 37, S2h (B, x 37-38, top 23), S2 (B, x 39-42, top 22), the bridge (B, x 43-50, top
+ * 22) over the pit (floor top 29).
  */
 const UNDER_S = 37.5;
 const CLIMB_FROM = 36.4;
+const ON_G = 34.6;
 /** Seat order on S1, left to right: Ruben under the switch, then his neighbour... F0 at the right. */
 const s1Spots = (n: number) => queue([...line(n)].reverse(), UNDER_S, -1.0).reverse() as Array<[Role, number]>;
 
-/** Down the shaft into the corridor, along it to the staircase, then up onto S1 one by one (Ruben last, under the switch). */
+/**
+ * Down the shaft into the corridor, along it to the staircase; Ruben onto the minuterie (S1 appears),
+ * the friends up onto S1 one by one; then Ruben off it (4 s) and up onto S1 under the switch.
+ */
 function toStaircase(n: number): Phase[] {
   const l = line(n);
-  const approach = queue(l, 35.6);
+  const fs = friends(n);
+  const approach = queue(l, 35.6).map(([r, x]): [Role, number] => [r, r === "R" ? Math.min(x, ON_G) : x]);
   const spots = s1Spots(n);
   const phases: Phase[] = [
     {
@@ -238,24 +244,30 @@ function toStaircase(n: number): Phase[] {
       timeout: 15,
     },
   ];
-  l.forEach((r, k) => {
-    const up: Array<[Role, number]> = spots.slice(0, k + 1).map(([q, x]) => [q, x - 1.0 * (n - 1 - k)]);
-    const behind: Phase["do"] = goTo(queue(l.slice(k + 1), CLIMB_FROM - 0.9));
+  fs.forEach((r, k) => {
+    const up: Array<[Role, number]> = spots.slice(0, k + 1).map(([q, x]) => [q, x - 1.0 * (n - 2 - k)]);
+    const behind = queue(fs.slice(k + 1), CLIMB_FROM - 0.9);
     phases.push({
-      name: `3. ${r} up onto S1`,
-      do: { ...behind, ...goTo(up.slice(0, k)), [r]: seq(walk(CLIMB_FROM, { ...never, tol: 0.15 }), jumpTo(UNDER_S, { rise: 0.15 }), walk(UNDER_S, { ...never, tol: 0.1 })) },
-      until: cond.all(cond.standsAbove(r, 24), allNear(up, 0.15)),
-      timeout: 6,
+      name: `3. ${r} up onto S1${k === 0 ? " (Ruben on the minuterie holds it)" : ""}`,
+      do: { ...goTo(behind), ...goTo(up.slice(0, k)), R: walk(ON_G, { ...never, tol: 0.3 }), [r]: seq(when((w) => !w.props.gates.find((g) => g.thing.char === "I")!.open, walk(CLIMB_FROM, { ...never, tol: 0.15 })), jumpTo(up[k]![1], { rise: 0.15 }), walk(up[k]![1], { ...never, tol: 0.1 })) },
+      until: cond.all(cond.standsAbove(r, 24), allNear(up, 0.15), cond.plateActive("g")),
+      timeout: 8,
     });
+  });
+  phases.push({
+    name: "3. Ruben off the minuterie (4 s) and up onto S1 under the switch",
+    do: { ...goTo(spots.slice(0, n - 1)), R: seq(walk(CLIMB_FROM, { ...never, tol: 0.15 }), jumpTo(UNDER_S, { rise: 0.15 }), walk(UNDER_S, { ...never, tol: 0.1 })) },
+    until: cond.all(cond.standsAbove("R", 24), allNear(spots, 0.15)),
+    timeout: 6,
   });
   return phases;
 }
 
-/** « 3, 2, 1, saute ! »: everyone on S1 jumps at once; Ruben's head (under the switch) hits it. */
+/** « 3, 2, 1… »: everyone on S1 jumps at once; Ruben's head (under the switch) hits it, S2 appears under them. */
 function countdown(): Phase[] {
   return [
     {
-      name: "3. the countdown: everyone jumps, Ruben's head hits the switch: S1 goes, S2 appears under them",
+      name: "3. the countdown, before the minuterie runs out: everyone jumps, Ruben's head hits the switch, S2 appears under them",
       do: { "*": () => hop() },
       until: cond.all((w) => w.props.active === "B", cond.allAbove(23)),
       timeout: 4,
@@ -295,9 +307,9 @@ function pics(n: number): Phase[] {
 // --- Beat 5: le ressort -----------------------------------------------------------------------
 /**
  * The minuterie m (x 89-90, need 2: Ruben, or two friends) at the end of the corridor, the spring
- * (x 91, floor top 22) in the bay beyond it, the saw z at the upper corridor's mouth (x 90, row 17;
- * it slides right into the bay while m runs), the upper corridor (x 80-90, floor top 19) going back
- * left over the corridor.
+ * (x 91, floor top 22) in the bay beyond it, the 2x2 saw z at the upper corridor's mouth (x 90-91,
+ * rows 17-18; it slides right across the bay into its far wall while m runs), the upper corridor
+ * (x 84-90, floor top 19) going back left over the corridor.
  */
 const PLATE_FRONT = 90.4;
 const PLATE_BACK = 89.4;
@@ -379,7 +391,7 @@ function montee(n: number): Phase[] {
   ];
 }
 
-// --- Beat 7: les néons -------------------------------------------------------------------------
+// --- Beat 7: le tableau électrique -------------------------------------------------------------------------
 /**
  * Floor 2 (top 16), going left: side 0 (x 69-80) with the terminal A (x 69-70), the gap X (x 66-68,
  * grille on "a|b"), side 1 (x 59-65) with B (x 59-60), the gap Y (x 56-58, on "!a"), side 2 (x
@@ -405,7 +417,7 @@ function neons(n: number): Phase[] {
   const back1 = splitAt(n, SIDE1_EDGE, RUBEN_ON_A);
   const back2 = splitAt(n, SIDE2_EDGE, RUBEN_ON_B);
   return [
-    { name: "7. les néons: the line on side 0, F0 at the terminal A", do: goTo(s0), until: allNear(s0, 0.25), timeout: 10 },
+    { name: "7. le tableau électrique: the line on side 0, F0 at the terminal A", do: goTo(s0), until: allNear(s0, 0.25), timeout: 10 },
     { name: "7. F0 prompts « Allume le néon A »: X (A or B) appears", do: { F0: use() }, until: linkOn("a"), timeout: 2 },
     { name: "7. everyone over X onto side 1, F0 at B", do: goTo(s1), until: allNear(s1, 0.25), timeout: 10 },
     { name: "7. F0 prompts « Allume le néon B »", do: { F0: use() }, until: linkOn("b"), timeout: 2 },
@@ -423,7 +435,7 @@ function neons(n: number): Phase[] {
  * The booth (la régie, floor top 16 over a grille, x 14-44) over the stage (l'estrade, floor top
  * 19). The hatch h (x 42-44) in the booth's floor; Ruben's terminal u (x 38-39), the bugs x (x
  * 31-36), the wifi saw W (x 26) and the clock spikes i (x 21-24) on the stage; the wifi plate p
- * (x 21-24), the friends' terminal v (x 18-19) and the projo o (x 14-15) in the booth; the jury's
+ * (x 20-24), the friends' terminal v (x 29-30) and the projo o (x 14-15) in the booth; the jury's
  * terminal j (x 14-15) on the stage.
  */
 const PAST_HATCH = 41.4;
@@ -552,7 +564,7 @@ const TUNNEL = 51;
 const upToPics = (n: number): Phase[] => [...preStaircase(n), ...escalier(n), ...toPics(n)];
 /** Everything up to the spring. */
 const upToRessort = (n: number): Phase[] => [...upToPics(n), ...pics(n)];
-/** Everything up to les néons. */
+/** Everything up to le tableau électrique. */
 const upToNeons = (n: number): Phase[] => [...upToRessort(n), ...ressort(n), ...montee(n)];
 /** Everything up to the stage, Ruben on it. */
 const upToStage = (n: number): Phase[] => [...upToNeons(n), ...neons(n), ...toHatch(n)];
@@ -649,6 +661,32 @@ export const shortcuts: Record<string, CoopSolution> = {
     return [...generale(n), ...r.slice(0, 3), { name: "back left: the friends between the terminal and d, Ruben past d", do: goTo(atTerminal, {}), until: allNear(atTerminal, 0.3), timeout: 15 }, { name: "ATTEMPT: F0 prompts « Ouvre la trappe »", do: { F0: use() }, until: linkOn("trappe"), timeout: 2 }];
   },
 
+  /** Le compte à rebours: the minuterie left to run out with everyone on S1: S1 goes from under them, and nobody reaches the switch from the floor. */
+  "the countdown after the minuterie ran out": (n) => [
+    ...preStaircase(n),
+    ...toStaircase(n),
+    { name: "everyone waits on S1 until the minuterie runs out", do: {}, until: (w) => w.props.gates.find((g) => g.thing.char === "I")!.open && w.bodies.every((b) => b.grounded && b.y + b.height > 25.9), timeout: 8 },
+    { name: "ATTEMPT: the countdown from the floor", do: { "*": () => hop() }, until: (w) => w.props.active === "B", timeout: 3 },
+  ],
+
+  /**
+   * Le compte à rebours without the minuterie: a tower on the floor under the switch (Ruben's
+   * neighbour on Ruben, the others ahead, nobody on the minuterie), its top hits the switch and jumps
+   * onto S2h, then hauls the others.
+   */
+  "a tower under the switch instead of the minuterie": (n) => {
+    const fs = friends(n);
+    const top = fs[fs.length - 1]!;
+    const ahead = queue(fs.slice(0, -1), 39.6 + (n - 3), 1.0);
+    return [
+      ...preStaircase(n),
+      toStaircase(n)[0]!,
+      { name: `Ruben under the switch, ${top} beside him, the others ahead (nobody on the minuterie)`, do: { ...goTo(ahead), R: walk(37.5, { ...never, tol: 0.1 }), [top]: walk(38.55, { ...never, tol: 0.15 }) }, until: allNear([...ahead, ["R", 37.5], [top, 38.55]], 0.2), timeout: 10 },
+      climb(top, "R", 1),
+      { name: `ATTEMPT: ${top} hits the switch from Ruben's head and climbs onto S2h, then everyone hauled up`, do: { [top]: seq(hop(), jumpTo(38.2, { rise: 0.2 }), walk(40.5, never)), ...Object.fromEntries(line(n).filter((r) => r !== top).map((r) => [r, trainTo(44, 23, 37.5)])) }, until: cond.allAbove(23), timeout: 10 },
+    ];
+  },
+
   /** Les pics: a friend prompts « Sors les pics »: Claude does it (they are out already), and F0 walks on over the first strip. */
   "a friend prompts « Sors les pics »": (n) => {
     const l = line(n);
@@ -690,7 +728,7 @@ export const shortcuts: Record<string, CoopSolution> = {
     { name: "ATTEMPT: F0 jumps for floor 2 from the shaft's floor", do: { F0: seq(sawPasses("c", 83.1), jumpTo(79.3, { rise: 0.12 })) }, until: cond.standsAbove("F0", FLOOR2), timeout: 5 },
   ],
 
-  /** Les néons: the best running jump over X (3 wide, 2 high over it). */
+  /** Le tableau électrique: the best running jump over X (3 wide, 2 high over it). */
   "a jump over a neon gap": (n) => [
     ...upToNeons(n),
     neons(n)[0]!,
@@ -698,7 +736,7 @@ export const shortcuts: Record<string, CoopSolution> = {
   ],
 
   /**
-   * Les néons without B: A lit, everyone over X, then Ruben back on side 0 puts A out (Y appears)
+   * Le tableau électrique without B: A lit, everyone over X, then Ruben back on side 0 puts A out (Y appears)
    * with B dark: X goes with it, and Ruben walks for side 1.
    */
   "the neons without B": (n) => {
@@ -713,7 +751,7 @@ export const shortcuts: Record<string, CoopSolution> = {
     ];
   },
 
-  /** Les néons: C lit but B still lit: the team walks on over Z's gap. */
+  /** Le tableau électrique: C lit but B still lit: the team walks on over Z's gap. */
   "over Z with B still lit": (n) => [
     ...upToNeons(n),
     ...neons(n).slice(0, 8),
@@ -766,6 +804,21 @@ export const shortcuts: Record<string, CoopSolution> = {
  * the booth while the others stand on the wifi plate (it needs every friend).
  */
 export const bigTeamShortcuts: Record<string, CoopSolution> = {
+  /** Le compte à rebours without the minuterie, from 4 players: a 3-tower on Ruben under the switch, its top hits it and climbs onto S2h, then hauls the others. */
+  "a 3-tower under the switch instead of the minuterie": (n) => {
+    const fs = friends(n);
+    const mid = fs[fs.length - 1]!;
+    const top = fs[fs.length - 2]!;
+    const ahead = queue(fs.slice(0, -2), 40.6 + (n - 4), 1.0);
+    return [
+      ...preStaircase(n),
+      toStaircase(n)[0]!,
+      { name: "Ruben under the switch, the two next beside him, the others ahead", do: { ...goTo(ahead), R: walk(37.5, { ...never, tol: 0.1 }), [mid]: walk(38.55, { ...never, tol: 0.15 }), [top]: walk(39.6, { ...never, tol: 0.15 }) }, until: allNear([...ahead, ["R", 37.5], [mid, 38.55], [top, 39.6]], 0.2), timeout: 10 },
+      climb(mid, "R", 1),
+      climb(top, mid, 1),
+      { name: `ATTEMPT: ${top} hits the switch from the 3-tower and climbs onto S2h, then everyone hauled up`, do: { [top]: seq(hop(), jumpTo(38.2, { rise: 0.2 }), walk(40.5, never)), ...Object.fromEntries(line(n).filter((r) => r !== top).map((r) => [r, trainTo(44, 23, 37.5)])) }, until: cond.allAbove(23), timeout: 12 },
+    ];
+  },
   "the Wi-Fi with a friend missing": (n) => {
     const fs = friends(n);
     const nb = fs[fs.length - 1]!;
@@ -870,7 +923,7 @@ export const recoveries: Record<string, CoopSolution> = {
     ...laDemo(n),
   ],
 
-  /** Les néons: Ruben puts A out before B is lit (the friends already on side 1): X goes, Ruben is cut off; a friend lights B, X comes back. */
+  /** Le tableau électrique: Ruben puts A out before B is lit (the friends already on side 1): X goes, Ruben is cut off; a friend lights B, X comes back. */
   "Ruben puts A out before B is lit": (n) => {
     const back1 = splitAt(n, SIDE1_EDGE, RUBEN_ON_A);
     const ne = neons(n);

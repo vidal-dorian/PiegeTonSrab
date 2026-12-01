@@ -12,11 +12,18 @@
  * - La répétition: the trap answers a friend only on "projector on t, weight 2 on d, nothing on n";
  *   Ruben's prompt, inverted, keeps it shut; the projector cannot be pushed left off its plate; the
  *   trap never shuts again.
+ * - Le compte à rebours: the first step holds only while the minuterie runs (Ruben alone, or two
+ *   friends, and 4 s after).
+ * - Le ressort: a thrown friend who keeps holding right after takeoff no longer dies on the parked
+ *   saw (it parks inside the bay's far wall; the review's sweep, re-run).
+ * - Signs: none on a plate's row near a plate, none in the top HUD's rows.
+ * - Human pace: the solution still finishes at paced(1.5) at 2 and 5 players (every timer and clock
+ *   window).
  * - Les pics: a friend's « Sors les pics » changes nothing; Ruben's puts the first strip away for 6 s
  *   and brings the second out meanwhile; a body on the first strip when it comes back dies.
  * - Le ressort: the minuterie needs 2 (one friend does nothing, two friends or Ruben do), the saw
  *   slides away and comes back 1.5 s after it is left.
- * - Les néons: friends light, Ruben puts out; X on A or B, Y on not A, Z on C and not B.
+ * - Le tableau électrique: friends light, Ruben puts out; X on A or B, Y on not A, Z on C and not B.
  * - La démo: Ruben's « Annule la mise à jour » starts the update (the bugs go), a friend's stops it;
  *   the wifi toggle flips only with every friend on it, and again when one of them hops; the jury's
  *   terminal answers only Ruben, only on its three conditions, and opens the booth's floor and the
@@ -26,10 +33,10 @@
  *   2.4 s cycle, with the friends following above (the solution's own phases).
  */
 import { describe, expect, it } from "vitest";
-import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, COOP_DT, COOP_LEVELS, CoopWorld, parseCoopLevel, type CoopEvent } from "@game/shared/coop";
-import { cond, friends, runSolution, seq, walk, when, type CoopSolution, type Phase, type Role } from "@game/shared/coop/bots";
+import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_DT, COOP_LEVELS, CoopWorld, parseCoopLevel, type CoopEvent } from "@game/shared/coop";
+import { cond, friends, paced, runSolution, seq, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "@game/shared/coop/bots";
 import { coop10c } from "../../../shared/src/coop/levels/coop10c";
-import { bigTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop10c.solution";
+import { bigTeamShortcuts, parts, solution } from "../../../shared/src/coop/levels/coop10c.solution";
 
 const H = 0.9;
 const sec = (s: number) => Math.round(s / COOP_DT);
@@ -66,6 +73,51 @@ const spikesOut = (w: CoopWorld, char: string) => w.props.spikesOut(w.props.spik
 const sawP = (w: CoopWorld, char: string) => w.props.saws.find((s) => s.thing.char === char)!.p;
 const died = (ev: CoopEvent[]) => ev.some((e) => e.kind === "death");
 const feetOf = (w: CoopWorld, i: number) => w.bodies[i]!.y + w.bodies[i]!.height;
+
+describe("coop10c, signs and pace", () => {
+  it("no sign sits on a plate's row over a plate, nor in the top HUD's two rows", () => {
+    const lv = parseCoopLevel(coop10c, 5);
+    for (const sg of coop10c.signs ?? []) {
+      expect(sg.y, sg.text).toBeGreaterThanOrEqual(2);
+      const half = sg.text.length * 0.16;
+      const row = Math.floor(sg.y);
+      const hit = lv.things.filter((t) => t.def.kind === "plate" && t.y === row && t.x < sg.x + half && sg.x - half < t.x + t.w);
+      expect(hit.map((t) => t.char), sg.text).toEqual([]);
+    }
+    expect((coop10c.signs ?? []).some((sg) => sg.text.includes("pèse 2"))).toBe(false);
+  });
+
+  it("the solution still finishes at human pace (paced 1.5) at 2 and 5 players", () => {
+    for (const n of [2, 5]) {
+      const r = runSolution(coop10c, n, paced(coop10c, n, solution, 1.5));
+      expect(r.failure, `${n} players`).toBeUndefined();
+    }
+  });
+});
+
+describe("coop10c, le compte à rebours", () => {
+  it("the first step holds only while the minuterie runs: Ruben alone or two friends, and 4 s after", () => {
+    const w = world(3);
+    const s1 = () => !gateOpen(w, "I");
+    at(w, 0, 33.0, 26);
+    at(w, 1, 29.5, 26);
+    at(w, 2, 28.0, 26);
+    run(w, sec(0.5));
+    expect(s1()).toBe(false);
+    at(w, 1, 34.0, 26);
+    run(w, sec(0.5));
+    expect(s1()).toBe(true);
+    at(w, 0, 29.0, 26);
+    at(w, 1, 30.0, 26);
+    run(w, sec(3.7));
+    expect(s1()).toBe(true);
+    run(w, sec(0.5));
+    expect(s1()).toBe(false);
+    at(w, 2, 32.5, 26);
+    run(w, sec(0.5));
+    expect(s1()).toBe(true);
+  });
+});
 
 describe("coop10c, the finale", () => {
   it("is the campaign's last level, Ruben at the back; the jury's terminal takes Ruben's prompt on three conditions", () => {
@@ -227,20 +279,20 @@ describe("coop10c, le ressort", () => {
     expect(w.props.plates.find((p) => p.thing.char === "m")!.active).toBe(false);
     expect(sawP(w, "z")).toBe(0);
     at(w, 1, 90.5, 22);
-    run(w, sec(1.2));
+    run(w, sec(2.2));
     expect(sawP(w, "z")).toBe(1);
-    // Both off it: still away 1.4 s later, coming back after 1.6 s.
+    // Both off it: still away 1.4 s later, coming back after 1.6 s (2 s each way, into the far wall).
     at(w, 0, 86.5, 22);
     at(w, 1, 87.5, 22);
     run(w, sec(1.4));
     expect(sawP(w, "z")).toBe(1);
     run(w, sec(0.3));
     expect(sawP(w, "z")).toBeLessThan(1);
-    run(w, sec(1.5));
+    run(w, sec(2.2));
     expect(sawP(w, "z")).toBe(0);
     // Ruben alone weighs 2.
     at(w, 2, 89.9, 22);
-    run(w, sec(1.2));
+    run(w, sec(2.2));
     expect(sawP(w, "z")).toBe(1);
   });
 
@@ -258,7 +310,33 @@ describe("coop10c, le ressort", () => {
   });
 });
 
-describe("coop10c, les néons", () => {
+describe("coop10c, le ressort's saw parks out of the throw's drift", () => {
+  /** Step right off the minuterie onto the spring, keep holding right `hold` s into the air, then steer left. */
+  function throwHold(hold: number): Goal {
+    let air = 0;
+    return {
+      label: "throw",
+      step(c) {
+        if (!c.w.bodies[c.i]!.grounded) air++;
+        if (air === 0 || air * COOP_DT < hold) return BIT_RIGHT;
+        return BIT_LEFT;
+      },
+    };
+  }
+  it("a thrown friend holding right 0.3-0.4 s still lands in the upper corridor (he died on the parked saw before)", () => {
+    for (const hold of [0.3, 0.4]) {
+      const sol: CoopSolution = (m) => {
+        const pre = [...parts.generale(m), ...parts.repetition(m), ...parts.toStaircase(m), ...parts.countdown(), ...parts.toPics(m), ...parts.pics(m), ...parts.ressort(m).slice(0, 2)];
+        const p: Phase = { name: "F0 thrown", do: { F0: throwHold(hold) }, until: cond.all(cond.standsAbove("F0", 19), (w) => w.bodies[0]!.grounded, (w) => w.bodies[0]!.cx < 90), timeout: 3 };
+        return [...pre, p];
+      };
+      const r = runSolution(coop10c, 2, sol);
+      expect(r.failure ?? "every phase", `hold ${hold}`).toMatch(/^every phase/);
+    }
+  });
+});
+
+describe("coop10c, le tableau électrique", () => {
   it("friends light a neon, Ruben puts it out: X on A or B, Y on not A, Z on C and not B", () => {
     const w = world(2);
     const bridges = () => ["X", "Y", "Z"].map((c) => !gateOpen(w, c));
