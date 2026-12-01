@@ -28,14 +28,15 @@
  *    A clock saw (y, x 65, period 5) crosses the bridge: Ruben types when it suits the saw.
  * 5. L'escalier A/B (x 69-84). Everyone on S1 (A, top 19), Ruben under the switch q; « 3, 2, 1 » :
  *    his head swaps A to B, S2 (top 17) appears under the others (S2h one lower under him), and S2
- *    leads over the pit into the tunnel (floor 17). S1's end is 5 cells from the tunnel.
- * 6. Le pont fragile (x 85-97, the 2-high tunnel). The fragile bridge f (x 85-87) holds one friend
+ *    leads over the pit (floor 23) into the tunnel (floor 17). S1's end is 5 cells from the tunnel.
+ * 6. Le pont fragile (x 85-91, the 2-high tunnel, floor top 17). The fragile bridge f (x 85-87) holds one friend
  *    at a time; Ruben breaks it into the pit (floor 20) whose clock spikes k come out 1.5 s every 6:
  *    he steps on as they go in and the friends haul him up at once.
- * 7. La remise des copies (the shaft x 92-98). The spring s1 (x 97, top 24) throws one body at a
- *    time onto L1 (x 92-95, top 21) through the sweep of a clock saw (z, period 3); from L1 the springs
- *    s2 (x 92-93, top 20) throw them onto L2 (x 95-98, top 18) and the door. Each one waits on L1
- *    for the next (the rope), and on L2 for the next before going in.
+ * 7. La remise des copies (the shaft x 92-98 over the tunnel's end). The spring s1 (x 97, top 16)
+ *    throws one body at a time onto L1 (x 92-95, top 13) through the sweep of a clock saw (z, period
+ *    3, at its right end at t = 0 mod 3); from L1 the springs s2 (x 92-93, top 12) throw them onto L2
+ *    (x 95-98, top 10) and the door. Each one waits on L1 for the next (the rope), and on L2 for the
+ *    next before going in.
  */
 import type { CoopLevelDef } from "../levelFormat";
 

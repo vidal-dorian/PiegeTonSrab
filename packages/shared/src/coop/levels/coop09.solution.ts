@@ -182,8 +182,8 @@ function correcteur(n: number): Phase[] {
 
 // --- Beat 3: le QCM (four toggles, three guards, the gate a & !b & c & !d) ---------------------
 /**
- * Tables B (x 45), A (x 47, need 2), D (x 49), C (x 51), one cell each, top 11 (2 over the floor,
- * 13); the gaps x 46, 48 and 50, the free floor x 52, the gate x 53 on qa & !qb & qc & !qd. A's
+ * Tables B (x 45), A (x 47, need 2), D (x 49), C (x 51), one cell each, top 19 (2 over the floor,
+ * 21); the gaps x 46, 48 and 50, the free floor x 52, the gate x 53 on qa & !qb & qc & !qd. A's
  * spikes are in while qb is on, D's while qa is on, C's while qd is on.
  */
 const TOP = 19;
@@ -262,8 +262,8 @@ function qcm(n: number): Phase[] {
 
 // --- Beat 4: le labo (Ruben's inverted prompt opens the session, the spring, the clock saw) ---
 /**
- * The pit (x 56-57, floor 16) with the terminal « Fermer la session » (x 56) and the spring (x 57,
- * top 15); the waiting floor (x 58-61); the session's bridge n (x 62-68) over the deadly pit; the
+ * The pit (x 56-57, floor 24) with the terminal « Fermer la session » (x 56) and the spring (x 57,
+ * top 23); the waiting floor (x 58-61); the session's bridge n (x 62-68) over the deadly pit; the
  * saw y (x 65, period 5: open while t mod 5 is outside 1.67-3.33).
  */
 const WAIT_LAST = 58.8;
@@ -282,7 +282,8 @@ function labo(n: number): Phase[] {
     {
       name: "4. Ruben types « Fermer la session » (inverted, it opens), the spring throws him out; everyone over the bridge under the saw",
       do: {
-        ...Object.fromEntries(approach.filter(([r]) => r !== "R").map(([r, x], k) => [r, when(linkOn("session"), waitAndGo(BEFORE_Y - 0.9 * k, clockIn(SAW_Y.period, SAW_Y.from, SAW_Y.to), x))])),
+        // The last friend (Ruben's neighbour on the rope) steps onto the bridge only once Ruben is thrown out of the pit.
+        ...Object.fromEntries(approach.filter(([r]) => r !== "R").map(([r, x], k) => [r, when(k === fs.length - 1 ? (w) => linkOn("session")(w) && feetOf(w, "R") < 20.5 : linkOn("session"), waitAndGo(BEFORE_Y - 0.9 * k, clockIn(SAW_Y.period, SAW_Y.from, SAW_Y.to), x))])),
         R: seq(when(clockIn(SAW_Y.period, 0.9, 1.1), use()), jumpTo(57.6, { holdFor: 0.1 }), waitAndGo(BEFORE_Y - 0.9 * fs.length, clockIn(SAW_Y.period, SAW_Y.from, SAW_Y.to + 0.6), approach[n - 1]![1])),
       },
       until: allNear(approach),
@@ -291,12 +292,9 @@ function labo(n: number): Phase[] {
   ];
 }
 
-/** The QCM's exit queue: the friends on the waiting floor (the last at 58.8), Ruben at the pit's rim. */
-void WAIT_LAST;
-void RIM;
 
 // --- Beat 5: l'escalier A/B ---------------------------------------------------------------
-/** S1 (A, x 74-79, top 11), the switch over x 74, S2h (B, x 74-75, top 10), S2 (B, x 76-84, top 9), the tunnel (floor 9) from x 85. */
+/** S1 (A, x 74-79, top 19), the switch over x 74, S2h (B, x 74-75, top 18), S2 (B, x 76-84, top 17), the tunnel (floor 17) from x 85. */
 const UNDER_S = 74.5;
 const s1Spots = (n: number) => queue([...line(n)].reverse(), UNDER_S, -1.0).reverse() as Array<[Role, number]>;
 
@@ -329,7 +327,7 @@ function countdown(): Phase[] {
 }
 
 // --- Beat 6: le pont fragile ----------------------------------------------------------------
-/** The tunnel (floor 9) from x 85, the fragile bridge x 86-88 over a pit 3 deep (floor 12) with clock spikes (period 5, out 0-1.5), the door x 98. */
+/** The tunnel (floor 17) from x 85, the fragile bridge x 85-87 over a pit 3 deep (floor 20) with clock spikes (period 6, out for t mod 6 in 0-1.5). */
 const BRIDGE_END = 84.4;
 const FAR_SIDE = 88.6;
 const PIT_SPIKES = { period: 6, from: 1.55, to: 1.75 };
@@ -365,7 +363,7 @@ function haulAndDoor(n: number): Phase[] {
 /**
  * The spring s1 at the tunnel's end (x 97, top 16) under the saw z (x 96.5-98.5, y 13.5, period 3:
  * at its right end at t = 0, its left end at t = 1.5); L1 (x 92-95, top 13) with the springs s2 at
- * its left end (x 92-93, top 12) under the gap to L2 (x 94-98, top 9) and the door (x 98).
+ * its left end (x 92-93, top 12) under the gap to L2 (x 95-98, top 10) and the door (x 98).
  */
 const S1_FOOT = 96.0;
 const L1_LAND = 95.4;
@@ -577,8 +575,9 @@ export const smallTeamShortcuts: Record<string, CoopSolution> = {
     { name: "F0 back towards Ruben", do: { F0: walk(93.8, never), R: walk(92.4, { ...never, tol: 0.1 }) }, until: allNear([["F0", 93.8], ["R", 92.4]], 0.15), timeout: 8 },
     { name: "F0 hops over Ruben", do: { F0: jumpTo(91.2) }, until: cond.all((w) => body(w, "F0").cx < body(w, "R").cx - 0.8, (w) => w.bodies.every((q) => q.grounded)), timeout: 6 },
     { name: "Ruben by L1's edge, F0 under L1 beside him", do: { R: walk(96.5, { ...never, tol: 0.1 }), F0: walk(95.45, never) }, until: allNear([["R", 96.5], ["F0", 95.45]], 0.15), timeout: 8 },
-    { name: "F0 climbs onto R", do: { F0: mount("R", { side: -1 }), R: walk(96.5, { ...never, tol: 0.05 }) }, until: cond.on("F0", "R"), timeout: 10 },
-    { name: "ATTEMPT: F0 jumps from Ruben's head for L1", do: { F0: seq(jumpTo(95.2), wait(0.3), jumpTo(95.2, { rise: 0.3 })), R: walk(96.5, { ...never, tol: 0.05 }) }, until: cond.standsAbove("F0", L1_TOP), timeout: 5 },
+    // The saw z sweeps this column too: the climb and the jump wait for it at its right end.
+    { name: "F0 climbs onto R", do: { F0: when(clockIn(3, 2.7, 2.8), mount("R", { side: -1 })), R: walk(96.5, { ...never, tol: 0.05 }) }, until: cond.on("F0", "R"), timeout: 10 },
+    { name: "ATTEMPT: F0 jumps from Ruben's head for L1", do: { F0: when(clockIn(3, 2.8, 2.9), seq(jumpTo(95.2), wait(0.3), jumpTo(95.2, { rise: 0.3 }))), R: walk(96.5, { ...never, tol: 0.05 }) }, until: cond.standsAbove("F0", L1_TOP), timeout: 5 },
   ],
 };
 
