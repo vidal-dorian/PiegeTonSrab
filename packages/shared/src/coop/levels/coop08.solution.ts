@@ -1,15 +1,15 @@
 /**
- * Bot solution of "Le Prompt" (coop08.ts), and the ways round the puzzle that must fail.
+ * Bot solution of "Le Prompt" (coop08.ts), the ways round the puzzle that must fail, and the
+ * mistakes that must not soft-lock it.
  *
  * Roles: R is Ruben, F0..F3 the friends in seat order (the chain is F0-F1-...-R). Ruben spawns at
- * the front of the line (on the right) and stays there: he tries the demo's second terminal, types
- * the platform's prompt, climbs first and stands on the heavy plate; his rope neighbour (the last
- * friend) opens the demo's grilles, climbs onto his head and types the high terminal. The others
- * follow in chain order. Map, beats and numbers: docs/coop-levels/coop08.md.
+ * the front of the line (on the right) and stays there; "nb", his rope neighbour (the last friend),
+ * is the one who types the friends' prompts and climbs onto his head. Map, beats and numbers:
+ * docs/coop-levels/coop08.md.
  */
 import { cond, enter, friends, jumpTo, mount, roleIndex, seq, use, wait, walk, type BotCtx, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT } from "../coopTuning";
-import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT } from "../inputBits";
+import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import type { CoopWorld } from "../world";
 
 // --- Helpers ---------------------------------------------------------------------------------
@@ -19,94 +19,317 @@ const feetOf = (w: CoopWorld, r: Role) => body(w, r).y + body(w, r).height;
 const never = { jump: "never" as const };
 const gateOpen = (char: string) => (w: CoopWorld) => w.props.gates.some((g) => g.thing.char === char && g.open);
 const gateShut = (char: string) => (w: CoopWorld) => w.props.gates.some((g) => g.thing.char === char && !g.open);
+const sawP = (w: CoopWorld, char: string) => w.props.saws.find((s) => s.thing.char === char)!.p;
+const plateOn = (char: string) => (w: CoopWorld) => w.props.plates.some((p) => p.thing.char === char && p.active);
+const spikesOut = (w: CoopWorld, char: string) => w.props.spikes.some((s) => s.thing.char === char && w.props.spikesOut(s, w.levelTick));
+const crateX = (w: CoopWorld) => w.props.crates[0]!.x;
 const platformAt = (p: number) => (w: CoopWorld) => w.props.movers.some((m) => m.thing.char === "P" && Math.abs(m.p - p) < 1e-6);
 
+/** True once the phase has run for `s` seconds (a fresh timer per phase that uses it). */
+function timer(s: number): (w: CoopWorld) => boolean {
+  let t0 = -1;
+  return (w) => {
+    if (t0 < 0) t0 = w.tick;
+    return w.tick - t0 >= Math.round(s / COOP_DT);
+  };
+}
+
 /** The chain, front of the line first: Ruben, then the friends from his neighbour to F0. */
-function line(n: number): Role[] {
+export function line(n: number): Role[] {
   return ["R", ...[...friends(n)].reverse()];
 }
 
-/** Everyone in a line behind `front` (its centre at x), 0.9 apart, in the line's order; `except` keep their own goals. */
-function queue(n: number, x: number, except: Role[] = [], hop = false): Phase["do"] {
+/** Ruben's rope neighbour (the last friend). */
+const nbOf = (n: number): Role => line(n)[1]!;
+
+/** Everyone in a line behind the front one (its centre at x), `gap` apart, in the line's order; `except` keep their own goals. */
+function queue(n: number, x: number, except: Role[] = [], gap = 0.9, hop = false): Phase["do"] {
   const d: Phase["do"] = {};
   line(n).forEach((r, k) => {
-    if (!except.includes(r)) d[r] = walk(x - 0.9 * k, hop ? { tol: 0.15 } : { ...never, tol: 0.15 });
+    if (!except.includes(r)) d[r] = walk(x - gap * k, hop ? { tol: 0.15 } : { ...never, tol: 0.15 });
   });
   return d;
 }
 
-function queued(n: number, x: number, except: Role[] = []): (w: CoopWorld) => boolean {
-  return cond.all(...line(n).flatMap((r, k) => (except.includes(r) ? [] : [cond.near(r, x - 0.9 * k, 0.3)])));
+function queued(n: number, x: number, except: Role[] = [], gap = 0.9, tol = 0.3): (w: CoopWorld) => boolean {
+  return cond.all(...line(n).flatMap((r, k) => (except.includes(r) ? [] : [cond.near(r, x - gap * k, tol)])));
 }
 
-// --- Places (x of body centres, cells; feet heights are floor tops, y down) -------------------
+/** Walk each role to its own spot. */
+function spots(places: Array<[Role, number]>, o: { tol?: number; jump?: boolean } = {}): Phase["do"] {
+  const d: Phase["do"] = {};
+  for (const [r, x] of places) d[r] = walk(x, o.jump ? { tol: o.tol ?? 0.15 } : { ...never, tol: o.tol ?? 0.15 });
+  return d;
+}
 
-/** Beat 1: terminal 1 (x 6-7), grille g (x 9), its twin (x 10-11); terminal 2 (x 13-14), grille h (x 15), its twin (x 16-17). */
-const AT_G = 8.5;
-const AT_T1B = 10.5;
-const AT_T2 = 13.5;
-const AT_T2B = 16.5;
-const AT_H = 14.5;
-/** Beat 2: terminal 3 (x 19-20) under the stowed platform (x 18-20); the corridor's end (x 20) before the dip (x 21-25). */
-const AT_T3 = 19.5;
-const EDGE = 20.4;
-/** The platform down (x 23-25, top 9.5): its left third, its middle (both under the ceiling) and its right third, in the chimney (x 25). */
-const P_LAND = 23.45;
-const P_MID = 24.4;
-const P_RIGHT = 25.5;
-/** The ledge (top 7) from x 26: where the first ones up stand. */
-const LEDGE = 27.3;
-/** Beat 3: the heavy plate q (x 32-37, need W) under the terminals v (row 6) and u (row 5, both x 36-37); the cage's grille c (x 40), the key (x 41), the exit grille e (x 42), the door (x 44). */
-const ON_Q = 36.5;
-const ON_Q2 = 37.45;
-/** The plate's cells left of the terminals (x 32-35), where the friends who do not type stand. */
-const PLATE_LEFT = [35.5, 34.5, 33.5, 32.5];
-const KEY_X = 41.5;
+function at(places: Array<[Role, number]>, tol = 0.3): (w: CoopWorld) => boolean {
+  return cond.all(...places.map(([r, x]) => cond.near(r, x, tol)));
+}
 
-// --- Phases ----------------------------------------------------------------------------------
+/**
+ * Stand on the toggle plate `char` (cells x0..x1) until its link is `want`: step off to its left
+ * and back on as often as needed (each arrival flips it). Done once on it with the wanted state.
+ */
+function toggleTo(char: string, x0: number, x1: number, want: boolean): Goal {
+  let phase: "on" | "off" = "on";
+  let settle = 0;
+  const mid = (x0 + x1) / 2;
+  return {
+    label: `toggle ${char} ${want ? "on" : "off"}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      const active = c.w.props.plates.some((p) => p.thing.char === char && p.active);
+      const onIt = b.grounded && b.x + b.width > x0 + 0.05 && b.x < x1 - 0.05 && Math.abs(b.y + b.height - Math.floor(b.y + b.height + 0.5)) < 0.05;
+      if (phase === "on") {
+        if (onIt && active !== want) {
+          if (++settle > 24) {
+            phase = "off";
+            settle = 0;
+          }
+          return 0;
+        }
+        settle = 0;
+        const dx = mid - b.cx;
+        return Math.abs(dx) > 0.1 ? (dx > 0 ? BIT_RIGHT : BIT_LEFT) : 0;
+      }
+      // Off: step left until clear of the plate (and its short hold), then back on.
+      if (b.x + b.width > x0 - 0.15) return BIT_LEFT;
+      if (++settle > 30) {
+        phase = "on";
+        settle = 0;
+      }
+      return 0;
+    },
+    done(c) {
+      const b = c.w.bodies[c.i]!;
+      const active = c.w.props.plates.some((p) => p.thing.char === char && p.active);
+      return active === want && b.grounded && Math.abs(b.cx - mid) < 0.25 && Math.abs(b.vx) < 0.5 && phase === "on";
+    },
+  };
+}
 
-/** Beat 1, la démo: a friend opens g at terminal 1; Ruben shuts h at terminal 2; the friend opens it again. */
-function demo(n: number): Phase[] {
-  const nb = line(n)[1]!;
+/**
+ * Hauled up a wall whose face is at `face` (the wall to the right): walk towards `spot` without
+ * jumping (the rope does the work), but jump once standing at the wall's foot, so the haul only
+ * has to finish the climb; then on to `spot`.
+ */
+function climbOut(face: number, spot: number): Goal {
+  const w0 = walk(spot, { ...never, tol: 0.15 });
+  let hold = 0;
+  return {
+    label: `climb out at ${face}, to ${spot}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (hold > 0) {
+        hold--;
+        return w0.step(c) | BIT_JUMP;
+      }
+      if (b.grounded && b.x + b.width > face - 0.25 && b.x + b.width <= face + 0.01) {
+        hold = Math.round(0.42 / COOP_DT);
+        return BIT_RIGHT | BIT_JUMP | BIT_JUMP_PRESS;
+      }
+      return w0.step(c);
+    },
+    done: (c) => w0.done!(c),
+  };
+}
+
+/** A haul up a wall (its face at `face`): the hauler walks to his spot, the others climb out to theirs. */
+function haulDo(places: Array<[Role, number]>, hauler: Role, face: number): Phase["do"] {
+  const d: Phase["do"] = {};
+  for (const [r, x] of places) d[r] = r === hauler ? walk(x, { ...never, tol: 0.2 }) : climbOut(face, x);
+  return d;
+}
+
+/**
+ * Out of the dip of La démo by its stairs: walk left along the dip floor, hop up the steps (tops 31,
+ * 29, 28) and jump up through the one-way floor (top 26) over the stairwell; then step right off it.
+ */
+function stairsOut(): Goal {
+  const w0 = walk(13.0, { tol: 0.3 });
+  let hold = 0;
+  return {
+    label: "out by the stairs",
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      const feet = b.y + b.height;
+      if (feet <= 26.01) return 0;
+      if (hold > 0) {
+        hold--;
+        return BIT_JUMP | (b.cx > 15 ? BIT_LEFT : 0);
+      }
+      if (b.grounded && b.cx < 16.2 && feet < 28.2) {
+        hold = Math.round(0.42 / COOP_DT);
+        return BIT_JUMP | BIT_JUMP_PRESS;
+      }
+      return w0.step(c);
+    },
+    done: (c) => c.w.bodies[c.i]!.grounded && c.w.bodies[c.i]!.y + c.w.bodies[c.i]!.height <= 26.01,
+  };
+}
+
+/**
+ * Out of the dip of La démo: everyone walks back to the stairs, hops up the steps and jumps up
+ * through the one-way floor; up there each one walks left, into the start's corridor, and so hauls
+ * the next one up (through the stairwell or the one-way near floor). The line comes out F0 first and
+ * ends left to right F0 ... Ruben, its own order when it walks right again.
+ */
+function outOfTheDip(): Phase[] {
   return [
-    { name: "1. the line to the shut grille g, Ruben's neighbour at terminal 1", do: queue(n, AT_G), until: queued(n, AT_G), timeout: 8 },
-    { name: `1. ${nb} asks terminal 1 « Ouvre la grille »: g opens`, do: { [nb]: use() }, until: gateOpen("g"), timeout: 2 },
-    { name: "1. Ruben on to terminal 2", do: queue(n, AT_T2), until: queued(n, AT_T2), timeout: 8 },
-    { name: "1. Ruben asks terminal 2 « Ouvre la grille »: h shuts in front of him", do: { R: use() }, until: gateShut("h"), timeout: 2 },
     {
-      name: `1. Ruben steps up to h, ${nb} asks terminal 2 again: h opens`,
-      do: { R: walk(AT_H, { ...never, tol: 0.1 }), [nb]: seq(walk(AT_H - 1.05, { ...never, tol: 0.1 }), use()) },
-      until: gateOpen("h"),
-      timeout: 4,
+      name: "along the dip to the stairs, up, and left into the start's corridor (hauling the next one up)",
+      do: { "*": () => seq(stairsOut(), walk(3, { ...never, tol: 0.3 })) },
+      until: (w) => w.bodies.every((b) => b.grounded && b.y + b.height <= 26.01 && b.cx < 13.5 && Math.abs(b.vx) < 0.3),
+      timeout: 40,
     },
   ];
 }
 
-/** Beat 2, le retournement: a friend asks « Monte la plateforme » (nothing), Ruben asks (it comes down). */
-function retournement(n: number): Phase[] {
-  const nb = line(n)[1]!;
+// --- Places (x of body centres, cells; feet heights are floor tops, y down) -------------------
+
+/** Beat 1: terminal 1 (x 7-8), grille g (x 10), its twin 2 (x 11-12). */
+const AT_G = 9.5;
+/** Beat 2: terminal 3 (x 23-24) at the near edge, bridge b (x 25-32), the island (x 33-37, terminal ! at x 36-37), bridge d (x 38-45), the landing from x 46. */
+const EDGE = 24.55;
+const ISLAND_END = 37.5;
+/** Beat 3: Range (5, x 47-48), Sors (4, x 49-50), the spikes (x 51-60), L1 (top 23) from x 61. */
+const AT_SORS = 50.0;
+const AT_RANGE = 47.0;
+const WALL1 = 60.55;
+const L1_LAND = 62.4;
+/** Beat 4: terminal 6 (x 68-69) on L1, L2 (top 20) from x 70, saw A over its lip (x 70-71), the pocket to x 78, L3 (top 17) from x 79, saw B over its lip (x 79-80). */
+const WALL2 = 69.55;
+/** Where Ruben's neighbour ends the haul onto L1 (Ruben stops 1.3 left of him). */
+const L1_NB = 68.6;
+const L2_LAND = 72.8;
+const POCKET_END = 78.5;
+const L3_LAND = 80.4;
+/** Beat 4: L3's corridor (x 83-87, floor 17), terminal m (x 86-87) under the stowed platform P (x 85-87, top 13); out, P is at x 90-92, top 14.5, over the dip (x 88-92, floor 19); the chimney (x 92); the ledge (top 12) from x 93; the upper floor (top 10, going left) ends at x 91. */
+const L3_END = 87.5;
+const PT_TERM = 86;
+const P_EDGE = 87.4;
+const P_LAND = 90.45;
+const P_MID = 91.4;
+const P_RIGHT = 92.5;
+const P_TOP = 14.5;
+const LEDGE = 94.3;
+const LEDGE_X0 = 93;
+const LEDGE_TOP = 12;
+const UPPER = 10;
+/** Beat 5: the crate stop (x 89), terminal 8 (x 85-87, 3 wide: Ruben is on it wherever he is in the line), the crate (x 83), the trapdoor h (x 81-82) over a deadly pit, the heavy plate q (x 73-75), the crate stop at x 72. */
+const CRATE0 = 83;
+/** The first one behind the crate (against it). */
+const ROW0 = 84.45;
+/** The trapdoor's left edge, and the crate's left edge once against its stop, on the plate. */
+const TRAP_X0 = 81;
+const PLATE_X0 = 73;
+/** Beat 6: the toggle i floating 2 up (x 25-26, top 8, a crawl under it), terminal a « Lance les tests » (x 27-28), terminal 9 « Garde la porte » (x 29-30), the tests' spikes (x 19-24), the big saw w (x 16-17), the twins e (x 12-13) and 0 (x 10-11), the key (x 7), the door (x 3). */
+const AT_A = 27.0;
+const TOGGLE: [number, number] = [24, 26];
+const TOGGLE_TOP = 8;
+const AT_9 = 29.45;
+
+// --- Beats -----------------------------------------------------------------------------------
+
+/** Beat 1, la démo: Ruben against the shut grille, his neighbour types terminal 1: it opens. */
+function demo(n: number): Phase[] {
+  const nb = nbOf(n);
   return [
-    { name: "2. along to terminal 3, Ruben in front", do: queue(n, AT_T3), until: queued(n, AT_T3), timeout: 10 },
-    { name: `2. ${nb} asks « Monte la plateforme »: it is up already, nothing moves`, do: { [nb]: use() }, until: (w) => w.levelTick > 0, timeout: 1 },
-    { name: "2. « Ruben, vas-y, toi ! »: Ruben asks, the platform comes down", do: { R: seq(wait(0.1), use()) }, until: platformAt(1), timeout: 4 },
+    { name: "1. the line to the shut grille g, Ruben's neighbour at terminal 1", do: queue(n, AT_G), until: queued(n, AT_G), timeout: 8 },
+    { name: `1. ${nb} asks terminal 1 « Ouvre la grille »: g opens`, do: { [nb]: use() }, until: gateOpen("g"), timeout: 2 },
+  ];
+}
+
+/** Beat 2, session expirée: the line at the edge; a friend's prompt deploys bridge b for 3 s; on the island, Ruben's inverted « Replie le pont » deploys bridge d for 3 s. */
+function bridge(n: number): Phase[] {
+  const nb = nbOf(n);
+  const island: Array<[Role, number]> = line(n).map((r, k) => [r, ISLAND_END - 0.9 * k]);
+  const landing: Array<[Role, number]> = line(n).map((r, k) => [r, AT_SORS - 0.9 * k]);
+  return [
+    { name: "1. the line at the edge, Ruben in front, his neighbour at terminal 3", do: queue(n, EDGE), until: queued(n, EDGE, [], 0.9, 0.2), timeout: 10 },
+    { name: `1. ${nb} asks « Déploie le pont »: bridge b for 3 s`, do: { [nb]: use() }, until: gateShut("b"), timeout: 2 },
+    { name: "1. everyone onto the island before the session expires", do: spots(island), until: at(island), timeout: 4 },
+    { name: "1. Ruben asks « Replie le pont »: Claude deploys bridge d, for 3 s", do: { R: use() }, until: gateShut("d"), timeout: 2 },
+    { name: "1. everyone onto the landing before the session expires", do: spots(landing), until: at(landing), timeout: 4 },
+  ];
+}
+
+/** Beat 3, les tests: Ruben asks « Sors les piques »: inverted and without a timer, they are put away for good; the climb onto L1. */
+function tests(n: number): Phase[] {
+  const nb = nbOf(n);
+  const order = line(n);
+  const atWall: Array<[Role, number]> = order.map((r, k) => [r, WALL1 - 0.9 * k]);
+  // On L1: nb first (deepest), then Ruben, then the others behind him.
+  const l1: Array<[Role, number]> = [[nb, L1_NB], ["R", L1_NB - 1.3], ...order.slice(2).map((r, k) => [r, L1_NB - 2.2 - 0.9 * k] as [Role, number])];
+  return [
+    { name: "2. Ruben asks « Sors les piques »: they go away, for good", do: { R: use() }, until: (w) => !spikesOut(w, "p"), timeout: 2 },
+    { name: "2. everyone across the strip to the wall", do: spots(atWall), until: at(atWall), timeout: 6 },
+    { name: `2. ${nb} climbs onto Ruben's head`, do: { [nb]: mount("R") }, until: cond.on(nb, "R"), timeout: 6 },
+    { name: `2. ${nb} jumps onto L1`, do: { [nb]: seq(jumpTo(L1_LAND), walk(L1_LAND, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 23), (w) => body(w, nb).cx > 61.5), timeout: 4 },
+    { name: "2. the haul onto L1", do: haulDo(l1, nb, 61), until: cond.all(cond.allAbove(23), at(l1)), timeout: 15 },
+  ];
+}
+
+/** Beat 4, une scie chasse l'autre: the prompt sends saw A away for 9 s and brings saw B in; up onto L2 in time; wait for the session to expire; up onto L3. */
+function saws(n: number): Phase[] {
+  const nb = nbOf(n);
+  const order = line(n);
+  const pocket: Array<[Role, number]> = [[nb, POCKET_END], ["R", POCKET_END - 0.95], ...order.slice(2).map((r, k) => [r, POCKET_END - 0.95 * (k + 2)] as [Role, number])];
+  const corridor: Array<[Role, number]> = [[nb, L3_END], ["R", L3_END - 0.9], ...order.slice(2).map((r, k) => [r, L3_END - 1.8 - 0.9 * k] as [Role, number])];
+  const behind: Array<[Role, number]> = order.slice(2).map((r, k) => [r, WALL2 - 0.95 * (k + 1)]);
+  return [
+    { name: `3. ${nb} climbs onto Ruben's head (from the right)`, do: { [nb]: mount("R", { side: 1 }) }, until: cond.on(nb, "R"), timeout: 5 },
+    {
+      name: `3. Ruben carries ${nb} to the wall, the others behind`,
+      do: { ...spots(behind), R: walk(WALL2, { ...never, tol: 0.1 }) },
+      until: cond.all(cond.near("R", WALL2, 0.15), cond.on(nb, "R"), at(behind)),
+      timeout: 6,
+    },
+    { name: `3. ${nb}, on Ruben's head, asks « Écarte la scie »: saw A goes up (9 s), saw B comes down over L3's lip`, do: { [nb]: use() }, until: (w) => sawP(w, "A") > 0.6, timeout: 3 },
+    { name: `3. ${nb} jumps onto L2`, do: { [nb]: seq(jumpTo(L2_LAND), walk(L2_LAND, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 20), (w) => body(w, nb).cx > 72.3), timeout: 4 },
+    { name: "3. the haul into the pocket before saw A comes back", do: haulDo(pocket, nb, 70), until: cond.all(cond.allAbove(20), at(pocket)), timeout: 12 },
+    { name: "3. the session expires: saw A back over L2's lip, saw B up out of L3's", do: {}, until: (w) => sawP(w, "A") === 0 && sawP(w, "B") > 0.999, timeout: 12 },
+    { name: `3. ${nb} climbs onto Ruben's head (from the right)`, do: { [nb]: mount("R", { side: 1 }) }, until: cond.on(nb, "R"), timeout: 5 },
+    { name: `3. ${nb} jumps onto L3`, do: { [nb]: seq(jumpTo(L3_LAND, { rise: 0.1 }), walk(L3_LAND + 0.5, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 17), (w) => body(w, nb).cx > 79.4), timeout: 4 },
+    { name: "3. the haul onto L3", do: haulDo(corridor, nb, 79), until: cond.all(cond.allAbove(17), at(corridor)), timeout: 15 },
   ];
 }
 
 /**
- * Beat 2, the climb: in line order (Ruben first), each one hops onto the platform's left third,
- * the one before him (waiting on its middle) steps to its right third, in the chimney, and jumps
- * onto the ledge while he takes the middle: the rope always reaches.
+ * The line on the upper floor, going left, front first (leftmost): the friends from F0, then Ruben,
+ * then his neighbour, who climbed first and so stands deepest on the ledge.
+ */
+function upperLine(n: number): Role[] {
+  const order = line(n);
+  return [...order.slice(2).reverse(), order[1]!, "R"];
+}
+
+/** The order of the platform climb: the chain from Ruben's end (each climber has at most one rope neighbour still below). */
+function climbOrder(n: number): Role[] {
+  return line(n);
+}
+
+/** Beat 4, la plateforme: Ruben asks « Monte la plateforme »: Claude brings it down and out for 12 s. */
+function platform(n: number): Phase[] {
+  const nb = nbOf(n);
+  return [
+    { name: `4. Ruben to the corridor's end, ${nb} steps back over him`, do: { R: walk(P_EDGE, { ...never, tol: 0.1 }), [nb]: walk(P_EDGE - 0.95, { tol: 0.15 }) }, until: cond.all(cond.near("R", P_EDGE, 0.15), cond.near(nb, P_EDGE - 0.95, 0.3)), timeout: 6 },
+    { name: "4. « Ruben, vas-y, toi ! »: Ruben asks « Monte la plateforme », it comes down for 12 s", do: { R: use() }, until: platformAt(1), timeout: 4 },
+  ];
+}
+
+/**
+ * Beat 4, the climb: in the climbing order, each one hops from the corridor's end onto the
+ * platform's left third, the one before him (waiting on its middle) steps to its right third, in the
+ * chimney, and jumps onto the ledge while he takes the middle: the rope always reaches.
  */
 function climb(n: number): Phase[] {
-  const order = line(n);
+  const order = climbOrder(n);
   const phases: Phase[] = [];
   const ledgeSpot = (k: number, j: number) => LEDGE + 0.95 * (j - 1 - k);
   for (let j = 0; j < order.length; j++) {
     const r = order[j]!;
     const prev = j > 0 ? order[j - 1]! : null;
-    // The ones up keep their places while the one before r is under the ceiling, and make room
-    // for him on the ledge once he is in the chimney (further, the rope round the ceiling's corner
-    // would drag him off the platform).
     const up: Phase["do"] = {};
     const upAfter: Phase["do"] = {};
     for (let k = 0; k < j - 1; k++) {
@@ -114,89 +337,92 @@ function climb(n: number): Phase[] {
       upAfter[order[k]!] = walk(ledgeSpot(k, j), { ...never, tol: 0.2 });
     }
     const below: Phase["do"] = {};
-    const belowAt = order.slice(j + 1).map((q, k) => [q, EDGE - 0.95 * (k + 1)] as const);
+    const belowAt = order.slice(j + 1).map((q, k) => [q, P_EDGE - 0.95 * (k + 1)] as const);
     for (const [q, x] of belowAt) below[q] = walk(x, { ...never, tol: 0.2 });
     phases.push(
       {
-        name: `2. ${r} to the corridor's end, the others behind him`,
-        do: { ...up, ...below, [r]: walk(EDGE, { ...never, tol: 0.1 }) },
-        until: cond.all(cond.near(r, EDGE, 0.2), ...belowAt.map(([q, x]) => cond.near(q, x, 0.35))),
+        name: `4. ${r} to the corridor's end, the others behind him`,
+        do: { ...up, ...below, [r]: walk(P_EDGE, { ...never, tol: 0.1 }) },
+        until: cond.all(cond.near(r, P_EDGE, 0.2), ...belowAt.map(([q, x]) => cond.near(q, x, 0.35))),
         timeout: 8,
       },
-      { name: `2. ${r} hops onto the platform`, do: { ...up, ...below, [r]: seq(jumpTo(P_LAND), walk(P_LAND, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(r, 9.5), cond.near(r, P_LAND, 0.25)), timeout: 4 },
+      { name: `4. ${r} hops onto the platform`, do: { ...up, ...below, [r]: seq(jumpTo(P_LAND), walk(P_LAND, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(r, P_TOP), cond.near(r, P_LAND, 0.25)), timeout: 4 },
     );
     if (prev) {
       phases.push(
-        { name: `2. ${prev} into the chimney (the platform's right third)`, do: { ...up, [prev]: walk(P_RIGHT, { ...never, tol: 0.1 }) }, until: cond.near(prev, P_RIGHT, 0.15), timeout: 4 },
-        { name: `2. ${r} to the platform's middle`, do: { ...upAfter, [r]: walk(P_MID, { ...never, tol: 0.1 }) }, until: cond.near(r, P_MID, 0.15), timeout: 4 },
-        { name: `2. ${prev} jumps onto the ledge`, do: { ...upAfter, [prev]: seq(jumpTo(LEDGE), walk(LEDGE, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(prev, 7), (w) => body(w, prev).cx > 26.1), timeout: 4 },
+        { name: `4. ${prev} into the chimney (the platform's right third)`, do: { ...up, [prev]: walk(P_RIGHT, { ...never, tol: 0.1 }) }, until: cond.near(prev, P_RIGHT, 0.15), timeout: 4 },
+        { name: `4. ${r} to the platform's middle`, do: { ...upAfter, [r]: walk(P_MID, { ...never, tol: 0.1 }) }, until: cond.near(r, P_MID, 0.15), timeout: 4 },
+        { name: `4. ${prev} jumps onto the ledge`, do: { ...upAfter, [prev]: seq(jumpTo(LEDGE), walk(LEDGE, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(prev, LEDGE_TOP), (w) => body(w, prev).cx > LEDGE_X0 + 0.1), timeout: 4 },
       );
     } else {
-      phases.push({ name: `2. ${r} to the platform's middle`, do: { [r]: walk(P_MID, { ...never, tol: 0.1 }) }, until: cond.near(r, P_MID, 0.15), timeout: 4 });
+      phases.push({ name: `4. ${r} to the platform's middle`, do: { [r]: walk(P_MID, { ...never, tol: 0.1 }) }, until: cond.near(r, P_MID, 0.15), timeout: 4 });
     }
   }
   const last = order[order.length - 1]!;
   phases.push(
-    { name: `2. ${last} into the chimney`, do: { [last]: walk(P_RIGHT, { ...never, tol: 0.1 }) }, until: cond.near(last, P_RIGHT, 0.15), timeout: 4 },
-    { name: `2. ${last} jumps onto the ledge`, do: { [last]: jumpTo(LEDGE) }, until: cond.all(cond.standsAbove(last, 7), (w) => body(w, last).cx > 26.1), timeout: 4 },
+    { name: `4. ${last} into the chimney`, do: { [last]: walk(P_RIGHT, { ...never, tol: 0.1 }) }, until: cond.near(last, P_RIGHT, 0.15), timeout: 4 },
+    { name: `4. ${last} jumps onto the ledge`, do: { [last]: jumpTo(LEDGE) }, until: cond.all(cond.standsAbove(last, LEDGE_TOP), (w) => body(w, last).cx > LEDGE_X0 + 0.1), timeout: 4 },
   );
   return phases;
 }
 
-/**
- * Beat 3, le double terminal: the whole team on the heavy plate (need W), Ruben under the
- * terminals, his neighbour on his head, the others on the plate's left part; « 3, 2, 1, Entrée ! »:
- * Ruben types the low terminal, the one on his head the high one, together. The exit grille and the
- * cage's grille open.
- */
-function double(n: number): Phase[] {
-  const order = line(n);
-  const nb = order[1]!;
-  const rest = order.slice(2);
-  const go: Phase["do"] = { R: walk(ON_Q, { ...never, tol: 0.1 }), [nb]: walk(ON_Q - 1.1, { ...never, tol: 0.2 }) };
-  rest.forEach((r, k) => (go[r] = walk(ON_Q - 2.0 - 0.95 * k, { ...never, tol: 0.25 })));
-  const onPlate: Phase["do"] = {};
-  rest.forEach((r, k) => (onPlate[r] = walk(PLATE_LEFT[k]!, { ...never, tol: 0.15 })));
-  const phases: Phase[] = [
-    { name: "3. along the ledge: Ruben onto the heavy plate", do: go, until: cond.all(cond.near("R", ON_Q, 0.15), cond.near(nb, ON_Q - 1.1, 0.3)), timeout: 12 },
-    { name: `3. ${nb} climbs onto Ruben's head`, do: { [nb]: mount("R") }, until: cond.on(nb, "R"), timeout: 8 },
-  ];
-  if (rest.length) {
-    phases.push({
-      name: "3. everyone else onto the plate (it needs the whole team)",
-      do: onPlate,
-      until: cond.all(...rest.map((r, k) => cond.near(r, PLATE_LEFT[k]!, 0.2)), (w) => rest.every((r) => body(w, r).grounded && feetOf(w, r) > 6.9)),
-      timeout: 6,
-    });
-  }
-  phases.push(
-    {
-      name: `3. « 3, 2, 1, Entrée ! »: Ruben types the low terminal, ${nb} on his head the high one`,
-      do: { R: use(), [nb]: use() },
-      until: cond.all(gateOpen("c"), gateOpen("e")),
-      timeout: 2,
-    },
-  );
-  return phases;
+/** From the ledge up onto the upper floor, then left to the crate, the whole line behind it. */
+function toCrate(n: number): Phase[] {
+  const atCrate: Array<[Role, number]> = upperLine(n).map((r, k) => [r, ROW0 + 0.85 * k] as [Role, number]);
+  return [{ name: "5. up onto the upper floor and along to the crate, the whole line behind it", do: spots(atCrate, { jump: true }), until: cond.all(cond.allAbove(UPPER), at(atCrate, 0.2)), timeout: 15 }];
 }
 
-/** Beat 3, the end: Ruben's neighbour walks off his head through the open cage onto the key, and everyone goes through the door. */
-function exit(n: number): Phase[] {
-  const nb = line(n)[1]!;
+/** Beat 5, le bac à sable: Ruben, in the line behind the crate, asks « Ouvre la trappe »: it shuts for 7 s; the whole line pushes the crate over it onto the heavy plate. */
+function crate(n: number): Phase[] {
+  const row = upperLine(n);
+  const end: Array<[Role, number]> = row.map((r, k) => [r, PLATE_X0 + 1.4 + 0.85 * k] as [Role, number]);
+  const d: Phase["do"] = {};
+  for (const [r, x] of end) d[r] = walk(x, { ...never, tol: 0.1 });
   return [
-    { name: `3. ${nb} walks off Ruben's head into the cage, onto the key`, do: { [nb]: walk(KEY_X, { ...never, tol: 0.15 }) }, until: cond.keyTaken, timeout: 6 },
-    { name: "3. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 },
+    { name: "5. Ruben asks « Ouvre la trappe »: it shuts, for 7 s", do: { R: use() }, until: gateShut("h"), timeout: 2 },
+    {
+      name: "5. the whole line pushes the crate over the trapdoor onto the plate",
+      do: d,
+      until: (w) => crateX(w) <= PLATE_X0 + 0.15 && w.bodies.every((b) => b.x + b.width <= TRAP_X0 - 0.05),
+      timeout: 7,
+    },
+    { name: "5. the session expires: the trapdoor opens again", do: {}, until: gateOpen("h"), timeout: 6 },
   ];
 }
 
-export const solution: CoopSolution = (n) => [...demo(n), ...retournement(n), ...climb(n), ...double(n), ...exit(n)];
+/** Beat 6, la mise en prod: tests, toggle on, Ruben's « Garde la porte », toggle off, then everyone over the tests' spikes and past the big saw. */
+function prod(n: number): Phase[] {
+  const row = upperLine(n);
+  const nb = nbOf(n);
+  // In the line's order: the other friends wait under the toggle, Ruben's neighbour at terminal a, Ruben at terminal 9.
+  const others = row.slice(0, n - 2);
+  const pos: Array<[Role, number]> = [...others.map((r, k) => [r, AT_A - 0.9 * (others.length - k)] as [Role, number]), [nb, AT_A], ["R", AT_9]];
+  const onToggle = (w: CoopWorld) => cond.standsAbove(nb, TOGGLE_TOP)(w) && body(w, nb).x + body(w, nb).width > TOGGLE[0] + 0.05 && body(w, nb).x < TOGGLE[1] - 0.05;
+  return [
+    { name: `6. along to the control room: Ruben to terminal 9, ${nb} to terminal a`, do: spots(pos, { jump: true }), until: cond.all(cond.allAbove(UPPER), at(pos)), timeout: 15 },
+    { name: `6. ${nb} asks « Lance les tests »: the tests' spikes go away for 7 s`, do: { [nb]: use() }, until: (w) => !spikesOut(w, "x"), timeout: 2 },
+    { name: `6. ${nb} jumps onto the toggle: on`, do: { [nb]: seq(jumpTo(TOGGLE[0] + 1.0), wait(0.05)) }, until: cond.all(onToggle, plateOn("i")), timeout: 3 },
+    { name: "6. Ruben asks « Garde la porte »: the session starts", do: { R: use() }, until: (w) => w.props.signals.get("porte") === true, timeout: 2 },
+    { name: `6. ${nb} jumps on the toggle again: off, the big saw goes up`, do: { [nb]: seq(jumpTo(TOGGLE[0] + 1.0), wait(0.05)) }, until: (w) => onToggle(w) && !plateOn("i")(w) && sawP(w, "w") > 0.3, timeout: 3 },
+    { name: "6. everyone over the spikes, past the saw, to the door", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
+  ];
+}
+
+export const solution: CoopSolution = (n) => [...demo(n), ...bridge(n), ...tests(n), ...saws(n), ...platform(n), ...climb(n), ...toCrate(n), ...crate(n), ...prod(n)];
 
 // --- Shortcuts that must fail --------------------------------------------------------------
 
 // Each one plays the solution up to the beat it tries to skip, then the attempt (the phases named
 // "ATTEMPT", which must fail), then what would finish the level had the attempt worked.
 
-/** Jump straight up now and press ↓ near the top of the jump (`at` seconds after the jump); done once landed. */
+/** The solution from the given beat on (what would finish the level after an attempt). */
+function from(n: number, beat: "tests" | "saws" | "platform" | "crate" | "prod"): Phase[] {
+  const all = { tests: tests(n), saws: saws(n), platform: [...platform(n), ...climb(n)], crate: [...toCrate(n), ...crate(n)], prod: prod(n) };
+  const keys = ["tests", "saws", "platform", "crate", "prod"] as const;
+  return keys.slice(keys.indexOf(beat)).flatMap((k) => all[k]);
+}
+
+/** Jump straight up now and press ↓ `at` seconds into the jump; done once landed. */
 function hopUse(at = 0.08): Goal {
   let air = 0;
   const press = Math.round(at / COOP_DT);
@@ -212,310 +438,351 @@ function hopUse(at = 0.08): Goal {
   };
 }
 
-/** The team at the corridor's end, the platform still stowed: the line from x behind the ones busy elsewhere. */
-function toCorridorEnd(n: number): Phase[] {
-  return [{ name: "the line to the corridor's end (the platform stowed)", do: queue(n, EDGE), until: queued(n, EDGE), timeout: 10 }];
-}
-
 /**
- * The tallest tower the team can build (Ruben the base: nobody stands on him... he carries), bottom
- * up in line order, every one standing `offset` right of the one under him (towards the chimney).
- * `x` is the base's place (on the corridor's floor or in the dip).
+ * The tallest tower the team can build (Ruben the base: nobody stands on a friend... he carries),
+ * bottom up in line order, every one standing `offset` right of the one under him, then the top
+ * jumps towards `target` (rising first). `x` is the base's place.
  */
-function tower(n: number, x: number, offset: number, label: string): Phase[] {
+function tower(n: number, x: number, offset: number, target: number, label: string, done: (w: CoopWorld, top: Role) => boolean, built = 1): Phase[] {
   const order = line(n);
-  const phases: Phase[] = [{ name: `ATTEMPT: ${label}: Ruben, the base, to x ${x}`, do: { R: walk(x, { ...never, tol: 0.08, drop: true }) }, until: cond.near("R", x, 0.12), timeout: 6 }];
-  for (let i = 1; i < order.length; i++) {
+  const phases: Phase[] = built > 1 ? [] : [{ name: `ATTEMPT: ${label}: Ruben, the base, to x ${x}`, do: { R: walk(x, { ...never, tol: 0.08, drop: true }) }, until: cond.near("R", x, 0.12), timeout: 6 }];
+  for (let i = built; i < order.length; i++) {
     const r = order[i]!;
     const under = order[i - 1]!;
     phases.push({
-      name: `ATTEMPT: ${label}: ${r} climbs onto ${under} and stands ${offset} to his right`,
-      do: { [r]: seq(mount(under, { side: -1 }), walk(0, { ...never, tol: 0.05 })) },
+      name: `ATTEMPT: ${label}: ${r} climbs onto ${under}`,
+      do: { [r]: mount(under, { side: -1 }) },
       until: cond.on(r, under),
       timeout: 10,
     });
-    phases.push({
-      name: `ATTEMPT: ${label}: ${r} steps right on ${under}'s head`,
-      do: { [r]: { label: "lean right", step: (c: BotCtx) => (c.w.bodies[c.i]!.cx < body(c.w, under).cx + offset ? BIT_RIGHT : 0), done: (c: BotCtx) => c.w.bodies[c.i]!.cx >= body(c.w, under).cx + offset - 0.02 } },
-      until: cond.all(cond.on(r, under), (w) => body(w, r).cx >= body(w, under).cx + offset - 0.04),
-      timeout: 3,
-    });
+    if (offset !== 0) {
+      phases.push({
+        name: `ATTEMPT: ${label}: ${r} steps ${offset} to the side on ${under}'s head`,
+        do: { [r]: { label: "lean", step: (c: BotCtx) => (Math.abs(c.w.bodies[c.i]!.cx - (body(c.w, under).cx + offset)) > 0.03 ? (c.w.bodies[c.i]!.cx < body(c.w, under).cx + offset ? BIT_RIGHT : BIT_LEFT) : 0) } },
+        until: cond.all(cond.on(r, under), (w) => Math.abs(body(w, r).cx - (body(w, under).cx + offset)) < 0.06),
+        timeout: 3,
+      });
+    }
   }
   const top = order[order.length - 1]!;
-  phases.push({ name: `ATTEMPT: ${label}: the top, ${top}, jumps for the ledge`, do: { [top]: seq(jumpTo(25.6, { rise: 0.1 }), wait(0.1)) }, until: cond.all(cond.standsAbove(top, 7), (w) => body(w, top).cx > 26), timeout: 4 });
+  phases.push({ name: `ATTEMPT: ${label}: the top, ${top}, jumps`, do: { [top]: seq(jumpTo(target, { rise: 0.1 }), wait(0.1)) }, until: (w) => done(w, top), timeout: 4 });
   return phases;
 }
 
-/** After an attempt that got someone onto the ledge, what would finish the level: the rest hauled... the solution from the platform on. */
-function afterLedge(n: number): Phase[] {
-  return [...retournement(n), ...climb(n), ...double(n), ...exit(n)];
+/** Up to the start of a beat: the solution's phases before it. */
+function upTo(n: number, beat: "tests" | "saws" | "platform" | "crate" | "prod"): Phase[] {
+  const parts: Record<string, Phase[]> = { demo: [...demo(n), ...bridge(n)], tests: tests(n), saws: saws(n), platform: [...platform(n), ...climb(n)], crate: [...toCrate(n), ...crate(n)] };
+  const keys = ["demo", "tests", "saws", "platform", "crate", "prod"];
+  return keys.slice(0, keys.indexOf(beat)).flatMap((k) => parts[k]!);
 }
 
-/** Everyone on the ledge, Ruben on the heavy plate, nobody on his head yet (the solution up to there). */
-function upToPlate(n: number): Phase[] {
-  return [...demo(n), ...retournement(n), ...climb(n), double(n)[0]!];
-}
+/** The landing of beat 2: everyone there, Ruben at « Sors » (the solution up to it). */
+const atLanding = (n: number) => [...demo(n), ...bridge(n)];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /**
-   * Beat 2 without Ruben's prompt: the tallest tower (Ruben the base, everyone on it) in the dip,
-   * each one leaning right so the top is in the chimney, and the top jumps for the ledge. In the
-   * dip (floor 14) a 4-tower's top jumps to feet 8.3, 1.3 under the ledge's top (7); the climbers
-   * cannot even reach the 4th head from the dip's floor.
-   */
-  "a tower in the dip, leaning into the chimney": (n) => [...demo(n), ...toCorridorEnd(n), ...tower(n, 24.6, 0.35, "a tower in the dip"), ...afterLedge(n)],
-
-  /**
-   * The same from the corridor's end (floor 12): the 4-high ceiling over the corridor and the dip's
-   * left part (x 23-24) caps every head; leaning 0.6 a level, a 4-tower's top is still under it.
-   */
-  "a tower at the corridor's end, leaning into the chimney": (n) => [...demo(n), ...toCorridorEnd(n), ...tower(n, 20.6, 0.6, "a tower at the corridor's end"), ...afterLedge(n)],
-
-  /** Beat 2 with a friend's prompt: « Monte la plateforme » typed by every friend in turn: it stays stowed, nobody gets up the chimney. */
-  "the friends type the platform's prompt": (n) => [
+  /** La démo without the bridge: Ruben, in front, runs and jumps the first gap (8 wide) at full speed. */
+  "a running jump over the first gap": (n) => [
     ...demo(n),
-    { name: "along to terminal 3, Ruben in front", do: queue(n, AT_T3), until: queued(n, AT_T3), timeout: 10 },
-    { name: "Ruben steps aside into the dip, his neighbour onto terminal 3", do: { R: walk(25.5, { ...never, drop: true, tol: 0.2 }), [line(n)[1]!]: walk(AT_T3, { ...never, tol: 0.15 }) }, until: cond.near(line(n)[1]!, AT_T3, 0.2), timeout: 6 },
-    {
-      name: "ATTEMPT: the friend types « Monte la plateforme » again and again, then hops for where it would be",
-      do: { [line(n)[1]!]: seq(use(), wait(0.5), use(), wait(0.5), walk(EDGE, never), jumpTo(P_LAND)) },
-      until: cond.all(cond.standsAbove(line(n)[1]!, 9.6), (w) => body(w, line(n)[1]!).cx > 23.2),
-      timeout: 5,
-    },
-    { name: "Ruben back out of the dip to terminal 3", do: { R: walk(AT_T3) }, until: cond.near("R", AT_T3, 0.3), timeout: 6 },
-    ...retournement(n).slice(2),
-    ...climb(n),
-    ...double(n),
-    ...exit(n),
+    { name: "the line steps back for a run-up, no prompt", do: queue(n, EDGE - 5), until: queued(n, EDGE - 5, [], 0.9, 0.3), timeout: 10 },
+    { name: "ATTEMPT: everyone runs, Ruben jumps the gap at full speed", do: line(n).reduce((d, r, k) => ({ ...d, [r]: walk(ISLAND_END - 0.9 * k, { tol: 0.3 }) }), {} as Phase["do"]), until: cond.all(cond.standsAbove("R", 26), (w) => body(w, "R").cx > 33.2 && body(w, "R").cx < 38), timeout: 6 },
+    ...bridge(n).slice(3),
+    ...from(n, "tests"),
   ],
 
-  /**
-   * Beat 3 by Ruben alone: the whole team on the plate (need W), Ruben under the terminals, the
-   * friends on the plate's left part; Ruben types the low terminal, then jumps and types the high one
-   * within the second (and within the plate's 0.15 s hold). Claude does the opposite of both: the
-   * exit opens, the cage stays shut.
-   */
-  "Ruben types both terminals": (n) => {
-    const fr = line(n).slice(1); // his neighbour first ... F0 last
-    const go: Phase["do"] = { R: walk(ON_Q, { ...never, tol: 0.1 }) };
-    fr.forEach((r, k) => (go[r] = walk(PLATE_LEFT[k]!, { ...never, tol: 0.15 })));
+  /** La démo without the bridge: the tallest tower at the near edge, everyone leaning out over the gap, the top jumps for the island. The 4-high ceiling caps it. */
+  "a tower at the near edge, leaning out over the gap": (n) => [
+    ...demo(n),
+    { name: "the line at the edge, no prompt", do: queue(n, EDGE), until: queued(n, EDGE, [], 0.9, 0.2), timeout: 10 },
+    ...tower(n, EDGE, 0.6, ISLAND_END, "a tower at the near edge", (w, top) => cond.standsAbove(top, 26)(w) && body(w, top).cx > 33.2 && body(w, top).cx < 38),
+    ...bridge(n).slice(3),
+    ...from(n, "tests"),
+  ],
+
+  /** The island's bridge by a friend: « Replie le pont » as written does nothing (it is folded); the friend then tries the gap. */
+  "a friend types « Replie le pont »": (n) => {
+    const b = bridge(n);
+    const nb = nbOf(n);
     return [
       ...demo(n),
-      ...retournement(n),
-      ...climb(n),
-      { name: "everyone onto the plate, Ruben under the terminals", do: go, until: cond.all(cond.near("R", ON_Q, 0.15), ...fr.map((r, k) => cond.near(r, PLATE_LEFT[k]!, 0.2))), timeout: 12 },
-      { name: "ATTEMPT: Ruben types the low terminal, jumps and types the high one", do: { R: seq(use(), wait(0.1), hopUse()) }, until: cond.all(gateOpen("c"), gateOpen("e")), timeout: 3 },
-      ...exit(n),
+      ...b.slice(0, 3),
+      { name: `ATTEMPT: ${nb}, on terminal ! beside Ruben, types « Replie le pont » twice, then everyone walks on for the landing`, do: { [nb]: seq(use(), wait(0.5), use(), wait(0.3), walk(AT_SORS - 0.9, { tol: 0.3 })), R: seq(wait(1.4), walk(AT_SORS, { tol: 0.3 })) }, until: cond.all(cond.standsAbove(nb, 26), (w) => body(w, nb).cx > 46.2), timeout: 5 },
+      ...b.slice(4),
+      ...from(n, "tests"),
     ];
   },
 
   /**
-   * Beat 3 by one friend: the whole team on the plate, Ruben under the terminals, his neighbour on
-   * the plate's right half (under them too), the others on its left part; the neighbour types the low
-   * terminal, jumps and types the high one within the second. Both as written: the cage opens, the
-   * exit stays locked.
+   * Les tests the obvious way: a friend types « Range les piques » (3 s) and the team races across
+   * the strip and up onto L1. The spikes come back while someone still stands on them.
    */
-  "a friend types both terminals": (n) => {
+  "a friend's « Range les piques » and a race to L1": (n) => {
+    const nb = nbOf(n);
     const order = line(n);
-    const nb = order[1]!;
-    const rest = order.slice(2);
-    const onPlate: Phase["do"] = { [nb]: seq(jumpTo(ON_Q2), walk(ON_Q2, { ...never, tol: 0.1 })) };
-    rest.forEach((r, k) => (onPlate[r] = walk(PLATE_LEFT[k]!, { ...never, tol: 0.15 })));
+    const atWall: Array<[Role, number]> = order.map((r, k) => [r, WALL1 - 0.9 * k]);
+    const l1: Array<[Role, number]> = [[nb, L1_NB], ["R", L1_NB - 1.3], ...order.slice(2).map((r, k) => [r, L1_NB - 2.2 - 0.9 * k] as [Role, number])];
     return [
-      ...upToPlate(n),
-      {
-        name: `${nb} onto the plate's right half, everyone else onto its left part`,
-        do: onPlate,
-        until: cond.all(cond.near(nb, ON_Q2, 0.2), (w) => feetOf(w, nb) > 6.9 && body(w, nb).grounded, ...rest.map((r, k) => cond.near(r, PLATE_LEFT[k]!, 0.2))),
-        timeout: 6,
-      },
-      { name: `ATTEMPT: ${nb} types the low terminal, jumps and types the high one`, do: { [nb]: seq(use(), wait(0.1), hopUse()) }, until: cond.all(gateOpen("c"), gateOpen("e")), timeout: 3 },
-      ...exit(n),
+      ...atLanding(n),
+      { name: `${nb} to terminal 5, Ruben beside him`, do: { [nb]: walk(AT_RANGE, { tol: 0.15 }), R: walk(AT_RANGE + 1.0, { tol: 0.2 }) }, until: cond.all(cond.near(nb, AT_RANGE, 0.2), cond.near("R", AT_RANGE + 1.0, 0.3)), timeout: 5 },
+      { name: `ATTEMPT: ${nb} types « Range les piques »`, do: { [nb]: use() }, until: (w) => !spikesOut(w, "p"), timeout: 2 },
+      { name: "ATTEMPT: everyone across the strip to the wall", do: spots(atWall), until: at(atWall), timeout: 4 },
+      { name: `ATTEMPT: ${nb} climbs onto Ruben's head`, do: { [nb]: mount("R") }, until: cond.on(nb, "R"), timeout: 4 },
+      { name: `ATTEMPT: ${nb} jumps onto L1`, do: { [nb]: seq(jumpTo(L1_LAND), walk(L1_LAND, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 23), (w) => body(w, nb).cx > 61.5), timeout: 4 },
+      { name: "ATTEMPT: the haul onto L1", do: haulDo(l1, nb, 61), until: cond.all(cond.allAbove(23), at(l1)), timeout: 12 },
+      ...from(n, "saws"),
     ];
   },
 
-  /**
-   * Beat 3, after the right pair: Ruben's neighbour has gone through the cage onto the key (x 41.5,
-   * past `c`), the next friend waits between the plate and the cage (x 38.5, as far as the rope lets
-   * him stay behind), the others are on the plate with Ruben (on its right half, under the
-   * terminals). Ruben types both terminals: his inverted pair would shut the cage behind his
-   * neighbour, and only a friend's prompt at the high terminal reopens it (with the plate at W-2,
-   * Ruben alone powers it at 2-3 players and the neighbour is shut in the cage for good:
-   * `coop08Prompt.test.ts`). The plate needs the whole team: nothing shuts.
-   */
-  "Ruben shuts the cage behind his friend": (n) => {
-    const order = line(n);
-    const nb = order[1]!;
-    const rest = order.slice(2);
-    const pose: Phase["do"] = { R: walk(ON_Q2, { ...never, tol: 0.1 }), [nb]: walk(KEY_X, { ...never, tol: 0.1 }) };
-    const spots = [38.5, ...PLATE_LEFT.map((x) => x + 1)];
-    // The next friend hops over Ruben to wait in front of the cage.
-    rest.forEach((r, k) => (pose[r] = walk(spots[k]!, k === 0 ? { tol: 0.15 } : { ...never, tol: 0.15 })));
+  /** Les tests without a prompt: the tallest tower at the landing's end (the 4-high corridor), leaning towards L1, the top jumps. */
+  "a tower at the landing's end, over the spikes": (n) => [
+    ...atLanding(n),
+    ...tower(n, AT_SORS + 0.45, 0.6, L1_LAND, "a tower at the landing's end", (w, top) => cond.standsAbove(top, 23)(w) && body(w, top).cx > 61.2),
+    ...from(n, "saws"),
+  ],
+
+  /** La CI without the prompt: the stack at the wall, the top jumps onto L2 with saw A at home over its lip. */
+  "onto L2 without the prompt": (n) => {
+    const nb = nbOf(n);
+    const s = saws(n);
     return [
-      ...demo(n),
-      ...retournement(n),
-      ...climb(n),
-      ...double(n),
-      exit(n)[0]!,
-      {
-        name: `${nb} with the key between the grilles, Ruben under the terminals`,
-        do: pose,
-        until: cond.all(cond.near("R", ON_Q2, 0.15), cond.near(nb, KEY_X, 0.15), ...rest.map((r, k) => cond.near(r, spots[k]!, 0.2))),
-        timeout: 6,
-      },
-      { name: "ATTEMPT: Ruben types the low terminal, jumps and types the high one: the cage shuts", do: { R: seq(use(), wait(0.1), hopUse()) }, until: gateShut("c"), timeout: 3 },
-      exit(n)[1]!,
+      ...upTo(n, "saws"),
+      ...s.slice(0, 2),
+      { name: `ATTEMPT: ${nb} jumps onto L2, saw A at home`, do: { [nb]: seq(jumpTo(L2_LAND), walk(L2_LAND, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 20), (w) => body(w, nb).cx > 72.3), timeout: 4 },
+      ...s.slice(4),
+      ...from(n, "platform"),
     ];
   },
 
-  /**
-   * Beat 3, after the right pair: Ruben has gone through the cage onto the key; the friends left on
-   * the plate type both terminals themselves (their direct « Verrouille la sortie » would shut the
-   * exit in front of him, and only Ruben's prompt reopens it: had he gone on past it, he could never
-   * come back to type it). Without Ruben the plate has no power: nothing shuts.
-   */
-  "the friends shut the exit in front of Ruben": (n) => {
-    const order = line(n);
-    const nb = order[1]!;
-    const rest = order.slice(2);
-    const d: Phase["do"] = { R: walk(KEY_X, { ...never, tol: 0.1 }), [nb]: walk(ON_Q2, { ...never, tol: 0.15 }) };
-    rest.forEach((r, k) => (d[r] = walk(PLATE_LEFT[k]!, { ...never, tol: 0.15 })));
+  /** La CI without the prompt: the tallest tower on L1 against L2's wall, the top jumps over saw A into L2's 2-high mouth. */
+  "a tower on L1 over saw A": (n) => [
+    ...upTo(n, "saws"),
+    ...saws(n).slice(0, 2),
+    ...(n === 2
+      ? [{ name: "ATTEMPT: a tower on L1: the top, F0, jumps", do: { F0: seq(jumpTo(L2_LAND + 1, { rise: 0.1 }), wait(0.1)) }, until: (w: CoopWorld) => cond.standsAbove("F0", 20)(w) && body(w, "F0").cx > 72.3, timeout: 4 }]
+      : tower(n, WALL2, 0.25, L2_LAND + 1, "a tower on L1", (w, top) => cond.standsAbove(top, 20)(w) && body(w, top).cx > 72.3, 2)),
+    ...from(n, "platform"),
+  ],
+
+  /** La CI too early: everyone in the pocket, the session still running (saw B at home over L3's lip), the stack and the jump onto L3. */
+  "onto L3 while saw B is down": (n) => {
+    const nb = nbOf(n);
+    const s = saws(n);
     return [
-      ...demo(n),
-      ...retournement(n),
-      ...climb(n),
-      ...double(n),
-      { name: `Ruben through the cage onto the key, ${nb} off his head onto the plate, the others on it`, do: d, until: cond.all(cond.keyTaken, cond.near(nb, ON_Q2, 0.25), (w) => body(w, nb).grounded, ...rest.map((r, k) => cond.near(r, PLATE_LEFT[k]!, 0.25))), timeout: 8 },
-      { name: `ATTEMPT: ${nb} types the low terminal, jumps and types the high one: the exit shuts`, do: { [nb]: seq(use(), wait(0.1), hopUse()), R: walk(KEY_X, { ...never, tol: 0.1 }) }, until: gateShut("e"), timeout: 3 },
-      exit(n)[1]!,
+      ...upTo(n, "saws"),
+      ...s.slice(0, 5),
+      { name: `ATTEMPT: ${nb} climbs onto Ruben's head at once`, do: { [nb]: mount("R", { side: 1 }) }, until: cond.on(nb, "R"), timeout: 5 },
+      { name: `ATTEMPT: ${nb} jumps onto L3, saw B at home`, do: { [nb]: seq(jumpTo(L3_LAND, { rise: 0.1 }), walk(L3_LAND + 0.5, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 17), (w) => body(w, nb).cx > 79.4), timeout: 4 },
+      ...s.slice(8),
+      ...from(n, "platform"),
+    ];
+  },
+
+  /** La plateforme by a friend: « Monte la plateforme » as written keeps it stowed; the friend hops for where it would be. */
+  "a friend types « Monte la plateforme »": (n) => {
+    const nb = nbOf(n);
+    return [
+      ...upTo(n, "platform"),
+      { name: `${nb} to terminal m, Ruben behind`, do: { [nb]: walk(PT_TERM + 0.6, { tol: 0.1 }), R: walk(PT_TERM - 1.0, { tol: 0.3 }) }, until: cond.all(cond.near(nb, PT_TERM + 0.6, 0.2), cond.near("R", PT_TERM - 1.0, 0.4)), timeout: 6 },
+      { name: `ATTEMPT: ${nb} types « Monte la plateforme » twice, then hops for the platform`, do: { [nb]: seq(use(), wait(0.5), use(), wait(0.3), walk(P_EDGE, never), jumpTo(P_LAND)) }, until: cond.all(cond.standsAbove(nb, P_TOP + 0.1), (w) => body(w, nb).cx > 89.2), timeout: 5 },
+      ...from(n, "platform"),
+    ];
+  },
+
+  /** La plateforme without it: the tallest tower in the dip (floor 19), leaning into the chimney, the top jumps for the ledge (7 above the dip's floor). */
+  "a tower in the dip, leaning into the chimney": (n) => [
+    ...upTo(n, "platform"),
+    platform(n)[0]!,
+    ...tower(n, 91.6, 0.35, P_RIGHT + 0.1, "a tower in the dip", (w, top) => cond.standsAbove(top, LEDGE_TOP)(w) && body(w, top).cx > LEDGE_X0),
+    ...from(n, "crate"),
+  ],
+
+  /** La plateforme without it: the same from the corridor's end (floor 17) under the 4-high ceiling that runs on over the dip's left part. */
+  "a tower at the corridor's end, leaning into the chimney": (n) => [
+    ...upTo(n, "platform"),
+    platform(n)[0]!,
+    ...tower(n, P_EDGE + 0.2, 0.6, P_RIGHT + 0.1, "a tower at the corridor's end", (w, top) => cond.standsAbove(top, LEDGE_TOP)(w) && body(w, top).cx > LEDGE_X0),
+    ...from(n, "crate"),
+  ],
+
+  /** Le bac à sable without Ruben's prompt: the line pushes the crate over the open trapdoor (the pushers stop at its edge): it falls into the pit and goes back home. */
+  "the crate pushed over the open trapdoor": (n) => {
+    const row = upperLine(n);
+    const d: Phase["do"] = {};
+    row.forEach((r, k) => (d[r] = walk(TRAP_X0 + 2 + 0.02 + 0.85 * k, { ...never, tol: 0.06 })));
+    return [
+      ...upTo(n, "crate"),
+      ...toCrate(n),
+      { name: "ATTEMPT: the line pushes the crate onto the open trapdoor and stops at its edge", do: d, until: (w) => crateX(w) <= PLATE_X0 + 0.15, timeout: 6 },
+      ...crate(n).slice(1),
+      ...from(n, "prod"),
+    ];
+  },
+
+  /** La mise en prod without the crate on the plate (beat 5 skipped): everything else right, Ruben's prompt finds no power. */
+  "the prod without the crate on the plate": (n) => {
+    const p = prod(n);
+    return [
+      ...upTo(n, "crate"),
+      { name: "up onto the upper floor and along, past the crate", do: { "*": () => walk(60, { tol: 3 }) }, until: (w) => w.bodies.every((b) => b.grounded && b.y + b.height <= UPPER + 1e-3 && b.cx < 70), timeout: 20 },
+      ...p.slice(0, 3),
+      { name: "ATTEMPT: Ruben asks « Garde la porte »: no power without the crate", do: { R: use() }, until: (w) => w.props.signals.get("porte") === true, timeout: 2 },
+      ...p.slice(4),
+    ];
+  },
+
+  /** La mise en prod with the toggle never turned on: Ruben's prompt finds no power. */
+  "Ruben types before the toggle is on": (n) => {
+    const p = prod(n);
+    return [...upTo(n, "prod"), ...p.slice(0, 2), { name: "ATTEMPT: Ruben asks « Garde la porte », the toggle off", do: { R: use() }, until: (w) => w.props.signals.get("porte") === true, timeout: 2 }, ...p.slice(4)];
+  },
+
+  /** La mise en prod with the toggle left on: Claude answers, but the big saw stays down ("porte&!inter"); the team walks into the run. */
+  "the toggle left on": (n) => {
+    const p = prod(n);
+    return [...upTo(n, "prod"), ...p.slice(0, 4), { name: "ATTEMPT: everyone over the spikes and past the saw, the toggle still on", do: { "*": () => enter() }, until: cond.won, timeout: 8 }];
+  },
+
+  /** La mise en prod by a friend: « Garde la porte » as written keeps the saw down. */
+  "a friend types « Garde la porte »": (n) => {
+    const p = prod(n);
+    const nb = nbOf(n);
+    return [
+      ...upTo(n, "prod"),
+      ...p.slice(0, 3),
+      { name: `ATTEMPT: ${nb} drops off the toggle to terminal 9 and types it`, do: { [nb]: seq(walk(AT_9 - 0.3, { tol: 0.15 }), use(), wait(0.2)) }, until: (w) => w.props.signals.get("porte") === true, timeout: 4 },
+      ...p.slice(4),
     ];
   },
 };
 
 // --- Recoveries: a mistake, then the way back, played to the end ---------------------------
 
-/** True once the phase has run for `s` seconds (a fresh timer per phase that uses it). */
-function timer(s: number): (w: CoopWorld) => boolean {
-  let t0 = -1;
+/** Holds once the crate has left its home and come back to it (it fell into the pit). */
+function fellIn(): (w: CoopWorld) => boolean {
+  let left = false;
   return (w) => {
-    if (t0 < 0) t0 = w.tick;
-    return w.tick - t0 >= Math.round(s / COOP_DT);
+    const c = w.props.crates[0]!;
+    if (!c.atHome) left = true;
+    return left && c.atHome;
   };
 }
 
 /**
- * Beat 1, a grille shut behind the team: everyone has gone through it, Ruben in front at `front`;
- * the friends step back to `spots` (x of F0 first ... his neighbour last, all on the grille's far
- * side), Ruben hops back over them to the terminal at `back` and types it: Claude shuts the grille
- * between him and the team. A while idle, then F0, nearest the grille, types its twin on the far
- * side: it opens, and Ruben hops back over everyone to the front.
+ * La démo's likely mistake, a bridge folding under a late line, played until the team is back on the
+ * island (coop08Redesign.test.ts; not in `recoveries`, which must finish the level: after a trip
+ * through the dip two middle friends of a 4-5 player line can come out swapped, which the rest of the
+ * bots' route, written for one order, does not handle; players simply hop over each other). Ends with
+ * "every phase ended but not everybody is through the door" when it worked.
  */
-function shutBehind(n: number, grille: string, front: number, firstSpot: number, back: number, label: string): Phase[] {
-  const order = line(n);
-  const spot = (k: number) => firstSpot + 0.85 * (n - 1 - k); // k: index in the line (1: his neighbour ... n-1: F0)
-  const hold: Phase["do"] = {};
-  order.slice(1).forEach((r, j) => (hold[r] = walk(spot(j + 1), { ...never, tol: 0.15 })));
-  const held = cond.all(...order.slice(1).map((r, j) => cond.near(r, spot(j + 1), 0.25)));
-  return [
-    { name: `everyone through ${grille}, Ruben in front`, do: queue(n, front), until: queued(n, front), timeout: 10 },
-    { name: `the friends close up on ${grille}'s far side`, do: { ...hold, R: walk(front, { ...never, tol: 0.2 }) }, until: held, timeout: 6 },
-    { name: `Ruben hops back over the friends to ${label}`, do: { ...hold, R: walk(back, { tol: 0.12 }) }, until: cond.all(cond.near("R", back, 0.2), held, (w) => body(w, "R").grounded), timeout: 10 },
-    { name: `MISTAKE: Ruben types ${label} « Ouvre la grille »: ${grille} shuts between him and the team`, do: { ...hold, R: use() }, until: gateShut(grille), timeout: 2 },
-    { name: "everyone idle 3 s", do: {}, until: timer(3), timeout: 4 },
-    { name: `F0 types ${label}'s twin on ${grille}'s far side: ${grille} opens`, do: { F0: use() }, until: gateOpen(grille), timeout: 2 },
-    { name: "Ruben hops back over everyone to the front", do: { ...hold, R: walk(front, { tol: 0.15 }) }, until: cond.all(cond.near("R", front, 0.25), (w) => body(w, "R").grounded), timeout: 10 },
-  ];
+export function dipTrial(which: "first" | "second"): CoopSolution {
+  return (n) => {
+    const b = bridge(n);
+    const friendsUse: Phase["do"] = {};
+    for (const f of friends(n)) friendsUse[f] = use();
+    return [
+      ...demo(n),
+      ...b.slice(0, which === "first" ? 2 : 4),
+      {
+        name: `MISTAKE: everyone waits 2.5 s, then runs: bridge ${which === "first" ? "b" : "d"} folds under them`,
+        do: { "*": () => seq(wait(2.5), walk(which === "first" ? ISLAND_END : AT_SORS, { ...never, tol: 0.3 })) },
+        until: (w) => w.bodies.every((b2) => b2.grounded && b2.y + b2.height > 29.5),
+        timeout: 6,
+      },
+      ...outOfTheDip(),
+      { name: "the line at the edge again", do: { "*": () => walk(EDGE, { ...never, tol: 0.15 }) }, until: (w) => w.bodies.every((b2) => b2.grounded && b2.y + b2.height <= 26.01 && b2.cx > 17.5 && Math.abs(b2.vx) < 0.2), timeout: 10 },
+      { name: "whichever friend stands on terminal 3 deploys bridge b again", do: friendsUse, until: gateShut("b"), timeout: 2 },
+      { name: "everyone onto the island", do: { "*": () => walk(ISLAND_END, { ...never, tol: 0.2 }) }, until: (w) => w.bodies.every((b2) => b2.grounded && b2.y + b2.height <= 26.01 && b2.cx > 33.39 && b2.cx < 37.61), timeout: 4 },
+    ];
+  };
 }
 
 export const recoveries: Record<string, CoopSolution> = {
-  /**
-   * Beat 1: the team has gone through g (Ruben in front, by h); Ruben goes back to terminal 1 and
-   * types it: g shuts between him and everyone else. The friend nearest g types its twin (x 10-11).
-   */
-  "Ruben shuts g behind the team": (n) => {
-    const d = demo(n);
-    return [...d.slice(0, 2), ...shutBehind(n, "g", 14.2, AT_T1B - 0.05, 8.1, "terminal 1"), ...d.slice(2), ...retournement(n), ...climb(n), ...double(n), ...exit(n)];
-  },
-
-  /**
-   * Beat 1: the team has gone through h (Ruben in front, at the corridor's end); Ruben goes back to
-   * terminal 2 (« À toi, Ruben ! ») and types it: h shuts between him and everyone else. The friend
-   * nearest h types its twin (x 16-17).
-   */
-  "Ruben shuts h behind the team": (n) => [...demo(n), ...shutBehind(n, "h", EDGE - 0.1, AT_T2B - 0.05, 14.4, "terminal 2"), ...retournement(n), ...climb(n), ...double(n), ...exit(n)],
-
-  /** Beat 1: Ruben, first in line, stops on terminal 1 and types it: Claude « shuts » the grille that was shut. His neighbour types it after him. */
-  "Ruben types terminal 1": (n) => {
-    const ph = demo(n);
+  /** La démo: Ruben, in front, walks through g and types its twin 2 on the far side: g shuts between him and the friends; his neighbour, still at terminal 1, types it again. */
+  "Ruben shuts g from its far side": (n) => {
+    const nb = nbOf(n);
     return [
-      { name: "the line to terminal 1, Ruben on it", do: queue(n, 7.4), until: queued(n, 7.4), timeout: 8 },
-      { name: "MISTAKE: Ruben types terminal 1 « Ouvre la grille »: g stays shut", do: { R: use() }, until: timer(0.5), timeout: 2 },
-      { name: "g is still shut", do: {}, until: gateShut("g"), timeout: 1 },
-      ...ph,
-      ...retournement(n),
-      ...climb(n),
-      ...double(n),
-      ...exit(n),
+      ...demo(n),
+      { name: "Ruben through g onto the twin 2, the friends stay put", do: { R: walk(11.6, { ...never, tol: 0.15 }) }, until: cond.near("R", 11.6, 0.2), timeout: 4 },
+      { name: "MISTAKE: Ruben types the twin 2 « Ouvre la grille »: g shuts between him and the team", do: { R: use() }, until: gateShut("g"), timeout: 2 },
+      { name: "everyone idle 3 s", do: {}, until: timer(3), timeout: 4 },
+      { name: `${nb} types terminal 1 again: g opens`, do: { [nb]: use() }, until: gateOpen("g"), timeout: 2 },
+      ...bridge(n),
+      ...from(n, "tests"),
     ];
   },
 
-  /**
-   * Beat 2: Ruben is on the platform when his neighbour, still in front of terminal 3, types
-   * « Monte la plateforme » (his own prompt, as written): the platform goes back under the ceiling
-   * and drops Ruben into the dip (he is not lifted into a corner: the ceiling stops his head and the
-   * platform slides away under him). Ruben hops out, types it again, and the climb starts over.
-   */
-  "a friend sends the platform back up under Ruben": (n) => {
-    const c = climb(n);
-    const nb = line(n)[1]!;
+  /** La CI: the stack is ready, the prompt typed, and then everybody hesitates: the session runs out before anyone climbs (saw A back over the lip); the friend on Ruben's head types it again. */
+  "the session runs out before the climb": (n) => {
+    const nb = nbOf(n);
+    const s2 = saws(n);
     return [
-      ...demo(n),
-      ...retournement(n),
-      ...c.slice(0, 3),
-      { name: `MISTAKE: ${nb}, in front of terminal 3, types « Monte la plateforme »: it goes back up under Ruben`, do: { [nb]: use() }, until: cond.all(platformAt(0), timer(1.5)), timeout: 4 },
-      { name: "Ruben is in the dip", do: {}, until: (w) => feetOf(w, "R") > 13.9 && body(w, "R").grounded, timeout: 3 },
-      { name: "everyone idle 5 s", do: {}, until: timer(5), timeout: 6 },
-      { name: "Ruben hops out of the dip, the line at terminal 3 again", do: queue(n, AT_T3, [], true), until: queued(n, AT_T3), timeout: 12 },
-      ...retournement(n).slice(2),
-      ...climb(n),
-      ...double(n),
-      ...exit(n),
+      ...upTo(n, "saws"),
+      ...s2.slice(0, 3),
+      { name: "MISTAKE: everybody hesitates: the session runs out, saw A comes back down", do: {}, until: (w) => sawP(w, "A") === 0 && w.props.signals.get("scie") !== true, timeout: 14 },
+      { name: `${nb}, still on Ruben's head, types « Écarte la scie » again`, do: { [nb]: use() }, until: (w) => sawP(w, "A") > 0.6, timeout: 3 },
+      ...s2.slice(3),
+      ...from(n, "platform"),
     ];
   },
 
-  /**
-   * Beat 2: Ruben, first up, walks back off the platform's left end and drops into the dip (the gap
-   * to the corridor is two cells). Idle a while (nothing pulls anyone anywhere), then he hops out
-   * and climbs again.
-   */
-  "Ruben drops off the platform into the dip": (n) => {
+  /** La plateforme: Ruben, first up, waits on it until the session runs out: it goes back up and drops him into the dip; he hops out and types again. */
+  "the platform goes back up under Ruben": (n) => {
+    const p = platform(n);
     const c = climb(n);
     return [
-      ...demo(n),
-      ...retournement(n),
+      ...upTo(n, "platform"),
+      ...p,
       ...c.slice(0, 2),
-      { name: "MISTAKE: Ruben walks back off the platform's left end into the dip", do: { R: walk(21.9, { ...never, tol: 0.15, drop: true }) }, until: (w) => feetOf(w, "R") > 13.9 && body(w, "R").grounded, timeout: 4 },
-      { name: "everyone idle 5 s", do: {}, until: timer(5), timeout: 6 },
-      { name: "Ruben hops out of the dip to the corridor's end", do: { R: walk(EDGE, { tol: 0.15 }) }, until: cond.near("R", EDGE, 0.2), timeout: 6 },
+      { name: "MISTAKE: Ruben waits on the platform: the session runs out, it goes back up", do: {}, until: cond.all(platformAt(0), (w) => body(w, "R").grounded), timeout: 16 },
+      { name: "Ruben is in the dip (or back on the corridor)", do: {}, until: (w) => body(w, "R").grounded && feetOf(w, "R") >= 17 - 1e-3, timeout: 3 },
+      { name: "Ruben hops out of the dip to the corridor's end", do: { R: walk(P_EDGE, { tol: 0.12 }) }, until: cond.near("R", P_EDGE, 0.2), timeout: 6 },
+      platform(n)[1]!,
       ...climb(n),
-      ...double(n),
-      ...exit(n),
+      ...from(n, "crate"),
     ];
   },
 
-  /** Beat 3: the two typists press 1.3 s apart (Ruben first): nothing happens (Claude waits for both). They count down again. */
-  "the double terminal out of step": (n) => {
-    const d = double(n);
-    const nb = line(n)[1]!;
+  /** Le bac à sable: the line pushes the crate before Ruben's prompt: it falls into the pit and goes back home; then the right way. */
+  "the crate pushed into the pit": (n) => {
+    const row = upperLine(n);
+    const d: Phase["do"] = {};
+    row.forEach((r, k) => (d[r] = walk(TRAP_X0 + 2 + 0.02 + 0.85 * k, { ...never, tol: 0.06 })));
+    const back: Array<[Role, number]> = row.map((r, k) => [r, ROW0 + 0.05 + 0.85 * k] as [Role, number]);
     return [
-      ...demo(n),
-      ...retournement(n),
-      ...climb(n),
-      ...d.slice(0, -1),
-      { name: `MISTAKE: Ruben types, ${nb} 1.3 s later: nothing opens`, do: { R: use(), [nb]: seq(wait(1.3), use()) }, until: timer(2), timeout: 3 },
-      { name: "the cage and the exit are still shut", do: {}, until: cond.all(gateShut("c"), gateShut("e")), timeout: 1 },
-      d[d.length - 1]!,
-      ...exit(n),
+      ...upTo(n, "crate"),
+      ...toCrate(n),
+      { name: "MISTAKE: the line pushes the crate onto the open trapdoor: it falls in", do: d, until: fellIn(), timeout: 6 },
+      { name: "the crate is back home (over the front pushers): the line out of it and behind it again", do: spots(back, { jump: true, tol: 0.06 }), until: at(back, 0.1), timeout: 8 },
+      ...crate(n),
+      ...from(n, "prod"),
+    ];
+  },
+
+  /** La mise en prod: Ruben types before the toggle is on (no power); the toggle on, Ruben again. */
+  "Ruben types before the toggle": (n) => {
+    const p = prod(n);
+    return [
+      ...upTo(n, "prod"),
+      ...p.slice(0, 2),
+      { name: "MISTAKE: Ruben asks « Garde la porte », the toggle off: no power", do: { R: use() }, until: timer(0.5), timeout: 2 },
+      { name: "nothing happened", do: {}, until: (w) => w.props.signals.get("porte") !== true, timeout: 1 },
+      ...p.slice(2),
+    ];
+  },
+
+  /** La mise en prod: the toggle left on after Ruben's prompt: the saw stays down; everyone waits for both sessions to run out, then the whole sequence again. */
+  "the toggle left on: everything again": (n) => {
+    const p = prod(n);
+    return [
+      ...upTo(n, "prod"),
+      ...p.slice(0, 4),
+      { name: "MISTAKE: nobody flips the toggle off: the saw stays down until both sessions run out", do: {}, until: (w) => w.props.signals.get("porte") !== true && w.props.signals.get("tests") !== true, timeout: 10 },
+      { name: `${nbOf(n)} back to terminal a`, do: { [nbOf(n)]: walk(AT_A, { tol: 0.15 }) }, until: cond.near(nbOf(n), AT_A, 0.25), timeout: 4 },
+      prod(n)[1]!,
+      { name: "Ruben asks « Garde la porte » again (the toggle is still on)", do: { R: use() }, until: (w) => w.props.signals.get("porte") === true, timeout: 2 },
+      ...p.slice(4),
     ];
   },
 };
+
+void feetOf;
+void CRATE0;

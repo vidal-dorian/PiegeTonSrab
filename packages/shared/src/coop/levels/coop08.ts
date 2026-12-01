@@ -1,89 +1,146 @@
 /**
- * Level 8, "Le Prompt": « Quand Ruben prompte, Claude fait l'inverse… et parfois c'est ce qu'il
- * faut. » Notes: docs/coop-levels/coop08.md.
+ * Level 8, "Le Prompt": « Claude, fais mon projet stp. Et vite, ma session expire. »
+ * Notes: docs/coop-levels/coop08.md.
  *
  * Terminals ("Claude"): ↓ in front of one does what its prompt says; when Ruben types it, Claude
- * does the opposite. Rows are y (top 0); "floor top 12" means feet at y 12.
+ * does the opposite and answers with the terminal's `reply`. New here: a terminal `timer` (Claude's
+ * answer only lasts that long, « session expirée »: a press that changes nothing does not restart
+ * it, a press that changes it back cancels it), spikes and saws driven by terminals. Rows are y
+ * (top 0); "floor top 26" means feet at y 26. The lower part goes right, the upper floor comes back
+ * left over it to the door. No two terminals touch: a body between two would type the left one.
  *
- * 1. La démo (x 1-17, the 4-high corridor, floor top 12): the grille g is shut; the terminal 1
- *    « Ouvre la grille » opens it, for a friend. The grille h is open; the terminal 2 says the same,
- *    and Ruben, first in line, gets it shut in front of him (« J'ai fermé la grille, comme
- *    demandé. Autre chose ? »): a friend's prompt opens it again. Each grille has a twin of its
- *    terminal on its far side (4 for g, 5 for h): a grille Ruben shuts behind the team is reopened by
- *    a friend from there. Nothing can hurt here.
- * 2. Le retournement (x 17-25): the platform P (x 18-20) is put away flush under the corridor's
- *    ceiling. The terminal 3 says « Monte la plateforme »: a friend's prompt changes nothing,
- *    Ruben's brings it down and out over the dip (x 23-25, top 9.5): « Ruben, vas-y, toi ! ». From
- *    the corridor's end (x 20) it is a hop; from its right third, in the 1-wide chimney (x 25), a
- *    jump onto the ledge (top 7). The corridor's ceiling (4 high) runs on over the dip's left part
- *    (x 21-24) and the dip is 2 deep and 5 wide: no tower, leaning however far, gets a head into the
- *    chimney high enough (the best top jumps to feet 7.4).
- * 3. Le double terminal (x 25-44, floor top 7): two terminals stacked over the right end of the
- *    heavy plate q (x 32-37, need W: the whole team on it), the same `together` group, both powered
- *    by q: the low one v « Verrouille la sortie », the high one u « Ouvre la cage ». Ruben on the
- *    plate types v (Claude opens the exit grille e), a friend on his head types u (the cage's grille
- *    c opens): « 3, 2, 1, Entrée ! », within a second. The key lies between the two grilles; the
- *    door is past them. Since a pair needs everyone on the plate, nobody is ever past a grille that
- *    a pair shuts (Ruben's own pair shuts the cage, a friend's the exit).
+ * 1. La démo (x 1-46, floor top 26, no death). The grille g and « Ouvre la grille » (terminal 1, its
+ *    twin 2 past g): a friend opens it, Ruben's prompt shuts it (a friend reopens it from either
+ *    side). Then two timed bridges over a dip 7 deep (falling costs the stairs at x 14-17 and the
+ *    one-way floor o): « Déploie le pont » (3, 3 s) for a friend at the near edge, then on the
+ *    island « Replie le pont » (!, 3 s), which only Ruben's inverted prompt deploys. The line must
+ *    be at the edge before anyone types. A 4-high ceiling caps every tower; the gaps are 8 wide.
+ * 2. Les tests (x 46-69, deadly). Spikes p (x 51-60) out unless "piques"; at their far end a wall 3
+ *    high (L1, top 23), a tower and a haul. « Range les piques » (5) says what the team wants, but
+ *    its answer lasts 3 s and the climb takes longer: the obvious typist is the wrong one. « Sors
+ *    les piques » (4) has no timer: Ruben's inverted prompt puts them away for good.
+ * 3. La CI · une scie chasse l'autre (x 61-82, deadly). « Écarte la scie » (6 on L1, its twin 7 in
+ *    the pocket, 10 s) sends saw A (over L2's lip, top 20) up and brings saw B (inverted, over L3's
+ *    lip, top 17) down. Stack first, type second, climb into the pocket before A comes back; then
+ *    wait: when the session expires A comes down behind the team and B goes up, and L3 is free. A
+ *    2-high ceiling at both lips: no jump goes over a saw.
+ * 4. La plateforme (x 83-98, no death). « Monte la plateforme » (m): it is stowed flush under L3's
+ *    corridor ceiling, so only Ruben's prompt brings it down and out over the dip, for 12 s; the
+ *    climb in rope order (Ruben first) up the 1-wide chimney onto the ledge (top 12), then onto the
+ *    upper floor (top 10). When the session expires it goes back up and drops whoever is on it into
+ *    the dip (2 deep).
+ * 5. Le bac à sable (x 72-89, deadly). The trapdoor h over a deadly pit: « Ouvre la trappe » (8, 3
+ *    wide so Ruben is on it wherever he stands in the line, 7 s): Ruben's prompt shuts it, and the
+ *    whole line pushes the crate (need 3, weight 7) over it onto the plate q (need 7: more than any
+ *    team weighs), before it opens again.
+ * 6. La mise en prod (x 2-36, deadly). Terminal 9 « Garde la porte » (Ruben's, 7 s) answers only on
+ *    "prod&tests&inter": the crate on q, the tests running (a « Lance les tests », a friend's, 7 s,
+ *    which also puts away the spikes x of the run) and the toggle i on (it floats 2 up, a crawl
+ *    under it: jump on it to flip it). The big saw w leaves the 2-high run only on
+ *    "porte&!inter": after Ruben's prompt the toggle must be flipped off again. Then everyone over
+ *    the spikes and past the saw before the tests' session ends; the key and the door are past it.
  */
 import type { CoopLevelDef } from "../levelFormat";
 
-/** Claude's answer to Ruben at the demo's terminals. */
+/** Claude's answer to Ruben at the demo's grille. */
 const SHUT = "J'ai fermé la grille, comme demandé. Autre chose ?";
 
 export const coop08: CoopLevelDef = {
   id: "coop08",
   name: "Le Prompt",
-  quote: "Claude, fais mon projet stp.",
+  quote: "Claude, fais mon projet stp. Et vite, ma session expire.",
   rows: [
-    "################################################",
-    "################################################",
-    "#########################...............c.e..###",
-    "#########################...............c.e..###",
-    "#########################...............c.e..###",
-    "#########################...........uu..c.e.D###",
-    "#########################...........vv..cKe.D###",
-    "#########################.######qqqqqq##########",
-    "#........g.....h..PPP.....######################",
-    "#........g.....h..........######################",
-    "#........g.....h..........######################",
-    "#S....11.g44.22h55.33.....######################",
-    "#####################.....######################",
-    "#####################.....######################",
-    "################################################",
+    "####################################################################################################",
+    "####################################################################################################",
+    "####################################################################################################",
+    "####################################################################################################",
+    "##############..####################################################################################",
+    "##############..####################################################################################",
+    "##...........#..#######............................................................................#",
+    "##...........#..#######............................................................................#",
+    "##D...........ww........ii.........................................................................#",
+    "##D..K........wwxxxxxx....aa.99.........................................|..........c.888.|.........#",
+    "#########################################################################qqq#####hh#########.......#",
+    "#################################################################################..#########.......#",
+    "###############################################################################..~~#########.#######",
+    "#############################################################################....##..PPP.....#######",
+    "######################################################################..#####....##..........#######",
+    "######################################################################..#####..BB............#######",
+    "###########################################################.............#####..BB.....mm.....#######",
+    "###########################################################.............#####..#########.....#######",
+    "###########################################################...........AA.......#########.....#######",
+    "###########################################################...........AA.77....#####################",
+    "###########################################################...........##############################",
+    "###########################################################...........##############################",
+    "#.........g.........................................................66##############################",
+    "#.........g..................................................#######################################",
+    "#.........g..................................................#######################################",
+    "#S.....11.g22..........33...........!!........55.44pppppppppp#######################################",
+    "##############oooo#######bbbbbbbb#####dddddddd######################################################",
+    "##############...................#####........######################################################",
+    "################.................#####........######################################################",
+    "################..............................######################################################",
+    "#################.............................######################################################",
+    "##################............................######################################################",
+    "##################............................######################################################",
+    "####################################################################################################",
+    "####################################################################################################",
+    "####################################################################################################",
   ],
   legend: {
-    // 1. La démo: the shut grille g and its terminal; the open grille h and its terminal.
+    // 1. La démo: the grille and its twin; the two bridges (inverted gates: solid while their link is on).
     "1": { kind: "terminal", prompt: "Ouvre la grille", link: "demo", set: "on", reply: SHUT },
     g: { kind: "gate", link: "demo" },
-    "2": { kind: "terminal", prompt: "Ouvre la grille", link: "essai", set: "off", reply: SHUT },
-    h: { kind: "gate", link: "essai", inverted: true },
-    // Their twins on the far side of each grille: whoever is on either side of a shut grille, a
-    // friend is on one of them with a terminal (nobody is ever shut out on his own side).
-    "4": { kind: "terminal", prompt: "Ouvre la grille", link: "demo", set: "on", reply: SHUT },
-    "5": { kind: "terminal", prompt: "Ouvre la grille", link: "essai", set: "off", reply: SHUT },
-    // 2. Le retournement: the platform, put away under the ceiling ("up"); on, it comes down and out.
-    "3": { kind: "terminal", prompt: "Monte la plateforme", link: "plateforme", set: "off", reply: "J'ai descendu la plateforme. C'était bien ça, l'idée ?" },
+    "2": { kind: "terminal", prompt: "Ouvre la grille", link: "demo", set: "on", reply: SHUT },
+    o: { kind: "mover", link: "escalier" }, // still (nothing sets "escalier"): a one-way floor over the stairwell
+    "3": { kind: "terminal", prompt: "Déploie le pont", link: "pont", set: "on", timer: 3, reply: "J'ai replié le pont. Il l'était déjà ? Alors je l'ai replié deux fois." },
+    b: { kind: "gate", link: "pont", inverted: true },
+    "!": { kind: "terminal", prompt: "Replie le pont", link: "pont2", set: "off", timer: 3, reply: "J'ai déployé le pont. Trois secondes, c'est la durée d'une session." },
+    d: { kind: "gate", link: "pont2", inverted: true },
+    // 2. Les tests: the same link, a timed prompt and an untimed one.
+    "5": { kind: "terminal", prompt: "Range les piques", link: "piques", set: "on", timer: 3, reply: "J'ai sorti les piques. C'est plus sûr, non ?" },
+    "4": { kind: "terminal", prompt: "Sors les piques", link: "piques", set: "off", reply: "J'ai rangé les piques. Pour de bon : je n'ai pas mis de minuteur." },
+    p: { kind: "spikes", dir: "up", link: "piques" },
+    // 3. La CI: one link, two saws the opposite way round.
+    "6": { kind: "terminal", prompt: "Écarte la scie", link: "scie", set: "on", timer: 10, reply: "J'ai remis la scie en place. Elle était bien, là." },
+    "7": { kind: "terminal", prompt: "Écarte la scie", link: "scie", set: "on", timer: 10, reply: "J'ai remis la scie en place. Elle était bien, là." },
+    A: { kind: "saw", dy: -4, speed: 2, link: "scie" },
+    B: { kind: "saw", dy: -3, speed: 2, link: "scie", inverted: true },
+    // 4. La plateforme: stowed flush under the ceiling ("up"); on, it comes down and out over the dip.
+    m: { kind: "terminal", prompt: "Monte la plateforme", link: "plateforme", set: "off", timer: 12, reply: "J'ai descendu la plateforme. Douze secondes, c'est la session gratuite." },
     P: { kind: "mover", dx: 5, dy: 1.5, speed: 3, link: "plateforme" },
-    // 3. Le double terminal: the heavy plate q powers both terminals; u over v, used together.
-    // The whole team's weight: a pair can only be made with everyone on the plate, so nobody is
-    // ever past a grille that a pair shuts.
-    q: { kind: "plate", need: "W", link: "courant" },
-    u: { kind: "terminal", prompt: "Ouvre la cage", link: "cage", set: "on", together: "entree", power: "courant", reply: "J'ai fermé la cage à double tour. Vous me remercierez plus tard." },
-    v: { kind: "terminal", prompt: "Verrouille la sortie", link: "sortie", set: "off", together: "entree", power: "courant", reply: "J'ai ouvert la sortie. C'est ce que vous vouliez vraiment, non ?" },
-    c: { kind: "gate", link: "cage" },
-    e: { kind: "gate", link: "sortie" },
+    // 5. Le bac à sable.
+    "8": { kind: "terminal", prompt: "Ouvre la trappe", link: "trappe", set: "off", timer: 7, reply: "J'ai fermé la trappe. Plus rien ne passe au travers. Pas même une caisse." },
+    h: { kind: "gate", link: "trappe", inverted: true },
+    c: { kind: "crate", need: 3, weight: 7 },
+    q: { kind: "plate", need: 7, link: "prod" },
+    // 6. La mise en prod.
+    a: { kind: "terminal", prompt: "Lance les tests", link: "tests", set: "on", timer: 7, reply: "J'ai arrêté les tests. Ça passe en prod direct, c'est plus rapide." },
+    x: { kind: "spikes", dir: "up", link: "tests" },
+    i: { kind: "plate", need: 1, toggle: true, link: "inter" },
+    "9": { kind: "terminal", prompt: "Garde la porte", link: "porte", set: "off", timer: 7, power: "prod&tests&inter", reply: "J'ai écarté la scie de la porte. C'est vendredi, on met en prod !" },
+    w: { kind: "saw", dy: -4, speed: 2, link: "porte&!inter" },
   },
   signs: [
     // 1. La démo.
-    { x: 4, y: 8.55, text: "↓ : demande à Claude" },
-    { x: 13.5, y: 8.55, text: "À toi, Ruben !" },
-    // 2. Le retournement.
-    { x: 18.5, y: 8.55, text: "Plateforme rangée" },
-    { x: 18.5, y: 9.35, text: "Ruben, vas-y, toi !" },
-    // 3. Le double terminal.
-    { x: 29.5, y: 2.6, text: "Tout le monde sur la plaque," },
-    { x: 29.5, y: 3.4, text: "un pote sur la tête de Ruben" },
-    { x: 29.5, y: 4.4, text: "« 3, 2, 1, Entrée ! »" },
+    { x: 5, y: 22.6, text: "↓ : demande à Claude" },
+    { x: 21, y: 22.6, text: "Session expirée" },
+    { x: 23.5, y: 23.4, text: "3 s" },
+    { x: 35, y: 22.6, text: "À toi, Ruben ?" },
+    // 2. Les tests.
+    { x: 55.5, y: 22.6, text: "Les tests" },
+    { x: 46.5, y: 23.4, text: "3 s" },
+    { x: 55.5, y: 23.4, text: "Ça pique." },
+    // 3. La CI.
+    { x: 64.5, y: 17, text: "La CI" },
+    { x: 64.5, y: 17.8, text: "Une scie chasse l'autre" },
+    // 4. La plateforme.
+    { x: 84, y: 14.6, text: "Plateforme rangée" },
+    // 5. Le bac à sable.
+    { x: 80, y: 6.6, text: "Le bac à sable" },
+    { x: 74, y: 7.4, text: "Il faut du poids" },
+    // 6. La mise en prod.
+    { x: 33, y: 6.6, text: "Mise en prod" },
+    { x: 33, y: 7.4, text: "Pas de prod sans tests" },
   ],
 };

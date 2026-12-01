@@ -1,350 +1,373 @@
-# coop08 · Le Prompt
+# coop08 · Le Prompt (redesign, 2026-11-30)
 
-> « Claude, fais mon projet stp. »
+> « Claude, fais mon projet stp. Et vite, ma session expire. »
 
 Files: `packages/shared/src/coop/levels/coop08.ts` (the level),
-`packages/shared/src/coop/levels/coop08.solution.ts` (bot solution, shortcuts, recoveries),
-`packages/client/src/coop/coop08Prompt.test.ts` (towers, the together window, the heavy plate's power,
-the hop from beside Ruben, the platform sent back up, the controls of the two soft-lock fixes).
-Check: `npx tsx packages/shared/scripts/check-coop-level.ts coop08`.
+`packages/shared/src/coop/levels/coop08.solution.ts` (bot solution, shortcuts, recoveries, and
+`dipTrial`, the bridge-fall proof), `packages/client/src/coop/coop08Redesign.test.ts` (the numbers
+below). The first design (11 s, three beats) is frozen in `levels/legacy/` for the old engine tests
+(`coop08Prompt.test.ts`). Check: `npx tsx packages/shared/scripts/check-coop-level.ts coop08`.
 
 ## Idea
 
-« Quand Ruben prompte, Claude fait l'inverse… et parfois c'est ce qu'il faut. » Every terminal
-("Claude") does what its prompt says when a friend types it (↓ in front of it), and the opposite
-when Ruben does, with a French bubble. Three beats: the demo (a friend's prompt works, Ruben's shuts
-the way), the reversal (the prompt is wrong, so only Ruben's prompt helps: « Ruben, vas-y, toi ! »),
-and both at once (a double terminal: Ruben's inverted prompt and a friend's direct one within a
-second: « 3, 2, 1, Entrée ! »), with the heavy plate under it that the whole team stands on, Ruben
-under the terminals and a friend on his head who types.
+The level's identity stays: every terminal ("Claude") does what its prompt says for a friend and the
+opposite for Ruben, with the terminal's own `reply`. This redesign adds:
+
+- **« Session expirée »** (terminal `timer`). Claude's answer lasts N seconds, with a countdown on the
+  monitor. Ruben's inverted answer expires too. A second press that changes nothing does not restart
+  the session, and a press that changes it back cancels it at once.
+- **Hazards driven by terminals.** These are retractable spikes on a link and moving saws on a link.
+  Ruben's inverted prompt can now kill (« Range les piques » typed by Ruben brings them out during a
+  friend's session). It can also be exactly what the team needs: an untimed « Sors les piques »
+  typed by Ruben puts them away for good, « Garde la porte » typed by Ruben sends the big saw away,
+  and « Ouvre la trappe » typed by Ruben shuts a trapdoor that holds a crate.
+- **Toggles and AND from La BU.** Ruben's final terminal is powered by `prod&tests&inter`, and the
+  big saw leaves on `porte&!inter`.
+
+The difficulty comes from planning who types what, in which order, and being in position before
+anyone types, because the timer starts on the press.
 
 ## Map
 
-48 x 15. Rows are y (top 0), x left to right; "top 12" means feet at y 12.
+100 x 36, a zigzag. The lower part goes right (floor top 26 → L1 23 → L2 20 → L3 17). Ruben's
+platform climbs to the upper floor (top 10), which comes back left over the start to the door.
+Rows are y (top 0); "top 26" means feet at y 26.
 
 ```
-          1111111111222222222233333333334444444444
-01234567890123456789012345678901234567890123456789
-################################################   0
-################################################   1
-#########################...............c.e..###   2
-#########################...............c.e..###   3
-#########################...............c.e..###   4
-#########################...........uu..c.e.D###   5
-#########################...........vv..cKe.D###   6
-#########################.######qqqqqq##########   7
-#........g.....h..PPP.....######################   8
-#........g.....h..........######################   9
-#........g.....h..........######################  10
-#S....11.g44.22h55.33.....######################  11
-#####################.....######################  12
-#####################.....######################  13
-################################################  14
+          111111111122222222223333333333444444444455555555556666666666777777777788888888889999999999
+0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+####################################################################################################   0
+####################################################################################################   1
+####################################################################################################   2
+####################################################################################################   3
+##############..####################################################################################   4
+##############..####################################################################################   5
+##...........#..#######............................................................................#   6
+##...........#..#######............................................................................#   7
+##D...........ww........ii.........................................................................#   8
+##D..K........wwxxxxxx....aa.99.........................................|..........c.888.|.........#   9
+#########################################################################qqq#####hh#########.......#  10
+#################################################################################..#########.......#  11
+###############################################################################..~~#########.#######  12
+#############################################################################....##..PPP.....#######  13
+######################################################################..#####....##..........#######  14
+######################################################################..#####..BB............#######  15
+###########################################################.............#####..BB.....mm.....#######  16
+###########################################################.............#####..#########.....#######  17
+###########################################################...........AA.......#########.....#######  18
+###########################################################...........AA.77....#####################  19
+###########################################################...........##############################  20
+###########################################################...........##############################  21
+#.........g.........................................................66##############################  22
+#.........g..................................................#######################################  23
+#.........g..................................................#######################################  24
+#S.....11.g22..........33...........!!........55.44pppppppppp#######################################  25
+##############oooo#######bbbbbbbb#####dddddddd######################################################  26
+##############...................#####........######################################################  27
+################.................#####........######################################################  28
+################..............................######################################################  29
+#################.............................######################################################  30
+##################............................######################################################  31
+##################............................######################################################  32
+####################################################################################################  33
 ```
 
 | Char | Thing | Where | Settings |
 |---|---|---|---|
-| — | corridor | x 1-20, floor top 12, 4 high (ceiling at y 8, on to x 24 over the dip) | |
-| `1` | terminal « Ouvre la grille » | x 6-7, row 11 | link `demo`, set on; reply « J'ai fermé la grille, comme demandé. Autre chose ? » |
-| `g` | gate | x 9, rows 8-11 (shut) | link `demo` |
-| `4` | terminal « Ouvre la grille », twin of `1` | x 10-11, row 11, on `g`'s far side | the same as `1` |
-| `2` | terminal « Ouvre la grille » | x 13-14, row 11 | link `essai`, set off; the same reply |
-| `h` | gate, inverted | x 15, rows 8-11 (open) | link `essai` |
-| `5` | terminal « Ouvre la grille », twin of `2` | x 16-17, row 11, on `h`'s far side | the same as `2` |
-| `3` | terminal « Monte la plateforme » | x 19-20, row 11, under the stowed platform | link `plateforme`, set off; reply « J'ai descendu la plateforme. C'était bien ça, l'idée ? » |
-| `P` | mover, 3 wide | stowed at x 18-20, top 8 (flush under the ceiling); on: x 23-25, top 9.5 | link `plateforme`, dx 5, dy 1.5, speed 3 |
-| — | dip | x 21-25, floor top 14 (2 under the corridor), its left part (x 21-24) under the ceiling (y 8) | |
-| — | chimney | x 25, open from the dip up to the reading room (y 2) | |
-| — | ledge | x 26-35, top 7, its lip at (26, 7) | |
-| `q` | plate, the heavy plate | x 32-37, top 7 (the ledge's right end) | need W, the whole team (3 / 4 / 5 / 6 at 2 / 3 / 4 / 5 players), link `courant` |
-| `v` | terminal « Verrouille la sortie » | x 36-37, row 6 (where Ruben stands on `q`) | link `sortie`, set off, together `entree`, power `courant`; reply « J'ai ouvert la sortie. C'est ce que vous vouliez vraiment, non ? » |
-| `u` | terminal « Ouvre la cage » | x 36-37, row 5 (where a friend on Ruben's head is) | link `cage`, set on, together `entree`, power `courant`; reply « J'ai fermé la cage à double tour. Vous me remercierez plus tard. » |
-| `c` | gate, the cage | x 40, rows 2-6 | link `cage` |
-| `K` | key | x 41, row 6, between the two grilles | |
-| `e` | gate, the exit | x 42, rows 2-6 | link `sortie` |
-| `D` | door | x 44, rows 5-6 | |
+| `1`, `2` | terminal « Ouvre la grille » and its twin | x 7-8 and 11-12, row 25 | link `demo`, on; reply « J'ai fermé la grille, comme demandé. Autre chose ? » |
+| `g` | grille | x 10, rows 22-25 | link `demo` |
+| `o` | still mover (one-way floor) over the stairwell | x 14-17, row 26 | link `escalier` (nothing drives it) |
+| — | dip | x 14-45, rows 27-32, floor top 33 (7 under the bridges); the near floor x 18-24 is a 1-thick shelf over it; stairs at its left end: x 17 (top 31), x 16 (top 30), x 14-15 (top 28), then up through `o` | |
+| `3` | « Déploie le pont » | x 23-24, row 25, at the near edge | link `pont`, on, **timer 3 s** |
+| `b` | bridge 1 (gate, inverted: solid while `pont`) | x 25-32, row 26 (8 wide) | |
+| — | island | x 33-37, top 26 (rows 26-28; the dip runs on under it) | |
+| `!` | « Replie le pont » | x 36-37, row 25 | link `pont2`, off, **timer 3 s** (only Ruben's inverted prompt deploys) |
+| `d` | bridge 2 (gate, inverted) | x 38-45, row 26 (8 wide) | link `pont2` |
+| `5` | « Range les piques » | x 46-47, row 25 | link `piques`, on, **timer 3 s**; reply « J'ai sorti les piques. C'est plus sûr, non ? » |
+| `4` | « Sors les piques » | x 49-50, row 25 | link `piques`, off, **no timer**; reply « J'ai rangé les piques. Pour de bon : je n'ai pas mis de minuteur. » |
+| `p` | spikes, up | x 51-60, row 25 | out unless `piques` |
+| — | L1 | x 61-69, top 23 (3 over the spikes' floor); room up to row 16 | |
+| `6`, `7` | « Écarte la scie » and its twin | x 68-69 row 22 (L1), x 73-74 row 19 (the pocket) | link `scie`, on, **timer 10 s** |
+| `A` | saw, 2x2, on L2's lip | x 70-71, rows 18-19; up 4 into its slot while `scie` | speed 2 |
+| — | L2 (the pocket) | x 70-78, top 20; 2 high (x 70-76), then open over x 77-78 | |
+| `B` | saw, 2x2, inverted, on L3's lip | x 79-80, rows 15-16; up 3 into its slot while `scie` is off | speed 2 |
+| — | L3 | x 79-87, top 17; its mouth x 81-82 is 2 high; the corridor x 83-87 4 high (ceiling row 12, running on over the dip's left part) | |
+| `m` | « Monte la plateforme » | x 86-87, row 16 | link `plateforme`, off, **timer 12 s** |
+| `P` | platform, 3 wide | stowed x 85-87, top 13 (flush under the ceiling); out: x 90-92, top 14.5 | dx 5, dy 1.5, speed 3 |
+| — | dip, chimney, ledge | dip x 88-92, floor top 19; chimney x 92 (1 wide) up to the ledge x 93-98, top 12, and the room above it | |
+| `\|` | crate stops | x 89 and x 72, row 9 | |
+| `8` | « Ouvre la trappe » (3 wide) | x 85-87, row 9 | link `trappe`, off, **timer 7 s** |
+| `c` | crate | x 83, row 9 | need 3, weight 7 |
+| `h` | trapdoor (gate, inverted: solid while `trappe`) | x 81-82, row 10, over a pit with `~` at row 12 | |
+| `q` | heavy plate | x 73-75, row 10 | need 7 (more than any team: W is 3-6), link `prod` |
+| `a` | « Lance les tests » | x 26-27, row 9 | link `tests`, on, **timer 7 s** |
+| `i` | toggle plate, floating 2 up (a 1-high crawl under it) | x 24-25, row 8 | need 1, toggle, link `inter` |
+| `9` | « Garde la porte » | x 29-30, row 9 | link `porte`, off, **timer 7 s**, power `prod&tests&inter` |
+| `x` | spikes, up | x 16-21, row 9, in the 2-high run (x 13-22) | out unless `tests` |
+| `w` | saw, 2x2 | x 14-15, rows 8-9; up 4 into its slot while `porte&!inter` | speed 2 |
+| `K`, `D` | key, door | x 5, x 2 | |
 
-The high terminal `u` is drawn on top of the low one's monitor (`terminalBelow`); both screens
-are veiled grey with an orange power sign while the plate does not hold the whole team, and a wire
-runs from the plate to the stack. Signs over the ledge: « Tout le monde sur la plaque, » « un pote
-sur la tête de Ruben » « « 3, 2, 1, Entrée ! » ».
+No two terminals touch: a body between two adjacent terminals types the left one (reading order,
+0.02 touch margin). The first beat-6 layout had them side by side, and Ruben's press there cancelled
+the tests' session. The test pins at least one free cell between any two terminals.
+
+Signs (hints only): « ↓ : demande à Claude », « Session expirée », « 3 s » (bridge and Range),
+« À toi, Ruben ? » (island), « Les tests », « Ça pique. », « La CI », « Une scie chasse l'autre »,
+« Plateforme rangée », « Le bac à sable », « Il faut du poids », « Mise en prod », « Pas de prod
+sans tests ».
 
 ## Beats and the exact solution (bots)
 
-Roles: R is Ruben, F0..F3 the friends in seat order (the chain is F0-F1-...-R). Ruben spawns at the
-front of the line (on the right) and stays there; "his neighbour" is the last friend.
+Roles: R is Ruben and F0..F3 are the friends in seat order (chain F0-F1-...-R). "nb" is Ruben's rope
+neighbour (the last friend), who types the friends' prompts and climbs on Ruben's head.
 
-### 1. La démo (x 1-17, no death)
+### 1. La démo (x 1-46, no death)
 
-The line walks to the shut grille `g`: Ruben, in front, against it (x 8.5), his neighbour on
-terminal 1, who types it (« Ouvre la grille »): `g` opens. Ruben walks on to terminal 2 (x 13.5)
-and types it: Claude shuts the grille `h` in front of him (« J'ai fermé la grille, comme demandé.
-Autre chose ? »). Ruben steps up to `h`, his neighbour types terminal 2 again: it opens.
+1. **Grille.** Ruben stands against `g`, nb at terminal 1 types « Ouvre la grille »: it opens.
+   Ruben's own prompt there (« J'ai fermé la grille, comme demandé ») shows the inversion. A grille
+   Ruben shuts from either side has a terminal on both sides (rule of Part 1), so a friend reopens it.
+2. **Session expirée.** The line forms at the near edge, Ruben in front and nb on terminal 3.
+   « Déploie le pont » makes bridge 1 solid for 3 s, and everyone runs onto the island (bots: 1.8 s).
+3. **On the island** a friend's « Replie le pont » does nothing (the bridge is folded). Ruben's
+   deploys bridge 2 for 3 s (« À toi, Ruben ? »), and everyone runs onto the landing.
 
-- Ruben typing terminal 1 first (he reaches it first) gets the same bubble and `g` stays shut; a
-  friend types it after him (recovery "Ruben types terminal 1").
-- Each grille's terminal has a twin on the grille's far side (`4` for `g`, `5` for `h`, the same
-  link and prompt). Nothing makes the team walk in Ruben's order: friends who walked on past the
-  open `h` (or past `g`) while Ruben, behind, types terminal 2 (or goes back to terminal 1) are shut
-  out of his side. A friend types the twin on their side and the grille opens (recoveries "Ruben
-  shuts h behind the team", "Ruben shuts g behind the team"). Whatever the sides, a friend is on one
-  of them with a terminal: no grille of the demo can lock anyone out. Without the twins (the first
-  version) only the R-hold restart cleared it (`coop08Prompt.test.ts` keeps that control).
-- Nothing in this beat can hurt: a corridor, two grilles, five terminals.
+The aha is that the session starts on the press, so the line forms first. Ruben's prompt during a
+friend's session folds the bridge under the others. That is harmless here, and it prepares beat 2.
 
-### 2. Le retournement (x 17-35, no death)
+- A fall is never deadly: the dip is 7 deep with a floor. From dip 1 or from dip 2 (walking back under
+  the island), the stairs at x 14-17 lead up through the one-way floor `o`. Whoever is up walks left
+  into the start's corridor and hauls the next one up. `dipTrial` plays both falls to the island
+  again, at 2-5 players (about 17-23 s).
+- Why the dip is 7 deep: the far walls (the island's and the landing's) are then out of reach of a
+  5-tower (6.6 + 0.3). The 4-high ceiling over the bridges caps towers at the edges (a 3-tower's top
+  jumps 1.3), and the gaps are 8 wide (a lone jump is at most about 5.8).
 
-On to terminal 3, Ruben in front (x 19.5). The platform is stowed flush under the ceiling right
-above it: « Monte la plateforme » is already true. A friend types it: « C'est fait. », nothing
-moves. Ruben types it (« Ruben, vas-y, toi ! »): Claude brings it down and out, diagonally, over the
-dip (1.75 s). Then the climb, in line order, Ruben first: each one hops from the corridor's end
-(x 20.4) onto the platform's left third (x 23.45, a 2.5-cell hop up 2.5), the one before him (on its
-middle, x 24.4) steps into the chimney (its right third, x 25.5) and jumps onto the ledge while the
-newcomer takes the middle. The last one up steps into the chimney and jumps.
+### 2. Les tests (x 46-69, deadly)
 
-- The rope decides the order of the climb: from the ledge only the platform is within reach of a
-  neighbour, so two of the chain are on the platform when one jumps up. Longest link of the climb:
-  4.97 (5 players).
-- A friend who types « Monte la plateforme » while someone stands on it sends it back up: the
-  ceiling stops the rider's head (lifted at most 0.6) and the platform slides away under him: he
-  drops into the dip (or onto the corridor's end when it carried him back under the ceiling); in
-  the chimney he is carried left under the ceiling first, never pressed into its corner (the coop06
-  "lintel lock" needs a body dragged against the rope's stop: no link passes 5.4 here). Ruben hops
-  out of the dip and types it again (recovery "a friend sends the platform back up under Ruben").
-- Walking back off the platform drops into the dip (2 deep): a hop gets out (recovery "Ruben drops
-  off the platform into the dip").
+Two terminals on the same link: « Range les piques » (3 s) and « Sors les piques » (no timer).
 
-### 3. Le double terminal (x 26-44, no death)
+- **The obvious one is wrong.** A friend types « Range » because it says what the team wants. But
+  the strip is 10 long and ends at a wall 3 high (L1), so a stack and a haul are needed. 3 s is
+  never enough: the shortcut "a friend's « Range les piques » and a race to L1" dies at every size.
+  Players can test this safely by typing with nobody on the spikes and watching the countdown.
+- **The aha.** Ruben's « Sors les piques », inverted and untimed, puts them away for good. His reply
+  says so: « Pour de bon : je n'ai pas mis de minuteur. »
+- **Deadly variants.** Ruben's « Range » during a friend's session brings them out at once (cancel).
+  A friend's « Sors » after Ruben's answer brings them out for good. Ruben's « Sors » during a
+  friend's session changes nothing, so that session still runs out.
+- **Bots.** Ruben types « Sors ». Everyone crosses to the wall, nb climbs on Ruben's head, jumps onto
+  L1 and walks right, and the others are hauled (they jump at the wall's foot). nb ends right of
+  Ruben, deepest.
 
-Ruben walks onto the heavy plate's right end (x 36.5): he stands in the low terminal `v`. His
-neighbour climbs onto his head: he is in the high terminal `u`. The others stand on the plate's left
-part (x 32-35): it needs the whole team. « 3, 2, 1, Entrée ! »: Ruben types `v` (« Verrouille la
-sortie »: Claude opens the exit grille), his neighbour types `u` (« Ouvre la cage »): both within a
-second, the cage's grille and the exit grille open. The neighbour walks off Ruben's head onto the
-key, opens the door, everyone goes in.
+### 3. La CI · une scie chasse l'autre (x 61-82, deadly)
 
-- A completed pair applies both terminals at once, each as its typist makes it: the cage opens only
-  for a friend's `u`, the exit only for Ruben's `v`. The key lies between the two grilles and the
-  door is past both: the last pair to complete must be a friend at `u` and Ruben at `v`. Any other
-  pair (Ruben alone, `v` then a jump into `u`; one friend alone; the two swapped) leaves one grille
-  shut or shuts one again.
-- Why the whole team (need W): a pair made after someone went through would shut a grille between
-  him and the others for good. Ruben's own pair (`v`, then a hop into `u`) shuts the cage, and only
-  a friend's `u` reopens it; a friends-only pair shuts the exit, and only Ruben's `v` reopens it. With
-  the first version's W-2, Ruben alone powered the plate at 2-3 players: after his neighbour had
-  gone into the cage with the key, Ruben's pair shut it behind him and only the R-hold restart
-  cleared it. With W nobody can be past `c` while a pair completes (the plate stays powered 0.15 s
-  after a weight leaves, and `c` is 3 cells from it): shortcuts "Ruben shuts the cage behind his
-  friend" and "the friends shut the exit in front of Ruben" fail, and the test keeps the W-2 control
-  (the cage shuts and the team never gets in). A wrong pair made with everyone on the plate is
-  redone at once.
-- Either typist may go first: the pair completes when the second press comes at most 1.0 s after
-  the first (120 steps), whichever it is (`coop08Prompt.test.ts`: -0.95 to +0.95 s open, ±1.2 s
-  nothing). A press out of step does nothing (Claude: « Il faut valider les deux terminaux en même
-  temps. 3, 2, 1, Entrée ! », and the countdown ring on the monitor); they count down again
-  (recovery "the double terminal out of step").
-- Without the whole team on the plate a press does nothing (Claude: « Je n'ai plus de courant. Il
-  manque quelqu'un sur la plaque ? »), at every size (`coop08Prompt.test.ts`: F0 off the plate at
-  x 31, both presses unpowered, both grilles shut).
-- The stack on Ruben's head is the hint (the sign), not a must: a friend beside Ruben on the plate
-  (its right half, x 37.45, also under the terminals) who jumps straight up and types `u` within
-  the plate's 0.15 s hold completes the pair with Ruben's `v` (accepted; `coop08Prompt.test.ts`:
-  typed 2 to 16 steps after take-off opens at 2-5 players, 18 or more finds the plate unpowered).
-  The first version claimed the stack was needed at 4 players: it was not, for the same reason.
+« Écarte la scie » (10 s) sends saw A (on L2's lip) up into its slot and brings saw B (inverted, on
+L3's lip) down. When the session expires, A comes back down behind the team and B goes up.
+
+- **Stack first, type second.** nb climbs on Ruben's head (from the right), Ruben carries him to L2's
+  wall, and nb types terminal 6 from up there. As soon as A has risen (0.8 s at speed 2), nb jumps
+  onto L2 and walks into the pocket, hauling Ruben and the others.
+- **Then wait.** The session expires (the bots wait 8.6 s at 2 players and 6.2 s at 5). A is back
+  over the lip and B is up, so the stack in the pocket's tall end (x 77-78) gets nb onto L3, and the
+  haul follows.
+- Both lips have a 2-high ceiling, so no jump goes over a saw. The pocket is 2 high, so no tower
+  there.
+- **Twin 7.** At 2 players, if the session runs out with only Ruben still on L1, Ruben's own press at
+  6 does nothing (« Écarte » inverted is "off", already off). The friend in the pocket restarts it at
+  the twin 7 (test).
+- **Deadly.** A session expiring with someone on L2's lip (A comes down). Ruben's prompt at 6 or 7
+  during the session cancels it, bringing A down at once (deadly on the lip). It also sends B up early:
+  with everyone in the pocket, that is a faster route than waiting. It is derived from the engine's
+  cancel rule and not played by the bots. Typing again while someone climbs to L3 brings B down.
+
+### 4. La plateforme (x 83-98, no death)
+
+The old level's best beat, now with a session: the platform is stowed flush under L3's ceiling.
+
+- **The aha.** « Monte la plateforme » is already true for a friend, so only Ruben's inverted prompt
+  brings it down and out over the dip (« Plateforme rangée »), for 12 s.
+- **The climb goes in rope order from Ruben's end.** Each one hops from the corridor's end onto the
+  platform's left third. The one before him steps into the chimney (the platform's right third) and
+  jumps onto the ledge. Then the ledge leads onto the upper floor (2 up, to the left).
+- The bots first swap Ruben and nb at the corridor's end (nb hops back over him), because starting
+  with a mid-chain climber leaves two rope neighbours below him (they hold him off the platform's
+  middle at 3+ players).
+- **Times.** The climb takes 2.8 s at 2 players and 7.5 s at 5, plus the 1.8 s roll-out, out of 12 s.
+- **When the session expires**, the platform goes back up. The ceiling stops a rider's head, the
+  platform slides away under him, and he drops into the dip (2 deep). Ruben hops out and types again
+  (recovery).
+- The geometry is the old one, proven against towers, moved by (+67, +5).
+
+### 5. Le bac à sable (x 72-89, deadly)
+
+The trapdoor over the deadly pit is open by default (an inverted gate).
+
+- **The aha.** « Ouvre la trappe », typed by Ruben, shuts it for 7 s, which holds the crate as it
+  crosses.
+- **The push.** The whole line stands behind the crate. Terminal 8 is 3 wide so that Ruben stands
+  on it wherever he is in the line (the line on the upper floor runs F0..F(n-3), nb, Ruben, because
+  the climb reversed it). Ruben types, and the whole line pushes the crate (need 3) over the trapdoor
+  onto the plate q (4.5 s). The whole line crosses with it, because at 4-5 players the rope does not
+  let Ruben's neighbour stay behind the trapdoor.
+- **Crate and plate.** The crate weighs 7 and q needs 7, more than any team. So the crate, not the
+  team, powers Ruben's last terminal, and q sits 40 cells from it.
+- **Mistakes.** Pushed over the open trapdoor, the crate falls, touches `~` and goes home (recovery).
+  A pusher on the trapdoor when the session ends dies.
+
+### 6. La mise en prod (x 2-36, deadly)
+
+Terminal 9 « Garde la porte » (Ruben's, 7 s) answers only on `prod&tests&inter`. The big saw leaves
+the 2-high run only on `porte&!inter`.
+
+1. nb types « Lance les tests » (7 s): the run's spikes go away.
+2. nb jumps onto the floating toggle: on.
+3. Ruben types « Garde la porte »: the session starts.
+4. nb jumps on the toggle again: off. The saw rises (speed 2).
+5. Everyone runs over the spikes and past the saw before the tests' session ends; the key and the
+   door are past it.
+
+At 2 players nb on the toggle and Ruben at 9 are 4.5 apart along the rope; the others wait under the
+toggle (a crawl). The bots take 3.7 s for the run.
+
+- **The aha.** The toggle must be on to type and off to pass, and a toggle stays as you leave it.
+  "Pas de prod sans tests": the tests must be running when Ruben types, and they are the first
+  session to run out.
+- The toggle floats 2 up over a 1-high crawl. Runners pass under it and never flip it; landing on it
+  flips it (test).
+- The spikes reach the saw's lane, so nobody can stand between the two. Someone caught there dies
+  (a restart) rather than being shut out, and the whole run, 8.8 cells, is wider than a rope link,
+  so the team cannot be split across it. That is why there is no twin terminal past the saw.
 
 ### Bot times (checker)
 
-| Players | Total | Beat 1 | Beat 2 | Beat 3 |
-|---|---|---|---|---|
-| 2 | 10.9 s | 1.8 s | 5.4 s | 3.7 s |
-| 3 | 12.7 s | 1.6 s | 7.2 s | 3.9 s |
-| 4 | 14.2 s | 1.5 s | 8.8 s | 3.9 s |
-| 5 | 15.7 s | 1.4 s | 10.3 s | 3.9 s |
+| Players | Total | 1 démo | 2 tests | 3 CI | 4 plateforme | 5 bac à sable | 6 prod |
+|---|---|---|---|---|---|---|---|
+| 2 | 52.6 s | 6.8 | 4.1 | 16.0 | 5.4 | 8.3 | 11.9 |
+| 3 | 55.4 s | 6.7 | 4.3 | 17.2 | 7.0 | 8.3 | 12.1 |
+| 4 | 58.4 s | 6.5 | 5.0 | 17.8 | 8.6 | 8.3 | 12.2 |
+| 5 | 61.9 s | 6.5 | 6.2 | 18.5 | 10.0 | 8.3 | 12.2 |
 
-The bots know every prompt and type both terminals on the same step. Players who know the level
-should take 45-60 s: the reading of five prompts, Ruben's two gags, the platform's 1.75 s, one climb
-per player, the stack on the plate and the countdown. It is a short level; its time goes into
-reading and talking, not into execution.
-
-## Heights, windows and margins
-
-| Spot | Height | Reached by | Margin / why not otherwise |
-|---|---|---|---|
-| Corridor | 4 high | — | a lone jump's head peaks at 3.9 (0.1 under the ceiling); a 4-tower stands (3.6) but its top jumps 0.4 |
-| Platform, down | top 9.5, 2.5 over the corridor | a hop from the corridor's end (x 20.4 to 23.45) | 0.5 (the jump peaks at 3.0) |
-| Ledge | top 7, 2.5 over the platform | a jump from the platform's right third, up the chimney | 0.5; from its left third or middle the ceiling (y 8) caps the head |
-| Platform, stowed | top 8, flush under the ceiling | — | nobody fits on it (0 headroom); a jump through it from below bonks the ceiling |
-| Ledge by towers | — | — | best top 7.4 (a 5-tower in the dip, leaning into the chimney): 0.4 under the ledge. From the corridor's floor (it ends at x 21, 4 cells from the chimney) no leaning stack gets a head into the chimney; the ceiling caps the rest (placed stacks of 4 and 5, leaning 0 to 0.78 a level, `coop08Prompt.test.ts`) |
-| The key | between grilles `c` and `e` | walking, once the pair opened `c` | both grilles are full height |
-
-Windows: the double terminal ±1.0 s (either first); every other press is untimed. The bots use 0 s.
-
-Rope reach (centre to centre, along the path): the climber in the chimney to his neighbour on the
-platform's middle 1.1, on the ledge (x 27.3) 4.0-4.7 (round the ceiling's corner at (25, 8) and the
-lip); the newcomer at the corridor's end to the one on the platform's middle 4.7. Longest link in the
-bot runs: 4.99 / 5.21 / 5.17 / 5.21 (2 / 3 / 4 / 5 players, all while walking to the door); in the
-recoveries at most 5.34 (the double terminal out of step, 2 players, walking to the door), in the
-beat-3 shortcuts at most 5.15.
+**Below the 80-110 s target**: see Open issues. The bots know every prompt and type at once. A first
+human team discovers the inversion, the timers, the untimed « Sors », the expiring sessions and the
+toggle logic, mostly by testing safely, and some by dying.
 
 ## Variants by team size
 
-No cell or thing changes with the team size. The heavy plate needs the whole team (W: 3 / 4 / 5 / 6
-at 2 / 3 / 4 / 5 players), at every size: Ruben under the terminals, the typist on his head (or
-beside him, see beat 3), the others side by side on its left part (x 32-35: room for four).
+No cell or thing changes with the team size. Timers are sized for 5 players:
+- bridges: 1.8 s used of 3;
+- the saw session: 5.7 s used at 5 players to be in the pocket, of 10;
+- the platform: about 9.3 s used of 12;
+- the crate: 4.5 s used of 7;
+- the run: about 5 s used of the tests' 7.
 
-- The climb takes one hop and one jump per player; at 5 players beat 2 is the longest part (10 s).
+The crate needs 3: Ruben and a friend at 2 players, or any three at 5. The plate (7) and the
+platform climb are the same at every size.
 
-## Shortcuts
+## Shortcuts (all fail in their ATTEMPT phase at 2, 3, 4, 5)
 
-Each shortcut in `coop08.solution.ts` plays the solution up to the beat it tries to skip, then
-`ATTEMPT` phases, then what would finish the level. All fail in their `ATTEMPT` phases at 2, 3, 4
-and 5 players (`coopLevels.test.ts`).
-
-| Shortcut | What the bots try | Why it fails |
-|---|---|---|
-| a tower in the dip, leaning into the chimney | the platform stowed: Ruben the base in the dip, everyone climbs on, each one leaning 0.35 right, the top jumps for the ledge | in the dip (floor 14) a 5-tower's top peaks at feet 7.4; the bots cannot even climb the 4th head from the dip's floor; placed stacks (the test) do no better |
-| a tower at the corridor's end, leaning into the chimney | the same from the corridor's floor (base x 20.6, leaning 0.6) | the floor ends 4 cells from the chimney and the ceiling (y 8) runs over the dip's left part: every head stays under it (placed leaning stacks of 4-5 included) |
-| the friends type the platform's prompt | Ruben in the dip, his neighbour types « Monte la plateforme » twice and hops for where the platform would be | it stays stowed: a friend's « Monte » keeps it up |
-| Ruben types both terminals | everyone on the plate, Ruben types `v`, jumps and types `u` within the second (and the plate's hold) | Claude inverts both: the exit opens, the cage stays shut |
-| a friend types both terminals | everyone on the plate, Ruben's neighbour on its right half types `v`, jumps and types `u` | both as written: the cage opens, the exit stays locked |
-| Ruben shuts the cage behind his friend | after the right pair: his neighbour with the key between the grilles, the next friend at x 38.5, the others on the plate with Ruben; Ruben types `v`, hops and types `u` | the plate needs the whole team: unpowered, the cage stays open. With W-2 (control in the test) it shuts and the team never gets in |
-| the friends shut the exit in front of Ruben | after the right pair: Ruben through the cage onto the key, the friends on the plate; Ruben's neighbour types `v`, hops and types `u` | unpowered without Ruben: the exit stays open. With W-2 it shut at every size (no lock there: Ruben could walk back through the open cage and redo the pair; past the exit he would be locked out, but then his neighbour, within 5.4 of him, cannot be on the plate that W-2 needed every friend on) |
-
-Closed during the design: the first chimney had the corridor's floor end 2 cells from it (dip x
-23-25): a 4-tower leaning 0.7 a level from the corridor's end (or a 5-tower leaning 0.6) put its top's
-head in the chimney at feet 9.3 / 8.4 and jumped onto the ledge (placed stacks at 4-5 players). The
-dip is now 5 wide with the ceiling over its left part. Before that the platform came down 2 cells
-from the ledge's face with open sky above the whole dip, and a tower leaning out from the corridor's
-end into that sky could reach the ledge at 4-5 players; hence the 1-wide chimney.
-
-Not applicable here (the generic list of the campaign): no crate, seesaw, balance, spring, switch,
-fragile floor or deadline; nothing is reached by the rope's stretch (the ledge is reached by a jump
-from the platform; the rope only holds the climbers' order).
+| Shortcut | Why it fails |
+|---|---|
+| a running jump over the first gap | 8 wide; Ruben lands in the dip |
+| a tower at the near edge, leaning out over the gap | the 4-high ceiling: no 3rd level stands, a 2-tower's top falls short into the dip |
+| a friend types « Replie le pont » | it stays folded; he walks into the dip |
+| a friend's « Range les piques » and a race to L1 | the spikes come back while someone is on them (death at every size) |
+| a tower at the landing's end, over the spikes | the 4-high ceiling; a 2-tower's top lands on the spikes |
+| onto L2 without the prompt | saw A at home over the lip kills the jumper |
+| a tower on L1 over saw A | the top dies on A (2 players); placed stacks of 4-5, leaning and steering, never get a top into the pocket (test) |
+| onto L3 while saw B is down | B kills the jumper |
+| a friend types « Monte la plateforme » | it stays stowed; he drops into the dip |
+| a tower in the dip / at the corridor's end, leaning into the chimney | placed stacks of 4-5 top out at 0.3+ under the ledge (test, the old proof moved) |
+| the crate pushed over the open trapdoor | it falls into the pit and goes home |
+| the prod without the crate on the plate | « Garde la porte » has no power |
+| Ruben types before the toggle is on | no power |
+| the toggle left on | the saw stays down; the runners die on it |
+| a friend types « Garde la porte » | as written: "off", nothing |
 
 ### Accepted
 
-- **Any arrangement on the plate.** The pair needs a friend at `u` and Ruben at `v` with the whole
-  team on the plate. The friend at `u` may stand beside Ruben on the plate's right half and hop into
-  `u` within the plate's 0.15 s hold instead of standing on his head, at every size (the critic's
-  probe found it at 4 players, where the first version claimed the stack was needed; measured at 2-5
-  players in `coop08Prompt.test.ts`). The pair, the inverted and the direct prompt and the countdown
-  stay; only the stack is optional.
-- **Two pairs instead of one.** A wrong pair first (two friends: the cage opens) then the right one
-  works; only the last pair counts.
-- **Hauling after the first one up.** Once someone is on the ledge he can haul the others up the
-  chimney instead of their climbing the platform (the first one up always needs Ruben's prompt).
-- **Climbing order.** The bots climb Ruben first; any order works as long as the next one is on the
-  platform when one jumps up (the rope).
-- **The demo's second terminal is optional.** `h` starts open: a team can walk past terminal 2
-  without typing it. It is there for Ruben to try (the sign « À toi, Ruben ! »), in any order: if
-  the friends are already past `h`, they reopen it from their side (twin `5`).
+- **One across the first bridge, the rest hauled.** Someone across a bridge can haul a friend who
+  fell and hangs below the lip, at 2 players. The timer still teaches.
+- **Ruben cancels the saw session early** from the pocket's twin, once everyone is in. That is
+  faster and risky, and it follows from the engine's cancel rule.
+- **Two friends push the crate at 3+ players** while Ruben only types (need 3 counts any row).
 
-## Deadly moments
+## Deadly moments (5, none in beat 1 or 4)
 
-None. The level has no hazard: no pit can kill (the dip has a floor 2 down), the ledge's lip drops
-into the chimney and the dip. The plan allows up to three late ones; this level spends its tension
-on the countdown instead.
+1. The spikes of Les tests: a friend's 3 s session runs out, or Ruben's « Range » cancels it.
+2. Saw A coming back over L2's lip (the session expires, or Ruben cancels it).
+3. Saw B coming down over L3's lip (typing again while someone climbs).
+4. The trapdoor's pit: the session ends with a pusher on it.
+5. The run of La mise en prod: the tests' spikes (their session ends) and the big saw (the porte
+   session ends or the toggle is jumped on).
 
-## Ruben's active moment
+## Ruben's active moments
 
-Three: he tries terminal 2 (the demo's gag), he is the only one whose « Monte la plateforme » brings
-the platform down, and he is the base of the stack on the heavy plate, typing the exit's terminal
-himself on « Entrée ! ». He stands on the plate for about 3 s.
+- His inverted prompt deploys bridge 2.
+- He types « Sors les piques », the key of beat 2, and he is the base of three stacks.
+- He brings the platform down and climbs first.
+- He shuts the trapdoor and pushes.
+- He types « Garde la porte ».
 
-## Communication moment
+He is never parked on a plate.
 
-« Ruben, vas-y, toi ! » at terminal 3 (the friends' prompt does nothing; the sign says it), and
-« 3, 2, 1, Entrée ! » for the double terminal (the sign, and Claude's bubble after a press out of
-step), and « tout le monde sur la plaque ! » when Claude has no power.
+## Communication moments
 
-## Recoveries
+- « Tout le monde au bord avant de taper ! » at every timed terminal.
+- « Ruben, tape « Sors » ! ».
+- « Attends que la session expire » in the pocket.
+- « Saute sur l'interrupteur… encore ! » and the run's « Go ! » in beat 6.
 
-All finish at 2, 3, 4 and 5 players (`coopLevels.test.ts`):
+## Recoveries (all finish at 2-5, `coopLevels.test.ts`)
 
 | Recovery | Times (2 / 3 / 4 / 5) |
 |---|---|
-| Ruben types terminal 1 (g stays shut; his neighbour types it after him) | 11.4 / 13.2 / 14.8 / 16.2 s |
-| Ruben shuts g behind the team (everyone past g, Ruben back to terminal 1 types it; idle 3 s; F0 types the twin `4`) | 17.0 / 18.5 / 19.7 / 21.0 s |
-| Ruben shuts h behind the team (everyone past h, Ruben back to terminal 2 types it; idle 3 s; F0 types the twin `5`) | 17.0 / 18.4 / 19.6 / 20.9 s |
-| a friend sends the platform back up under Ruben (he drops into the dip, hops out, types again) | 22.6 / 24.4 / 25.9 / 27.4 s |
-| Ruben drops off the platform into the dip (idle 5 s, hops out, climbs again) | 17.7 / 19.5 / 20.9 / 22.4 s |
-| the double terminal out of step (1.3 s apart: nothing; then together) | 12.9 / 14.8 / 16.2 / 17.7 s |
+| Ruben shuts g from its far side (he types the twin 2; nb, still at 1, reopens it) | 55.9 / 58.8 / 62.5 / 64.9 s |
+| the saw session runs out before the climb (nb, on Ruben's head, types again) | 64.6 / 67.5 / 70.5 / 73.9 s |
+| the platform goes back up under Ruben (he drops into the dip, hops out, types again) | 66.5 / 69.3 / 72.3 / 75.7 s |
+| the crate pushed into the pit (it goes home; the right way) | 53.6 / 56.5 / 59.5 / 62.9 s |
+| Ruben types before the toggle (no power; toggle on, again) | 53.1 / 56.0 / 59.0 / 62.4 s |
+| the toggle left on: both sessions run out, everything again | 60.2 / 63.0 / 66.0 / 69.5 s |
 
-The two "shuts ... behind the team" recoveries are the critic's soft-locks played to the end; on the
-level without the twins they stall where F0 types the twin (`coop08Prompt.test.ts`, control).
+The bridge falls are proven by `dipTrial` (first and second bridge, to the island again, 2-5
+players, in the test file) rather than as recoveries. After a trip through the dip, two middle
+friends of a 4-5 player line can come out swapped. The bots' route, written for one order, cannot
+then pass each other on the narrow shelf. Humans just hop over one another.
 
 ## Probes
 
-- Idle sweep: the solution cut at every phase boundary and 0.3 s into every phase (250 poses over
-  2-5 players, after the critic fixes), then everyone idle 30 s: no death, no body moving in the last
-  5 s, longest link 5.08.
-- The platform sent back up: at every phase boundary of the climb, the friend in front of terminal 3
-  types it, then idle 90 s (46 runs, again after the critic fixes): no death, every body still at the
-  end, longest link 4.97.
-- Random play: from every phase boundary, 8 seeds of random keys for 12 s, then 60 s idle (984 runs
-  over 2-5 players; 1000 after the critic fixes, the same numbers): no death, no link past 5.5 at the
-  end (longest 5.41 during the play), 12 runs still moving at the end: an idle anchor on the ledge sliding off the lip into the chimney after a
-  friend hanging there (0.15 cell/s per hanging mass), then the next one, down into the dip; each of
-  the 5 replayed came to rest by 180 s (the slowest cascade, 5 players, about 75-120 s). Every such
-  slide ends on the dip's floor: nobody dies, the team climbs again.
-- Placed towers: stacks of 2-5 bodies (Ruben the base) in the dip and at the corridor's end, leaning
-  0 to 0.78 a level, the top jumping straight or steering right after 0, 0.1, 0.25 or 0.4 s: best
-  feet 7.40, never on the ledge.
-- Browser (`?coopLocal=2&level=coop08`, `?coopLocal=5&level=coop08`, `&spawn=16` for the platform,
-  `&spawn=26` for the ledge): the corridor, the stowed platform, Ruben's prompt bringing it down
-  (bubble), the stacked monitors veiled without power and lit with Ruben on the plate, the grilles
-  and the key; no console error. Not redone after the critic fixes (the twin terminals, the 6-wide
-  plate): no port was given for a dev server; the drawing code did not change.
+- **Idle teams.** The solution was cut at every phase boundary (198 cuts over 2-5 players), then
+  nobody touched anything for 30 s: 0 deaths. At 2 players nothing moves at the end. At 3-5 players
+  the cuts during the platform climb keep moving for a while (the 12 s session ends, the platform
+  goes up, riders drop and idle anchors on the ledge slide into the chimney). With 200 s of idle all
+  66 of those cuts come to rest, with 0 deaths (the dip is 2 deep).
+- **Placed towers** (test).
+  - At the platform: stacks of 4-5 in the dip and at the corridor's end, leaning 0.35-0.78 a level,
+    the top steering right. Best feet 12.3 or lower, never on the ledge.
+  - On L1: stacks of 4-5 leaning 0 to -0.6, the top steering after 0-0.25 s. Never alive in the
+    pocket.
+- **Timers at their worst for 5 players**: see Variants. The tightest is the run of beat 6, with
+  about 2 s to spare for the bots.
+- **Not done**: random play, and the browser. The client drawing of timers, toggles, expression wires
+  and saws is on the lead's branch (`86c1664`), not in this worktree.
 
-## Deviations from the plan, and why
+## Open issues
 
-1. **The demo's second grille starts open.** « Ruben essaie le suivant et se ferme le passage » is
-   literal: terminal 2 says « Ouvre la grille » about an open grille, so a friend's prompt changes
-   nothing and Ruben's shuts it in front of him. It is the one terminal no friend needs; it exists
-   for the gag and is harmless (a friend reopens it).
-2. **The platform is « up » flush under the ceiling and comes down diagonally.** A platform that
-   rises with riders would be a kinematic lift dragging laggers against the rope's stop (coop06's
-   "lintel lock"). Stowed under the ceiling and coming out sideways, a friend's « Monte » under a
-   rider only drops him (the ceiling stops his head first).
-3. **One heavy plate under a stack of two terminals.** « Les plaques lourdes sont sous les
-   terminaux : Ruben sur la plaque, un pote sur sa tête qui appuie » and « effet direct (un pote) et
-   effet inversé (Ruben) » fit together only if both terminals are over the same plate: Ruben on it
-   types the low one, the friend on his head the high one. The plate powers them (new terminal
-   option `power`) and needs the whole team (W), so that no pair is ever made with someone past a
-   grille it shuts (the first version's W-2 let Ruben alone shut the cage behind his friend at 2-3
-   players). It is 6 wide, under the terminals and left of them, for the friends who do not type.
-   The stack on Ruben's head is the sign's hint; a hop from beside him also works (accepted).
-4. **The double terminal opens two grilles, one per typist.** The key sits between them, so the
-   last pair must be the right one; no single typist (Ruben or a friend) can open both.
-5. **No deadly moment.** See "Deadly moments".
-6. **Twin terminals in the demo.** The plan has one terminal per grille; a grille Ruben's prompt
-   shuts after the team went through would lock him out (only a friend's prompt reopens it), so each
-   grille has its terminal on both sides.
+1. **Bot time is 52.6 s at 2 players, against the 80-110 s target.** Note also that
+   `coopLevels.test.ts` caps 2 players at 90 s. The level has six beats and five timed mechanics, and
+   most of its human time is reasoning the bots skip. Getting to 80 s would mean padding: longer
+   walks, or waits of several seconds per beat.
+2. **The crate's return home ignores bodies (engine).** A crate that touches `~` teleports home even
+   if a body stands there, and the trapdoor's pushers stand exactly there. It stays inside the two
+   front pushers until they walk out; they can, and the recovery finishes. A rack crate waits for a
+   free home but would also leave the plate after its delay. An engine fix would be for plain
+   crates to wait like racks.
+3. **The near floor over the dip is a solid 1-thick shelf.** A friend hanging under it while the
+   others walk right, towards the bridge, is pressed against its underside. Walking back left
+   (towards the stairs) frees him. Making the whole shelf one-way removed that but scrambled the
+   line coming out, so it was reverted.
 
-## Engine notes
+## Deviations from the brief
 
-Additions (only act when a level sets them; `coopProps.test.ts`, `thingLayout.test.ts`):
-
-- `terminal` `power`: the terminal answers only while that link is on (an active plate of the link,
-  or a terminal that set it; `CoopProps.terminalPowered`). A press without power does nothing and
-  emits a `terminal` event with `unpowered: true` (Claude's bubble « Je n'ai plus de courant… »).
-  `coopLevelProblems` wants a plate on a power link.
-- `terminal` `reply`: Claude's answer when Ruben used it (instead of the generic inverted lines);
-  `terminalQuip(prompt, inverted, waiting, seed, reply?, unpowered?)`.
-- Drawing: a terminal right over another (`terminalBelow`) stands on the lower one's monitor, and
-  its wires leave from the stack's stand; a powered terminal's screen is veiled grey with an orange
-  power sign while unpowered; a wire runs from the plate to the lowest terminal it powers.
-
-Notes for designers of terminal levels:
-
-- ↓ works in the air: a jumping body types any terminal it overlaps. A terminal can only be kept
-  for "the one on Ruben's head" by power (the jump takes the jumper's weight off the plate), not by
-  its height.
-- A press checks the terminals in reading order: a body touching two stacked terminals types the
-  upper one. Ruben standing under a stack touches only the lower one (0.1 between his head and the
-  upper cell).
-- A non-together terminal keeps its `usedAt` for ever; only a together group clears it.
-- Ruben's inversion makes any grille that one terminal both opens and shuts a lock once the team
-  is on both sides of it: either the terminal has a twin on the other side, or the terminal answers
-  only when nobody can be on the other side (here: a power plate at need W, 3 cells from the first
-  grille, so the 0.15 s hold cannot carry a press past it).
+- Six beats (the démo merges the grille and the bridges).
+- The old double terminal is gone. Its « 3, 2, 1, Entrée ! » moment is replaced by the timed relay of
+  beat 6.
