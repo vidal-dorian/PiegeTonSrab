@@ -10,7 +10,7 @@
  * the clock spikes waits for its phase (the same clock as the game's: the level's own tick).
  * Map, beats and numbers: docs/coop-levels/coop10a.md.
  */
-import { cond, enter, friends, idle, jumpTo, mount, roleIndex, seq, standsOn, use, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, idle, jumpTo, mount, roleIndex, seq, standsOn, use, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import { COOP_DT } from "../coopTuning";
 import type { CoopWorld } from "../world";
@@ -538,22 +538,65 @@ const upTo = (beat: number) => (n: number) => {
 };
 
 export const shortcuts: Record<string, CoopSolution> = {
+  /** Beat 1: Ruben types the hall's terminal: his prompt does the opposite, the temporary floor never comes. */
+  "Ruben types the hall's terminal": (n) => [
+    ...hall(n).slice(0, n),
+    { name: "ATTEMPT: Ruben, at the terminal, types « Ouvre la passerelle »", do: { R: seq(use(), idle()) }, until: (w) => !cond.gateOpen("r")(w), timeout: 3 },
+  ],
+
+  /** Beat 1: the first one up runs and jumps over pit P1 (7 wide) without the terminal's floor: he falls in. */
+  "a friend jumps over pit P1 (no temporary floor)": (n) => {
+    const h = hall(n);
+    const first: Role = chain(n).reverse()[0]!;
+    return [
+      ...h.slice(0, n + 1),
+      { name: `${first} backs up to the opening for a run-up`, do: { [first]: walk(49.0, { ...never, tol: 0.2 }) }, until: cond.near(first, 49.0, 0.3), timeout: 6 },
+      {
+        name: `ATTEMPT: ${first} runs and jumps over pit P1`,
+        do: { [first]: longJump(43.5, 33.0) },
+        until: (w) => cond.standsAbove(first, FLOOR1)(w) && body(w, first).cx < 35.6,
+        timeout: 5,
+      },
+    ];
+  },
+
+  /** Beat 2: a friend types « Ferme le pont »: it is not there, nothing happens. */
+  "a friend types « Ferme le pont »": (n) => [
+    ...upTo(1)(n),
+    { name: "Ruben steps aside, right of the terminal", do: { R: walk(35.3, { ...never, tol: 0.1 }) }, until: after(0.2, cond.near("R", 35.3, 0.15)), timeout: 6 },
+    { name: `${chain(n)[n - 2]} to the terminal`, do: { [chain(n)[n - 2]!]: walk(34.2, { ...never, tol: 0.1 }) }, until: after(0.2, cond.near(chain(n)[n - 2]!, 34.2, 0.15)), timeout: 8 },
+    { name: `ATTEMPT: ${chain(n)[n - 2]} types « Ferme le pont »`, do: { [chain(n)[n - 2]!]: seq(use(), idle()) }, until: (w) => !cond.gateOpen("b")(w), timeout: 3 },
+  ],
+
   /** Beat 2: F0 runs along floor 1 and jumps for the far side of the well (7 wide): he falls short and hangs in it. */
   "a friend jumps over the stairwell's well (no bridge)": (n) => [
     ...upTo(1)(n),
     {
-      name: "everyone over the fosse, F0 in front near the rim",
-      do: Object.fromEntries(chain(n).map((r, k) => [r, walk(31.8 + 0.9 * k, { tol: 0.2 })])),
-      until: after(0.2, cond.all(...chain(n).map((r, k) => cond.near(r, 31.8 + 0.9 * k, 0.3)))),
-      timeout: 12,
-    },
-    {
       name: "ATTEMPT: F0 runs and jumps over the well from its rim",
-      do: { F0: longJump(30.4, 20.0) },
+      do: { F0: seq(walk(33.5, { tol: 0.2 }), longJump(30.4, 20.0)) },
       until: (w) => cond.standsAbove("F0", FLOOR1)(w) && body(w, "F0").cx < 22.6,
-      timeout: 5,
+      timeout: 8,
     },
   ],
+
+  /**
+   * Beat 5 (the reviewer's skip, closed): from floor 1 left, a tower under the key's pit, its top
+   * hopping. The pit has a floor over floor 1: the key cannot be reached from below.
+   */
+  "a tower on floor 1 jumps for the key": (n) => {
+    const base: Role = n === 2 ? "R" : "F1";
+    return [
+      ...upTo(2)(n),
+      {
+        name: `${base} under the key's pit, F0 beside him, the others behind`,
+        do: Object.fromEntries(chain(n).map((r) => [r, r === base ? walk(21.0, { tol: 0.1 }) : r === "F0" ? walk(20.0, { tol: 0.1 }) : walk(19.0 - 0.9 * chain(n).filter((q) => q !== base && q !== "F0").indexOf(r), { tol: 0.15 })])),
+        until: after(0.2, cond.all(cond.near(base, 21.0, 0.15), cond.near("F0", 20.0, 0.2))),
+        timeout: 15,
+      },
+      { name: `F0 climbs onto ${base}'s head`, do: { F0: mount(base, { side: -1 }) }, until: after(0.1, cond.on("F0", base)), timeout: 8 },
+      { name: "ATTEMPT: F0 hops for the key from the tower, towards the well and back", do: { F0: hopTowards(1) }, until: (w) => w.props.keyCarrier >= 0, timeout: 6 },
+    ];
+  },
 
   /** Beat 3: Ruben, last on floor 1, steps onto the springs while the saw is out over the shaft: nobody holds him, he flies into it. */
   "Ruben's free throw while the saw is out": (n) => {
@@ -603,51 +646,45 @@ export const shortcuts: Record<string, CoopSolution> = {
     return [...upTo(3)(n), ...sw.slice(0, 3), { name: `ATTEMPT: F0 hauls ${order[1]} up the face while the spikes are out`, do: d, until: after(0.2, cond.standsAbove(order[1]!, FLOOR3)), timeout: 8 }];
   },
 
-  /** Beat 5: F0 steps into the well as the saw sweeps back towards its left wall: it reaches him at the key. */
-  "into the well as its saw comes back": (n) => {
-    const m = memory(n);
-    return [
-      ...upTo(4)(n),
-      m[0]!,
-      {
-        name: "ATTEMPT: F0 steps into the well as the saw comes back across",
-        do: { F0: waitAt(RIM5, cond.all(sawBetween("w", 0.3, 0.35), cond.gateOpen("c")), walk(23.45, { ...never, drop: true, tol: 0.2 })), "*": idle() },
-        until: (w) => w.props.keyCarrier === 0 && cond.standsAbove("F0", FLOOR3)(w),
-        timeout: 8,
-      },
-    ];
-  },
+  /** Beat 5: F0 in the key's pit (3 deep) jumps again and again, nobody hauling: a lone jump tops at exactly 3. */
+  "F0 climbs out of the key's pit alone": (n) => [
+    ...upTo(5)(n),
+    { name: "ATTEMPT: F0 hops at the pit's wall, the others stand still", do: { F0: hopTowards(-1) }, until: cond.standsAbove("F0", FLOOR3), timeout: 5 },
+  ],
 
-  /** Beat 6: one friend alone on the timer plate by the notch: it needs 2 (Ruben, or two friends); no bridge. */
+  /** Beat 6: one friend alone on the plate by the pit: it needs 2 (Ruben, or two friends); no bridge. */
   "one friend on the heavy timer plate": (n) => {
-    // The friend nearest the plate (Ruben's neighbour; F0 at 2 players, who first trades places with Ruben).
-    const lone: Role = n === 2 ? "F0" : chain(n)[n - 2]!;
-    const away: Phase["do"] = n === 2 ? { R: walk(18.5, { ...never, tol: 0.2 }) } : { R: walk(12.5, { ...never, tol: 0.15 }) };
+    const lone: Role = chain(n)[1] === "R" ? "R" : chain(n)[1]!;
+    if (lone === "R") {
+      // At 2 players the only friend is in the pit: Ruben alone weighs 2, so the shortcut is a friend alone only from 3.
+      return [
+        ...upTo(5)(n),
+        { name: "Ruben off the plate, the bridge goes", do: { R: walk(14.0, { tol: 0.15 }) }, until: after(0.3, cond.all(cond.near("R", 14.0, 0.3), cond.gateOpen("c"))), timeout: 10 },
+        { name: "ATTEMPT: (2 players: no friend left to try it) F0 hops in the pit", do: { F0: hopTowards(0) }, until: (w) => !cond.gateOpen("c")(w), timeout: 3 },
+      ];
+    }
+    const away: Phase["do"] = { R: walk(13.0, { tol: 0.15 }) };
+    chain(n).slice(2, -1).forEach((r, m) => (away[r] = walk(14.0 + 0.9 * m, { tol: 0.15 })));
     return [
       ...upTo(5)(n),
-      {
-        name: "Ruben steps away from the plate",
-        do: away,
-        until: after(0.3, cond.all(cond.gateOpen("c"), n === 2 ? cond.near("R", 18.5, 0.3) : cond.near("R", 12.5, 0.2))),
-        timeout: 10,
-      },
-      { name: `ATTEMPT: ${lone} alone on the timer plate`, do: { [lone]: walk(PLATE6, { tol: 0.1 }) }, until: (w) => !cond.gateOpen("c")(w), timeout: 6 },
+      { name: "everyone but the lone friend steps away from the plate", do: away, until: after(0.3, cond.all(cond.gateOpen("c"), cond.near("R", 13.0, 0.3))), timeout: 10 },
+      { name: `ATTEMPT: ${lone} alone on the timer plate`, do: { [lone]: walk(PLATE6, { ...never, tol: 0.1 }) }, until: (w) => !cond.gateOpen("c")(w), timeout: 6 },
     ];
   },
 
-  /** Beat 6: F0 runs along the block and jumps for floor 4 over the well's top (7 wide, plus the gap at its rim): too far. */
+  /** Beat 6: from the pillar, F0 jumps for floor 4 over the well's top (7 wide): too far. */
   "a friend jumps over the well's top (no bridge)": (n) => [
-    ...upTo(5)(n),
+    ...upTo(4)(n),
     {
-      name: "the others make room behind F0",
-      do: Object.fromEntries(chain(n).slice(1).map((r, k) => [r, walk(16.5 - 1.0 * k, { ...never, tol: 0.2 })])),
-      until: after(0.2, cond.all(...chain(n).slice(1).map((r, k) => cond.near(r, 16.5 - 1.0 * k, 0.3)))),
-      timeout: 10,
+      name: "everyone but F0 off the plate, back along the block; the bridge goes",
+      do: Object.fromEntries(chain(n).slice(1).map((r, m) => [r, walk(16.4 - 0.9 * m, { tol: 0.15 })])),
+      until: after(0.3, cond.all(cond.gateOpen("c"), ...chain(n).slice(1).map((r, m) => cond.near(r, 16.4 - 0.9 * m, 0.3)))),
+      timeout: 15,
     },
-    { name: "F0 backs up for a run-up", do: { F0: walk(17.6, { ...never, tol: 0.2 }) }, until: cond.near("F0", 17.6, 0.3), timeout: 6 },
+    { name: "F0 backs up for a run-up", do: { F0: walk(17.2, { ...never, tol: 0.2 }) }, until: cond.near("F0", 17.2, 0.3), timeout: 6 },
     {
-      name: "ATTEMPT: F0 runs and jumps over the well's top",
-      do: { F0: longJump(22.4, 31.0) },
+      name: "ATTEMPT: F0 runs and jumps from the block's end for floor 4",
+      do: { F0: longJump(19.5, 31.0) },
       until: (w) => cond.standsAbove("F0", FLOOR3)(w) && body(w, "F0").cx > 29.9,
       timeout: 5,
     },
@@ -728,27 +765,60 @@ const from = (beat: number) => (n: number) => {
 
 export const recoveries: Record<string, CoopSolution> = {
   /**
-   * Beat 2: the presser, hauled out of the fosse, dawdles: the bridge opens before he is over. The
-   * ones over are walking on: the rope drags him into the well and catches him (a catch pit), and
-   * they haul him up its left wall onto floor 1.
+   * Beat 1: Ruben, at the mouth by the terminal, types « Ouvre la passerelle » first: his prompt does
+   * the opposite (it closes what is already closed). Nothing happens; F0 types after the throws.
    */
-  "the presser dawdles: the bridge opens under him": (n) => {
-    const b = bridge(n);
-    const order = chain(n);
-    const presser = order[n - 2]!;
-    const go: Phase["do"] = {};
-    order.forEach((r, k) => (go[r] = walk(line2(k), { tol: 0.2 })));
-    go[presser] = when(cond.standsAbove(presser, FLOOR1), seq(holdFor(1, n === 3 ? 2.0 : 2.6), walk(line2(n - 2), { tol: 0.2 })));
+  "Ruben types the hall's terminal first": (n) => {
+    const h = hall(n);
     return [
-      ...hall(n),
-      ...b.slice(0, b.length - 1),
+      ...h.slice(0, n),
+      { name: "MISTAKE: Ruben types « Ouvre la passerelle »: nothing comes", do: { R: seq(use(), wait(1.0)) }, until: after(1.2, cond.gateOpen("r")), timeout: 4 },
+      ...h.slice(n),
+      ...from(2)(n),
+    ];
+  },
+
+  /**
+   * Beat 6: the team crosses the last bridge without the key (F0 never went down the pit). On floor
+   * 4 the way back is plate e: they cross back while it holds the bridge, F0 fetches the key, and
+   * the level goes on.
+   */
+  "the key forgotten: back over the bridge on plate e": (n) => {
+    const order = chain(n);
+    const fr = order.slice(0, -1);
+    const over: Phase["do"] = { R: walk(HATCH_X0 - 0.45, { tol: 0.1 }) };
+    fr.forEach((r, k) => (over[r] = walk(deadEnd(fr.length - 1 - k), { tol: 0.1 })));
+    const backR = n === 2 ? 15.0 : n === 3 ? 14.5 : 13.0;
+    const back: Phase["do"] = { R: walk(backR, { tol: 0.2 }) };
+    fr.forEach((r, k) => (back[r] = walk(block(k), { tol: 0.2 })));
+    return [
+      ...upTo(4)(n),
+      // From 4 players two friends stand on the plate after the spiked face (it needs 2): the bridge is already there.
+      ...(n <= 3
+        ? [
+            {
+              name: "the friends to the block's end, by the pit",
+              do: Object.fromEntries(fr.map((r, k) => [r, walk(block(k), { ...never, tol: 0.15 })])),
+              until: after(0.2, cond.all(...fr.map((r, k) => cond.near(r, block(k), 0.25)))),
+              timeout: 8,
+            } as Phase,
+          ]
+        : []),
       {
-        name: `MISTAKE: ${presser} dawdles once out of the fosse: the bridge opens, he falls into the well and is hauled up its far side`,
-        do: go,
-        until: after(0.3, cond.all(...order.map((r, k) => cond.near(r, line2(k), 0.35)))),
-        timeout: 30,
+        name: n <= 3 ? "Ruben onto the plate by the pit: the bridge" : "the bridge is there (two friends on the plate)",
+        do: n <= 3 ? { R: walk(17.4, { ...never, tol: 0.1 }) } : {},
+        until: after(0.2, (w) => !cond.gateOpen("c")(w)),
+        timeout: 12,
       },
-      ...from(3)(n),
+      {
+        name: "MISTAKE: everyone over the bridge to floor 4, the key still in its pit",
+        do: over,
+        until: after(0.3, (w) => fr.every((r) => pastHatch(r)(w)) && beforeHatch("R")(w)),
+        timeout: 15,
+      },
+      { name: "Ruben back onto plate e, floor 4's side of the bridge", do: { R: walk(31.9, { tol: 0.1 }) }, until: after(0.2, cond.all(cond.near("R", 31.9, 0.2), (w) => !cond.gateOpen("c")(w))), timeout: 10 },
+      { name: "everyone back over the bridge to the block (Ruben last, off plate e)", do: back, until: after(0.3, cond.all(cond.near("R", backR, 0.3), ...fr.map((r, k) => cond.near(r, block(k), 0.3)))), timeout: 20 },
+      ...from(5)(n),
     ];
   },
 
