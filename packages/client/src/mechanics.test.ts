@@ -28,6 +28,7 @@ import {
   TIMING,
   vinesOf,
   withSolidObjects,
+  type CardKind,
   type LevelDefinition,
   type PlacedObject,
   type ServerMessage,
@@ -587,8 +588,9 @@ describe("session: contacts and vines", () => {
     s.addPlayer("a", "a");
     s.handle("a", { type: "start" });
     io.advance(TIMING.carouselSpin + TIMING.carouselHold);
-    const hand = io.lastTo("placement", "a")!.offer;
-    expect(hand).not.toContain("spikes"); // they would need a block behind them
+    // The draw is random: give a hand with a cannon and objects that can't be turned.
+    const hand: CardKind[] = ["cannon", "saw", "platform"];
+    (s as unknown as { players: Map<string, { offer: CardKind[] }> }).players.get("a")!.offer = hand;
     // Outside the start zone (x 0..3) and the finish zone (x 17..19).
     const objects = hand.map((kind, i) => ({ kind, x: 5 + i * 2, y: 0, dir: 3 as const }));
     s.handle("a", { type: "placement", objects, done: true });

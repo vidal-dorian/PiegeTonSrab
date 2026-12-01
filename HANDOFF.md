@@ -93,6 +93,8 @@ Placement feedback, added on 2026-11-25 (defaults, not yet discussed with Dorian
 
 Decided (2026-11-24, step 4): when the host starts a game, a carousel spins through the maps and stops on one drawn at random by the server; every round of that game is played on it. More maps will be added later (list in `packages/shared/src/levelList.ts`).
 
+Decided (2026-12-01, by Dorian): the map is drawn from a shuffle bag, kept per room. A room plays every map once, in random order, before any map comes back; when the bag is refilled, the new pass never starts with the map just played, so the same map is never played twice in a row. Code: `drawFromBag` in `packages/shared/src/rules.ts`. The bag lives as long as the room (it is not saved anywhere), so a new room starts a fresh pass.
+
 Defaults added while building step 4 (2026-11-24), not yet discussed with Dorian:
 
 - Colyseus is used for rooms, connections and reconnection only. Its automatic state sync is not used: every exchange is an explicit message, all listed in `packages/shared/src/protocol.ts`.

@@ -27,6 +27,7 @@ import {
 import { erasureKeepsPath, PathGuard } from "./reachability";
 import {
   createRng,
+  drawFromBag,
   DEFAULT_GAME_CONFIG,
   drawOffer,
   gameWinner,
@@ -107,7 +108,9 @@ export class GameSession {
   private phase: Phase = "lobby";
 
   private rng: () => number = Math.random;
-  private levelIndex = 0;
+  private levelIndex = -1;
+  /** Map indices not played yet in this room's current pass (see drawFromBag). */
+  private levelBag: number[] = [];
   private level: Level | null = null;
   private round = 0;
   private needed = 0;
@@ -388,7 +391,7 @@ export class GameSession {
   private startGame(): void {
     this.clearTimers();
     this.rng = createRng(Math.floor(this.io.random() * 2 ** 32));
-    this.levelIndex = Math.floor(this.rng() * this.levels.length);
+    this.levelIndex = drawFromBag(this.levelBag, this.levels.length, () => this.io.random(), this.levelIndex);
     this.level = parseLevel(this.levels[this.levelIndex]!);
     this.round = 0;
     // Objects drawn in the map itself (springs, vines, cannons...) are there from the start.

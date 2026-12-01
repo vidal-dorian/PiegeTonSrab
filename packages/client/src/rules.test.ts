@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createRng,
+  drawFromBag,
   DEFAULT_GAME_CONFIG as cfg,
   drawOffer,
   gameWinner,
@@ -85,5 +86,43 @@ describe("rules", () => {
     expect(gameWinner(new Map([["a", 10.5], ["b", 10.5]]), cfg)).toBeNull();
     expect(gameWinner(new Map([["a", 10.5], ["b", 10]]), cfg)).toBe("a");
     expect(gameWinner(new Map([["a", 9.5]]), cfg)).toBeNull();
+  });
+
+  describe("drawFromBag", () => {
+    it("draws every index once per pass, and never the same index twice in a row", () => {
+      const rng = createRng(123);
+      const bag: number[] = [];
+      let last = -1;
+      for (let pass = 0; pass < 200; pass++) {
+        const seen: number[] = [];
+        for (let k = 0; k < 10; k++) {
+          const i = drawFromBag(bag, 10, rng, last);
+          expect(i).not.toBe(last);
+          seen.push(i);
+          last = i;
+        }
+        expect(seen.sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      }
+    });
+
+    it("avoids a repeat across passes even when the random source is stuck", () => {
+      const bag: number[] = [];
+      let last = -1;
+      for (let k = 0; k < 30; k++) {
+        const i = drawFromBag(bag, 3, () => 0.42, last);
+        expect(i).not.toBe(last);
+        last = i;
+      }
+    });
+
+    it("works with a single map, and drops a stale bag when the list shrinks", () => {
+      const bag: number[] = [];
+      expect(drawFromBag(bag, 1, Math.random, 0)).toBe(0);
+      expect(drawFromBag(bag, 1, Math.random, 0)).toBe(0);
+      const stale = [7, 3];
+      expect(drawFromBag(stale, 5, Math.random)).toBeLessThan(5);
+      expect(stale.every((i) => i < 5)).toBe(true);
+      expect(() => drawFromBag([], 0, Math.random)).toThrow();
+    });
   });
 });
