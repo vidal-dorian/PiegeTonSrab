@@ -1,30 +1,32 @@
 /**
- * Level 6, "Le RU" (the university restaurant): « Tout le monde sur le plateau : on s'empile ! ».
- * Notes: docs/coop-levels/coop06.md.
+ * Level 6, "Le RU" (the university restaurant), the first level of the harder half: timer plates
+ * (« minuterie »), the race's springs `T` and saws `*` as traps, and the RU's machines (the
+ * dumbwaiter, the heat lamps, the meal tray over the fryer). Notes: docs/coop-levels/coop06.md.
  *
- * 1. Les lampes chauffantes (x 1-23): three heat lamps a, b, c swing over the self-service pit
- *    (x 9-19), a wave (phases 0, 0.1, 0.2) that keeps neighbouring lamps 2.25 to 3.75 apart
- *    (centres). The team hops across in a chain, two on a lamp at most, each one waiting for the
- *    one behind (« Attends-moi ! »). The pit has a floor 7 under its lips and stairs back up to the
- *    start floor: a miss leaves you hanging, or the whole team on the pit floor, never dead.
- * 2. La plonge (x 24-30): a corridor 3 high ends on the dumbwaiter's well, 3 deep and 1 wide, its
- *    lift h at the bottom, under a shaft up to the upper floor, 6 above the corridor. The lift goes
- *    up only with Ruben on it by himself (`alone`: on it, not half over the corridor's floor; nobody
- *    else on it or inside him, nobody on his head, nobody over the well on its lip or in the air),
- *    and never drags him by the rope past its stop (it waits for his neighbour to follow, and
- *    backs off from a friend held fast): he rides it to the upper floor, the grille l over the
- *    shaft and the key, his neighbour hauled into the shaft under him, and walks off; the lift goes
- *    back down. A friend in the well cannot move it, and the well is too deep for any tower of
- *    friends to jump out of the shaft's top. Ruben
- *    hauls the friends up the shaft one by one, and each one up hauls the next. The corridor is 3
- *    high so that a friend pulled up to the shaft's mouth hangs under the corner of its ceiling (in
- *    a corridor 2 high he rested in the air against it, his head at the ceiling), and no higher: a
- *    tower leaning into the shaft must stay 0.34 short of the upper floor.
- * 3. Le plateau (x 30-59): the meal tray p, 1 wide, waits in a notch one below the upper floor at
- *    the fryer's lip. It leaves only with the whole team's weight on it (need W): Ruben first,
- *    the friends on each other's heads (a tower of five at 5 players, its top mounted from the
- *    floor). It crosses the fryer (oil "~" one below the tray: falling off, or hanging, kills),
- *    waits at the far notch while they get off (top first), and Ruben, with the key, opens the door.
+ * 1. La file du self (x 1-23, no death): the badge plate a (x 7-8, a timer of 2.5 s, need 2: Ruben,
+ *    or two friends) holds the counter f (an inverted gate, x 9-19) over a catch pit with a floor
+ *    and stairs back. Whoever holds it comes last; the counter goes 2.5 s after the plate is free.
+ * 2. Le monte-plats (x 24-41, no death): the dumbwaiter's lift h at the bottom of its well (x 30)
+ *    goes up only with Ruben by himself on it (`alone`); he rides it to the upper floor (top 13)
+ *    and hauls the friends up the shaft one by one. At 2 players he must first get past his friend.
+ * 3. Le distributeur de plateaux (x 40-52): three springs T (x 42-44) at the foot of a ledge 6 high
+ *    (top 7, from x 45), the bread slicer `*` hanging at (42, 5), Ruben's key at (42, 8) under it. A
+ *    friend thrown by himself is held by the rope (rise about 5): he takes the key and stays under
+ *    the slicer, but falls short of the ledge; thrown together (one right after the other) the team
+ *    flies 7 and lands on the ledge, if nobody goes straight up into the slicer (deadly moment 1).
+ * 4. Le micro-ondes (x 53-66): the plate at the bottom of a well 3 deep (x 53, need 1, a timer of
+ *    3.2 / 3.9 / 4.6 / 5.4 s at 2 / 3 / 4 / 5 players) holds the floor n (x 55-61) over the
+ *    slicers. Nobody climbs out of the well alone: the presser is hauled out by the others walking
+ *    on across the floor, and the timer starts as he leaves the plate. A friend is hauled at 2.5
+ *    cells/s and makes it; Ruben, at 1.2, does not: the floor goes under the team (deadly moment 2).
+ * 5. Les lampes chauffantes (x 66-82): three heat lamps u, v, w swing over the slicers (x 69-77),
+ *    two bodies a lamp at most, rope neighbours at most one place apart (deadly moment 3); then down
+ *    the drop shaft (x 83-84) to the lower level (top 19).
+ * 6. Le plateau (lower level, x 52-84, going left): the tray p (x 71) leaves only with the whole
+ *    team's weight on it (a stack on Ruben); the shutter r (x 63) over the fryer is open while the
+ *    bell b (on a shelf 2 above the floor, x 74-75, a timer of 5 s) runs. The bell rung first, the
+ *    stack built after, the shutter is shut when the tray gets there from 3 players: whoever rings
+ *    climbs on last (deadly moment 4). Ruben, with the key, opens the door (x 54).
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -33,50 +35,74 @@ export const coop06: CoopLevelDef = {
   name: "Le RU",
   quote: "Y'a des frites ?",
   rows: [
-    "##############################################################",
-    "##############################################################",
-    "##############################################################",
-    "##############################..............................##",
-    "##############################..............................##",
-    "##############################..............................##",
-    "##############################........................D.....##",
-    "##############################K.......................D.....##",
-    "##############################l##########...........##########",
-    "#.......................######.##########p..........##########",
-    "#.......................######.##########~~~~~~~~~~~##########",
-    "#..............................###############################",
-    "#..............................###############################",
-    "#.S............................###############################",
-    "########g..aa.bb.cc.g#########.###############################",
-    "###########.........##########.###############################",
-    "###########.........##########.###############################",
-    "#############.......##########h###############################",
-    "#############.......##########################################",
-    "###############.....##########################################",
-    "###############.....##########################################",
-    "##############################################################",
-    "##############################################################",
+    "#######################################################################################",
+    "#######################################################################################",
+    "########################################.............................................##",
+    "########################################.............................................##",
+    "########################################.............................................##",
+    "########################################..*..........................................##",
+    "########################################.............................................##",
+    "########################################.....g#######.#nnnnnnn####g..uu.vv.ww.g####..##",
+    "##############################............K..########.#.......#######.........#####..##",
+    "##############################...............########.#*******#######*********#####..##",
+    "##############################...............########M#############################..##",
+    "##############################...............######################################..##",
+    "##############################...............######################################..##",
+    "##############################l###########TTT######################################..##",
+    "#.......................######.#####################...........r.....................##",
+    "#.......................######.#####################...........r.....................##",
+    "#..............................#####################...........r.....................##",
+    "#..............................#####################..D........r..........bb.........##",
+    "#.S............................#####################..D........r.....................##",
+    "#######aafffffffffffg#########.##############################..r........###############",
+    "###########.........##########.##############################..........p###############",
+    "###########.........##########.##############################~~~~~~~~~~~###############",
+    "#############.......##########h########################################################",
+    "#############.......###################################################################",
+    "###############.....###################################################################",
+    "###############.....###################################################################",
+    "#######################################################################################",
+    "#######################################################################################",
+    "#######################################################################################",
   ],
   legend: {
-    // 1. The heat lamps: pendulums from the ceiling (pivots at row 8), out of step by a tenth of a swing.
-    a: { kind: "mover", arc: { px: 11, py: 8, degrees: 12.6, period: 2.8, phase: 0 } },
-    b: { kind: "mover", arc: { px: 14, py: 8, degrees: 12.6, period: 2.8, phase: 0.1 } },
-    c: { kind: "mover", arc: { px: 17, py: 8, degrees: 12.6, period: 2.8, phase: 0.2 } },
-    // Non-slip lips of the lamp pit.
+    // 1. La file du self: the badge plate (a timer) holds the counter over the catch pit.
+    a: { kind: "plate", need: 2, link: "self", timer: 2.5 },
+    f: { kind: "gate", link: "self", inverted: true },
     g: { kind: "grip" },
-    // 2. The dumbwaiter's lift, at the bottom of its well: up the shaft to the upper floor with Ruben
-    // by himself on it (weight 2, nobody else on it, on him or over it), back down once he is off.
+    // 2. Le monte-plats: up the shaft with Ruben by himself on it, back down once he is off.
     h: { kind: "mover", need: 2, alone: true, dy: -9, speed: 5 },
     l: { kind: "mover", link: "grille" }, // still (nothing sets "grille"): a one-way floor over the shaft
-    // 3. The meal tray: goes with the whole team on it, waits while they get off, back once empty.
-    p: { kind: "mover", need: "W", dx: 10, waits: true },
+    // 4. Le micro-ondes: the plate at the bottom of its well holds the floor over the slicers.
+    // Its timer grows with the team (one more friend to hop over the well behind the hauled one).
+    m: { kind: "plate", need: 1, link: "micro", timer: 3.2 },
+    o: { kind: "plate", need: 1, link: "micro", timer: 3.9 },
+    q: { kind: "plate", need: 1, link: "micro", timer: 4.6 },
+    j: { kind: "plate", need: 1, link: "micro", timer: 5.4 },
+    n: { kind: "gate", link: "micro", inverted: true },
+    // 5. Les lampes chauffantes: pendulums from the ceiling over the slicers, out of step by a tenth of a swing.
+    u: { kind: "mover", arc: { px: 69, py: 1, degrees: 12.6, period: 2.8, phase: 0 } },
+    v: { kind: "mover", arc: { px: 72, py: 1, degrees: 12.6, period: 2.8, phase: 0.1 } },
+    w: { kind: "mover", arc: { px: 75, py: 1, degrees: 12.6, period: 2.8, phase: 0.2 } },
+    // 6. Le plateau: the tray goes with the whole team on it; the shutter is open while the bell's timer runs.
+    b: { kind: "plate", need: 1, link: "rideau", timer: 5 },
+    r: { kind: "gate", link: "rideau" },
+    p: { kind: "mover", need: "W", dx: -10, waits: true },
+  },
+  cells: {
+    M: { "2": "m", "3": "o", "4": "q", "5": "j" },
   },
   signs: [
-    { x: 14.5, y: 11, text: "Les lampes chauffantes" },
-    { x: 26.4, y: 12.45, text: "La plonge" },
-    { x: 34.5, y: 6.4, text: "Monte-plats : un seul à la fois" },
-    { x: 48, y: 4.3, text: "Tout le monde dessus, il part !" },
-    { x: 48, y: 5.6, text: "Ruben en bas !" },
-    { x: 46.5, y: 9.45, text: "La friteuse" },
+    { x: 13.5, y: 15, text: "La file du self" },
+    { x: 26.5, y: 16.45, text: "La plonge" },
+    { x: 34, y: 8.7, text: "Monte-plats : un seul à la fois" },
+    { x: 42.5, y: 10.4, text: "Le distributeur de plateaux" },
+    { x: 44.6, y: 5.5, text: "La trancheuse" },
+    { x: 35.5, y: 11.2, text: "Tout seul, la corde retient…" },
+    { x: 57.5, y: 4, text: "Le micro-ondes" },
+    { x: 58, y: 5.4, text: "Ruben pèse lourd…" },
+    { x: 72, y: 3, text: "Les lampes chauffantes" },
+    { x: 66, y: 16, text: "La friteuse" },
+    { x: 56.5, y: 15, text: "La caisse" },
   ],
 };

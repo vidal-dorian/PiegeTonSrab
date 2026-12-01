@@ -5,206 +5,220 @@
 Files: `packages/shared/src/coop/levels/coop06.ts` (the level),
 `packages/shared/src/coop/levels/coop06.solution.ts` (bot solution, shortcuts, recoveries).
 Check: `npx tsx packages/shared/scripts/check-coop-level.ts coop06`. Level tests:
-`coopLevels.test.ts` (solution, shortcuts, recoveries), `coop06Routes.test.ts` (the lamps' spacing,
-the pit's floor and stairs, the critic's walk-offs from the lamps, the well and the shaft, the lift
-that only Ruben by himself rides, a tower of four leaning into the shaft, a friend over the well, the
-skeptic's "follow" poses, the lintel lock's jumps, Ruben waiting on the grille with the team spread
-out, Ruben stepping off the rising lift, a neighbour holding back, random play's stretch, the fryer),
-`coopTray.test.ts` (the tray's rules, a mover with `alone`, Ruben over its edge, a need mover at the
-rope's stop).
+`coopLevels.test.ts` (solution, shortcuts, recoveries), `coop06Redesign.test.ts` (the timers and the
+margins the bots leave on them, the badge's counter, the dispenser's held and free throws, the bell
+rung too early, the lamps at any arrival time, the micro-ondes' ceiling). The old design (three
+beats, 22 s at 2 players) is frozen in `levels/legacy/coop06*.ts`, still tested by
+`coop06Routes.test.ts`, `coopTray.test.ts` and `coopShove.test.ts`.
 
 ## Idea
 
-« Tout le monde sur le plateau : on s'empile ! » Moving platforms carry you: first the heat lamps
-over the self-service counter, which swing on their own and take whoever stands on them (a miss
-leaves you hanging under the one on the lamp, or near a lip on a step of the counter's pit, from
-which stairs lead back); last the meal tray, which only leaves with **the whole team's weight** on
-it, and it is one cell wide, so the team stacks up on Ruben (the gag: a tower of five gliding over
-the fryer). In between, la plonge: the dumbwaiter (« monte-plats ») at the bottom of its well goes
-up only with Ruben on it by himself; he rides it to the upper floor and hauls the friends up the
-shaft after him.
+Level 6 opens the harder half of the campaign. It introduces the **timer plate** (« minuterie »:
+pressed, it stays active for its countdown after the weight goes) and the race's **springs** (`T`)
+and **saws** (`*`) as traps, and walks the team through the university restaurant: the self-service
+counter, the dumbwaiter, the tray dispenser under the bread slicer, the microwave, the heat lamps,
+and the meal tray over the fryer, through the shutter of the self that closes.
 
-### The order of the beats
+The timer is shown safely first (the self's counter over a catch pit: who holds the plate, and that
+he comes last), then turned round (the micro-ondes: the presser cannot climb out of its well, the
+others haul him out while crossing the floor he holds, and Ruben is too heavy to haul in time), then
+combined with the whole-team tray (the bell: whoever rings must be the last one onto the stack).
+The spring is shown with the rope holding a lone friend under the slicer (he takes the key), then the
+team flies together, under the slicer.
 
-The plan's fiche lists the tray first, then the lamps, then the spring. The tray crosses a deadly
-pit, and the plan's own rules say the first beats never kill and deadly moments come late. So the
-level plays the beats as lamps, plonge, tray: the two safe beats first (the lamp pit has a floor,
-the plonge's well is 3 deep and kills nobody), the only deadly one last. The déclic is still the
-level's climax, and the lamps present its first half without danger (a platform that moves carries
-you). The cost: « Tout le monde dessus, il part ! » comes after 16-36 s of bot play (more for
-people). Putting the tray first means a non-deadly first tray (over a floored pit) before the
-fryer, a fourth beat; left to the orchestrator.
+What the team has to work out, beat by beat:
 
-### The spring is gone (la plonge is a lift)
-
-The fiche's third beat is « le ressort de la plonge envoie un pote vers un rebord de 4, à portée de
-corde, et il hisse les autres ». Two versions with the race spring were refuted, and the reason is
-the spring itself: it throws whoever stands on it every time he lands, so anything that can stand
-over its column turns it into a bounce that never ends (the first version: a friend idling on it
-under a low ceiling; the second: a friend on the hatch over the spring's bed, or on the bed's lip,
-pinning Ruben 0.1 under his feet, 4/23/6/4 of 120 follow timings at 2/3/4/5 players, and Ruben
-bouncing 4 cells under a friend on the grille). In a 1-wide shaft that friends must be hauled up,
-somebody can always stand over the column. So the plonge has no spring: the dumbwaiter's lift does
-the lifting, and it only moves with Ruben by himself on it, so nothing can bounce and nobody else
-goes up first. The spring (`T`) is then in no campaign level yet (the plan wants each family in two
-levels): left to the orchestrator, for a level where its column can be kept clear.
+| Beat | Mechanic | The « aha » |
+|---|---|---|
+| 1. La file du self | timer plate (need 2), timed floor over a catch pit | the badge weighs 2: Ruben, or two friends; whoever holds it comes last (at 2 players Ruben lets his friend past) |
+| 2. Le monte-plats | lift that only Ruben by himself moves | only Ruben, alone, makes it go; then he hauls the others up |
+| 3. Le distributeur | springs, slicer, rope | thrown alone you are held by the rope (safe under the slicer: the key); to reach the ledge, everyone goes over together |
+| 4. Le micro-ondes | timer plate at the bottom of a well, timed floor over saws | the presser is hauled out by the others walking on; send a light friend, not Ruben (hauled at 1.2 cells/s he is too slow) |
+| 5. Les lampes chauffantes | arc platforms over saws | two on a lamp at most, rope neighbours at most one lamp apart: who hops when |
+| 6. Le plateau | whole-team tray, timer bell, shutter | build the stack first; whoever rings the bell climbs on last |
 
 ## Map
 
-62 x 23. Rows are y (top 0), x left to right. The lamp pit has a floor (top 21) and stairs; the
-plonge ends on a well 3 deep (the lift at its bottom) under a shaft 9 high.
+87 x 29. Rows are y (top 0), x left to right. Three levels: the start (floor top 19, beats 1-2), the
+upper floor (top 13, beats 2-3) and the top (top 7, beats 3-5), then a drop down to the lower level
+(top 19, beat 6, going left).
 
 ```
-          1111111111222222222233333333334444444444555555555566
-01234567890123456789012345678901234567890123456789012345678901
-##############################################################   0-2
-##############################..............................##   3-5
-##############################........................D.....##   6
-##############################K.......................D.....##   7
-##############################l##########...........##########   8
-#.......................######.##########p..........##########   9
-#.......................######.##########~~~~~~~~~~~##########  10
-#..............................###############################  11
-#..............................###############################  12
-#.S............................###############################  13
-########g..aa.bb.cc.g#########.###############################  14
-###########.........##########.###############################  15
-###########.........##########.###############################  16
-#############.......##########h###############################  17
-#############.......##########################################  18
-###############.....##########################################  19
-###############.....##########################################  20
-##############################################################  21-22
+          1111111111222222222233333333334444444444555555555566666666667777777777888888
+01234567890123456789012345678901234567890123456789012345678901234567890123456789012345
+#######################################################################################  0-1
+########################################.............................................##  2
+########################################.............................................##  3
+########################################.............................................##  4
+########################################..*..........................................##  5
+########################################.............................................##  6
+########################################.....g#######.#nnnnnnn####g..uu.vv.ww.g####..##  7
+##############################............K..########.#.......#######.........#####..##  8
+##############################...............########.#*******#######*********#####..##  9
+##############################...............########M#############################..##  10
+##############################...............######################################..##  11
+##############################...............######################################..##  12
+##############################l###########TTT######################################..##  13
+#.......................######.#####################...........r.....................##  14
+#.......................######.#####################...........r.....................##  15
+#..............................#####################...........r.....................##  16
+#..............................#####################..D........r..........bb.........##  17
+#.S............................#####################..D........r.....................##  18
+#######aafffffffffffg#########.##############################..r........###############  19
+###########.........##########.##############################..........p###############  20
+###########.........##########.##############################~~~~~~~~~~~###############  21
+#############.......##########h########################################################  22
+#############.......###################################################################  23
+###############.....###################################################################  24-25
+#######################################################################################  26-28
 ```
 
 | Char | Thing | Where | Settings |
 |---|---|---|---|
-| — | start floor | top 14, x 1-8 (8 cells) | |
-| `g` | grip (non-slip lip) | x 8 and x 20, row 14: the lamp pit's two lips | |
-| — | lamp pit | x 9-19 (11 wide at the lamps' row), floor top 21 (x 15-19), 7 under the lips | no kill line: nothing in beat 1 kills |
-| — | stairs | tops 15 (x 9-10), 17 (x 11-12), 19 (x 13-14) | steps of 1, 2, 2, 2 back to the start floor |
-| `a` `b` `c` | movers with `arc` (heat lamps), 2 wide | row 14 at rest (centres 11.5, 14.5, 17.5); pivots (11, 8), (14, 8), (17, 8) in the ceiling | degrees 12.6, period 2.8 s, phases 0, 0.1, 0.2 |
-| — | lamp room | rows 9-13 (5 high), x 1-23 | |
-| — | far floor | top 14, x 20-23 open, then the plonge | |
-| — | la plonge (corridor) | rows 11-13 (3 high), x 24-29, up to the well (no lintel: see "The lintel lock"; 3 high, not 2: see "Wave C's skeptic") | |
-| — | the well | x 30, rows 14-16 (1 wide, 3 deep under the corridor's floor), walls on both sides | |
-| `h` | mover (the dumbwaiter's lift), 1 wide | x 30, row 17: the well's floor (top 17) | need 2, `alone`, dy -9 (up to top 8, flush with the upper floor), speed 5 |
-| — | shaft | x 30, rows 9-13 (1 wide), from the corridor's end up to the upper room; its left wall ends at the corridor's ceiling, corner (30, 11) | |
-| `l` | mover (the grille), still | x 30, row 8: a one-way floor over the shaft, flush with the upper floor | `link` that nothing sets |
-| `K` | key | x 30, row 7: over the grille, picked up by whoever gets there first (Ruben, on the lift) | |
-| — | upper floor | top 8, x 30 (grille) and x 31-40 (10 cells), 6 above the corridor; room rows 3-7 (ceiling at 3) | |
-| `p` | mover (the meal tray), 1 wide | x 41, row 9: in a notch one below the upper floor | need `W`, dx 10, `waits` |
-| `~` | fryer (deadly pit) | x 41-51, row 10: two below the rims, one below the tray | |
-| — | far rim | top 8, x 52-59 | |
-| `D` | door | x 54, rows 6-7 | |
+| `a` | plate (badge) | x 7-8, row 19: the start floor's last cells | need 2, link `self`, timer 2.5 |
+| `f` | gate (the counter) | x 9-19, row 19 (11 wide) | link `self`, inverted: solid only while the badge's timer runs |
+| — | catch pit | under the counter; steps top 20 (x 9-10), 22 (x 11-12), 24 (x 13-14), floor top 26 (x 15-19), 7 under the lips | no kill line: beat 1 kills nobody |
+| `g` | grip | x 20 row 19 (the counter's far lip), x 45 row 7 (the ledge's lip), x 66 and 78 row 7 (the lamp pit's lips) | |
+| — | la plonge | corridor x 24-29, rows 16-18 (3 high), well x 30 rows 19-21 | as the old level |
+| `h` | mover (the dumbwaiter's lift) | x 30, row 22 | need 2, `alone`, dy -9 (to top 13), speed 5 |
+| `l` | mover (the grille) | x 30, row 13, flush with the upper floor | link `grille` (nothing sets it: a one-way floor) |
+| — | upper floor | top 13, x 31-41; room x 30-39 rows 8-12 (ceiling 7); x 40-44 open up to row 2 (the dispenser's chimney) | |
+| `T` | springs (the dispenser) | x 42-44, row 13 | throw to 7 above their top |
+| `*` | saw (the bread slicer) | (42, 5): its circle covers y 5.05-5.95 over x 42.05-42.95 | |
+| `K` | Ruben's key | (42, 8): picked up in y 8.25-8.75, x 42.15-42.85 | |
+| — | the ledge | top 7 from x 45 (6 above the springs), 8 cells to the micro-ondes | room rows 2-6 (ceiling row 1) |
+| `M` | plate (the micro-ondes) | (53, 10): the bottom of a well 3 deep (x 53, rows 7-9) | need 1, link `micro`, timer by size: `m` 3.2 s (2), `o` 3.9 (3), `q` 4.6 (4), `j` 5.4 (5) |
+| `n` | gate (the micro-ondes' floor) | x 55-61, row 7 (7 wide; x 54 is solid between it and the well) | link `micro`, inverted |
+| `*` | saws (slicers) | row 9, x 55-61 (under the micro-ondes' floor) and x 69-77 (under the lamps) | 2 under the floor: deadly |
+| `u` `v` `w` | movers with `arc` (heat lamps), 2 wide | row 7 at rest, x 69-70, 72-73, 75-76; pivots (69, 1), (72, 1), (75, 1) | 12.6°, period 2.8 s, phases 0, 0.1, 0.2 (the old lamps, moved) |
+| — | the lamp step | x 67-68, top 8: one under the lip | a short first hop that misses lands on it |
+| — | drop shaft | x 83-84, rows 7-18: 12 down to the lower level | |
+| — | lower level | top 19, rows 14-18 (ceiling 13), x 52-84 | |
+| `b` | plate (the bell) | x 74-75, row 17: a shelf 2 above the floor, the team walks under it | need 1, link `rideau`, timer 5 |
+| `p` | mover (the meal tray), 1 wide | x 71, row 20: a notch one below the floor | need `W`, dx -10, `waits` |
+| `~` | fryer | row 21, x 61-71: one under the tray, two under the rims | |
+| `r` | gate (the self's shutter) | x 63, rows 14-19 (over the fryer, from the tray's riders up to the ceiling) | link `rideau`: open while the bell's timer runs |
+| `D` | door | x 54, rows 17-18 (the far rim, x 52-60) | needs the key |
 
-Signs: « Les lampes chauffantes », « La plonge » (in the corridor), « Monte-plats : un seul à la
-fois » (in the upper room over the shaft; it was « Monte-plats : Ruben seul », which gave the
-answer away: now the sign says the `alone` rule, which the lift's counter cannot show, and the
-counter's 0/2, 1/2 says who is heavy enough), « Tout le monde dessus, il part ! », « Ruben en bas ! »,
-« La friteuse » (just over the oil). None sits on solid wall any more.
+Signs (hints and zone names only): « La file du self », « La plonge », « Monte-plats : un seul à la
+fois » (the `alone` rule, which no counter shows), « Le distributeur de plateaux », « La trancheuse »,
+« Tout seul, la corde retient… », « Le micro-ondes », « Ruben pèse lourd… », « Les lampes
+chauffantes », « La friteuse », « La caisse ». The old step-by-step signs (« Tout le monde dessus, il
+part ! », « Ruben en bas ! ») are gone.
 
 ## Beats and the exact solution (bots)
 
-Roles: R is Ruben, F0..F3 the friends in seat order; the chain is F0-F1-...-R. Spawn order puts
-Ruben on the right, so he leads all the way: across the lamps, down the well, onto the tray.
+Roles: R is Ruben, F0..F3 the friends in seat order; the chain is F0-F1-...-R. Ruben spawns on the
+right, so he leads.
 
-### 1. Les lampes chauffantes (x 1-23, no death)
+### 1. La file du self (x 1-23, no death)
 
-The team lines up at the lip, Ruben first. The three lamps swing as a wave: neighbouring lamps
-stay 2.25 to 3.75 apart (centres; never over 3.8), each lamp is 0.30 to 2.70 from its lip (edge
-to edge). Two bodies fit on a lamp. The bots hop in rounds (`lampRounds`): every body moves one
-place on (start floor, a, b, c, far floor) when the place ahead has room (two on a lamp, counting
-the one leaving it in the same round) and its rope neighbours stay at most one place away before,
-during and after the round. A bot hops (a low jump, steering to its slot on the moving lamp) when
-the lamp, 0.35 s ahead, is within 2.6 cells of it; one left alone on a lamp walks up to its front
-slot. 8 hops at 2 players, 20 at 5.
+The badge needs 2. **At 2 players** Ruben steps onto it (the counter appears), F0 gets past him
+onto the counter, and Ruben leaves the plate last: both cross the 11 cells before it goes (2.5 s;
+the bots use 1.6 of them). **From 3 players** Ruben leads onto it, the front ones walk out onto the
+counter, and F0 and F1 (the back of the chain, weight 2 together) take the plate and leave it last.
+Falling (the counter going under someone) lands in the catch pit: stairs lead back to the start
+floor. Whoever presses a 2-wide plate in a bunched line keeps re-pressing it, so a team that runs
+straight on behind Ruben also gets across (measured at every size): this beat only shows the thing.
 
-The lamps are movers: an anchor standing on one is not on a non-slip floor, so a friend hanging
-between two lamps slowly drags his anchors off them (the first critic's finding). That is why the
-pit has a floor and stairs: whoever comes off a lamp lands on a step or on the pit floor, at most
-7 down, and walks back up to the start floor (steps of 1 and 2). Nothing in beat 1 kills.
+### 2. Le monte-plats (x 24-41, no death)
 
-### 2. La plonge (x 24-30, no death)
+The old plonge, unchanged in shape: Ruben (at 2 players he first gets past F0 in the corridor, 3
+high) walks into the well onto the lift; by himself on it he weighs 2 and it carries him up the shaft
+to the grille and the upper floor; his neighbour is dragged into the shaft under him and Ruben hauls
+him up through the grille; each one up hauls the next (2.1-2.2 s each). A friend on the lift does
+not move it, nor two friends, nor Ruben with a friend on his head or over the well (`alone`).
 
-Into the corridor in a line, Ruben in front, his neighbour behind him at the well's edge. Ruben
-walks off the corridor's end into the well, onto the lift (3 down). Alone on it, nobody on his head
-and nobody over the well, he weighs 2: the lift carries him up the well and the shaft to the upper
-floor, where he picks up the key and walks off; the lift goes back down. His neighbour lets the
-rope take him (the bot stands still once the lift leaves): in the lift's last 1.5 cells the rope
-drags him off the corridor's edge into the shaft, and the lift goes no faster than that drag (it
-never takes Ruben's link more than 0.05 past the rope's stop, see "Engine changes"), so the ride
-takes 1.8 s, then up to 0.7 s at the stop (the longest link of the level, 5.43). He hangs in the
-shaft under Ruben (the corridor is 3 high: one pulled up to the shaft's mouth hangs under the corner
-of its ceiling, then swings in under Ruben; see "Wave C's skeptic"). Ruben walks on towards the tray
-and hauls him up through the grille (`hauled`:
-he stands still, 2.1-2.2 s per friend); each one up walks on and hauls the next. Everybody lines up
-before the tray, Ruben in front. A neighbour who holds back (walks away from the well) only slows
-the ride: the rope drags him all the same, and the lift waits for him at the stop.
+### 3. Le distributeur de plateaux (x 40-52; deadly: the slicer)
 
-### 3. Le plateau (x 30-59)
+**The key.** Ruben stands by the springs, his neighbour right behind him (x 39.7); Ruben steps onto
+the springs: thrown, held by the rope, he rises about 5 (head at about 7.1), through the key (y
+8.25-8.75), short of the slicer's blade (5.95) by 0.7 or more, and short of the ledge (7); he steers
+back off the springs onto the floor (else they throw him again).
 
-Ruben steps down into the notch onto the tray (2/W on its counter). His neighbour walks onto his
-head (Ruben's head is level with the floor), the next one jumps onto that one's head, and so on;
-at 5 players the last friend jumps from the floor onto a tower of four (its head 2.6 above the
-floor, the jump's apex 3.0). The last one on brings the weight to W: the tray leaves (2.5
-cells/s, 4.0 s). At the far notch it waits while the top gets off first and walks on past the
-door; Ruben, with the key, gets off last, stops at the door and opens it; everyone goes in.
+**Everyone up.** The team lines up and runs over the springs at once, one right after the other:
+nobody's neighbour stays on the floor, so nobody is held back; each flies 7 and lands on the ledge
+(1.8 s, at every size, in rope order). Whoever goes straight up from the left spring (x 42) with
+nobody holding him dies on the slicer: that is what happens to a friend dragged onto the springs by a
+lone runner (the « Accepted » list), and the bots' probes saw it.
 
-Shoves (2026-11-30): the friend on Ruben's head stands 0.1 above the upper floor (Ruben is 0.9
-tall in a notch 1 deep), so a friend walking up to the tower from the floor touches him. Bodies
-shove only bodies standing level with them (feet at most 0.05 apart, `SHOVE_LEVEL`), so leaning
-into the tower from the floor is a harmless bump at every team size, wherever Ruben stands on the
-tray (`coopShove.test.ts`, « coop06: a friend pressing into the tray tower… », Ruben at cx 41.5,
-41.6, 41.8, 3-5 players). Before that rule, 0.25 s of pressing shoved the rider off Ruben's head
-into the fryer.
+### 4. Le micro-ondes (x 53-66; deadly: the slicers under the floor)
+
+Ruben's neighbour (a friend) gets past Ruben and drops into the well onto the plate: the floor
+appears. The others close up to the well's lip (the rope lets him down onto the plate only if his
+neighbours stand within about 1.9 of the lip). Ruben hops over the well and walks on: his rope hauls
+the friend up (2.5 cells/s) and his weight leaves the plate (the countdown starts). Once he is out,
+the others hop over the well one after the other and everyone runs across (the floor is 7 wide). The
+timers are 3.2 / 3.9 / 4.6 / 5.4 s at 2 / 3 / 4 / 5 players (one more friend to get over the well
+behind the hauled one each time); the bots use 2.4 / 3.1 / 3.8 / 4.6 of them.
+
+Ruben in the well instead is hauled at 1.2 cells/s: the floor goes under the team before they are
+across, at every size (shortcut « Ruben in the micro-ondes »). Nobody gets out of the well alone (3
+deep: a jump reaches 3 above the feet, the lip needs more with a margin), and a friend on a friend's
+head in it is no better (the top one jumps out, the bottom one is hauled like a single friend).
+
+### 5. Les lampes chauffantes (x 66-82; deadly: the slicers under the lamps)
+
+The old lamps, moved over saws: neighbouring lamps stay 2.25 to 3.75 apart; two bodies on a lamp at
+most; the bots hop in rounds keeping rope neighbours at most one place apart (8 hops at 2 players, 20
+at 5). A short first hop that misses lamp u lands on the step one under the lip (x 67-68) and hops
+again (an arrival-time sweep found one death of 112 before the step, none after: 0 of 112, and 0 of
+40 in the test file). Then everyone drops down the shaft (12 cells, Ruben first) and lines up on the
+lower level going left, Ruben in front.
+
+### 6. Le plateau (lower level; deadly: the fryer and the shutter)
+
+Ruben steps down onto the tray (in its notch, one below the floor) and keeps to its middle; the
+others climb onto the stack in the order they stand in, from the floor (at 5 players the fourth
+jumps 2.6 up onto a tower of three on the tray); the last one jumps up onto the shelf from beside the
+stack (x 73), rings the bell (the shutter opens, 5 s), drops back and climbs on top: the weight
+reaches W and the tray leaves (10 cells at 2.5 cells/s). The stack is in the shutter's cells 2.84 s
+after it leaves (a gate never shuts on a body), and the bell has 1.2 / 2.0 / 1.3 / 1.4 s left then at
+2 / 3 / 4 / 5 players. At the far rim the tray waits while they get off, top first; Ruben, with the
+key, opens the door and everyone goes in.
+
+The bell rung first (Ruben rings it on his way to the tray) and the stack built after: the shutter
+is shut when the tray gets there, the riders are swept off into the fryer, at 3, 4 and 5 players
+(`coop06Redesign.test.ts`). At 2 players that order still gets through (one climber only).
 
 ### Bot times (checker)
 
-| Players | Total | Beat 1 | Beat 2 | Beat 3 |
-|---|---|---|---|---|
-| 2 | 22.6 s | 8.9 s | 6.8 s | 6.8 s |
-| 3 | 33.0 s | 16.0 s | 8.7 s | 8.5 s |
-| 4 | 38.1 s | 17.3 s | 10.7 s | 10.2 s |
-| 5 | 47.4 s | 22.8 s | 12.5 s | 12.2 s |
+| Players | Total | 1 | 2 | 3 | 4 | 5 | 6 (drop included) |
+|---|---|---|---|---|---|---|---|
+| 2 | 41.6 s | 3.8 | 6.7 | 3.1 | 4.0 | 10.7 | 13.3 |
+| 3 | 50.8 s | 3.5 | 7.8 | 3.0 | 4.7 | 16.6 | 15.5 |
+| 4 | 60.1 s | 3.6 | 9.8 | 3.0 | 5.4 | 19.2 | 19.1 |
+| 5 | 67.5 s | 3.9 | 11.9 | 3.0 | 6.3 | 20.3 | 22.6 |
 
-The lamps depend on when the team arrives: started 0 to 2.7 s late (28 offsets per size), the
-bots finish in 22.6-25.8 / 31.5-38.6 / 38.1-45.1 / 44.6-51.7 s (the wait included), 0 failures in
-112 runs. Players who know the level should take 45-60 s at 2-3 players (the lamps' timing, the
-stack and the dismount are slower by hand); at 5 the lamps alone take a while, which is the plan's
-« gag à 5 ».
+The brief asked for 60-90 s at 2 players; the bots, who know the level and never wait, take 42 s
+(the old level: 22 s). See « Open issues ».
 
 ## Heights, widths and margins
 
 | Spot | Height / width | Reached by | Margin / why not otherwise |
 |---|---|---|---|
-| Lamp pit | 11 wide | the lamps | a jump crosses 5.8 at most; a rope swing from the lip reaches about 4.2 |
-| Lamp pit's far wall | 7 from the pit floor (21) to the far lip (14) | nothing | a tower of four tops out at feet 18.3, apex 15.3; a tower of five (its top mounted from the lowest step, carried by Ruben to the wall) at feet 17.4, apex 14.4: 0.4 short |
-| Neighbouring lamps | 2.25-3.75 apart (centres) | hops | two friends on neighbouring lamps are at most 3.75 + 1.2 = 4.95 apart (a slight stretch at the worst moment) |
-| The lift | weight 2 of one body by himself | Ruben | a friend (1), two friends (one on the other's head, or one inside the other), Ruben with a friend on his head, inside him, jumping off his head or standing on the well's lip over him: it does not move (`alone`). A friend's toe on it beside Ruben (as it passes the corridor's floor) does not stop it; Ruben's own toe on it, the rest of him over the corridor's floor, does not carry him (more than 0.25 of him past its side: it goes back down). It never drags Ruben's link more than 0.05 past the stop (5.45): it waits there while the rope drags his neighbour, and backs off if something else stretches it further |
-| Upper floor | 6 over the corridor's floor, 9 over the lift at rest | the lift | a friend jumping from the lift reaches feet 14.3; the tallest tower in the well (the whole team, Ruben at the base, who cannot jump with someone on his head) tops out at feet 13.4 and its top's jump at 10.4 (2.4 short); the bots' tower attempt reaches 13.4 / 13.4 / 12.5 / 11.6 at 2 / 3 / 4 / 5 |
-| La plonge's corridor | 3 high (ceiling at 11) up to the shaft | | 2 high, a friend pulled up to the shaft's mouth rested in the air against its ceiling (Wave C's skeptic); 4 high, a tower of five leaning into the shaft (its top over the ceiling) gets its top's jump to feet 7.4, onto the upper floor. At 3 high only a body whose head is at or under the ceiling can be climbed on (the climber comes from the corridor, the tower fills the 1-wide shaft above it): four at most, the top's feet at 11.3, its jump at 8.34 at best (0.34 short; test, teleported at every lean) |
-| Out of the well | 3 from the lift to the corridor's floor | a jump from someone's head, the rope | a friend alone in the well jumps to feet 14.3, not over the lip; from Ruben's head he reaches 13.4 and gets out; the friends left in the corridor (or Ruben) haul him out by walking away |
-| Rope down the well | Ruben on the lift at rest, his neighbour at the well's edge (29.5) | | 3.3 along the path (round the corridor's edge). With the neighbour idling further back (24.5-27.5), Ruben hangs in the well while the neighbour's idle slide brings him closer, and is up 2.4-8.8 s after walking in |
-| Hauled ones | through the grille, 6 up | the rope (stop 5.40) while they are dragged | 2.1-2.2 s each |
-| Tower of five on the tray | top's feet at 5.4, head 4.5; ceiling at 3 | stacking from the floor (the tray 1 below it) | headroom 1.5; the fifth one jumps 2.6 up onto a head (apex 3.0, margin 0.4) |
-| Fryer | 11 wide, oil 2 under the rims, 1 under the tray | the tray | a running jump falls in at x 42.7; a friend jumping from Ruben's head at the lip falls in at 43-45; anyone hanging from the stack hangs at least 1.9 below the tray top (from the top of a tower of four), the oil is 1 below it |
+| Counter's pit | 11 wide, floor 7 under the lips | the counter | a jump crosses 5.8 at most; a rope swing from the lip lands on the stairs; the tallest tower on the pit floor (at 5 players topped from the lowest step) reaches 0.4 short of the far lip (old numbers, same pit) |
+| Dumbwaiter | well 3 deep, upper floor 6 over the corridor | the lift | unchanged from the old level (its sheet's table holds) |
+| Ledge | 6 over the springs | a free throw (7) | a throw held by a neighbour standing still nearby rises about 5 (feet never above 7.3, test); a tower of four by the springs (base x 41) tops out at feet 10.3, jump apex 7.3 (0.3 short, computed); a fifth needs the springs to get on top |
+| Slicer | blade 7.05 over the springs' top | a free throw straight up from x 42 (head to 6.1 over the top) | held, the head stays 0.7 or more under it; bodies running over the springs at speed fly in an arc over x 43-45, clear of it |
+| Key | 4.75-5.25 over the springs' top, under the slicer | a held throw; a tower of three's jump | |
+| Micro-ondes' well | 3 deep, 1 wide | hauled out | a lone jump reaches 3 above the feet (the well's lip needs 3 plus a margin) |
+| Micro-ondes' floor | 7 wide (9 from the lip, over the well and the cell after it) | the floor | a running jump from the lip falls into the slicers at x 55.6 (shortcut); the room is 5 high, so a tower of five has no room to jump, and a jump from the top of a tower of four at the lip lands about 6 out, in the slicers (computed) |
+| Lamp pit | 11 wide (saws over 9 of it) | the lamps | a running jump lands in the saws; hanging under a lamp reaches them too |
+| Bell shelf | 2 above the floor | a jump from x 73 | at 2 players a friend on the shelf is 4.2 from Ruben in the notch (on the floor further right he would pull Ruben out of it) |
+| Tray stack | five high, top's head at 15.5, ceiling at 14 | climbing from the floor | headroom 1.5 |
+| Fryer | 11 wide, oil 2 under the rims, 1 under the tray | the tray | a running jump falls in at x 69.5 (shortcut) |
 
-Rope reach (4.5): neighbours on lamps (above); Ruben on the lift, his neighbour at the well's edge:
-round the corner of the shaft's wall (30, 11) until the last 1.5 cells, then the neighbour is
-dragged into the shaft. Longest link in the bot runs: 5.43 (that drag, at every size, 0.68-0.75 s
-past 5.40), 5.40 during the hauls. (The old lift, which ignored the rope, reached 5.91.)
-
-Haul run-out: start floor 8 cells behind the lamp pit's lip; far floor 4 open cells plus the
-corridor (5, flat, its ceiling above the rope's path); upper floor 10 cells behind the grille.
+Rope reach that matters: the micro-ondes' presser lies on the plate only if his rope neighbours
+stand within about 1.9 of the well's lip (the path round the lip is 2.6 down to him); on the bell's
+shelf the ringer must stay within 4.5 of the stack's top (the shelf is 3 from the notch).
 
 ## Variants by team size
 
-No cell variants: the tray is one cell wide at every size, so the stack grows with the team
-(2, 3, 4, 5 high); the ceiling over the fryer leaves room for five. W on the tray's counter is 3,
-4, 5, 6 at 2 to 5 players. The lamps hold two each at every size; at 4-5 players the chain is
-spread over the start floor, the three lamps and the far floor at once. The lift is the same at
-every size: one Ruben, 1 to 4 friends hauled.
+- The micro-ondes' timer (`M` → `m`, `o`, `q`, `j`): 3.2 / 3.9 / 4.6 / 5.4 s. Each friend more has
+  to hop over the well after the presser is out.
+- The badge's plate is 2 wide: from 3 players two friends weigh what Ruben weighs.
+- The tray is one cell wide at every size: the stack grows with the team (2 to 5 high).
 
 ## Shortcuts
 
@@ -214,273 +228,78 @@ Each shortcut in `coop06.solution.ts` plays the solution up to the beat it tries
 
 | Shortcut | What the bots try | Why it fails |
 |---|---|---|
-| a rope swing over the lamp pit | the team holds the rope at the lip, Ruben walks off and pumps | he lands on the stairs; the pit is 11 wide |
-| a tower in the lamp pit | the whole team down the stairs, the highest tower on the pit floor (at 5 the top mounted from the lowest step), Ruben carries it to the far wall, the top jumps | the far lip is 7 above the pit floor: apex 14.4 at best (0.4 short) |
-| a friend first down the well | Ruben's neighbour jumps over him in the 2-high part, drops into the well and stamps (jumps again and again) on the lift | weight 1: it does not move; his jumps reach feet 14.3 |
-| Ruben carries a friend down the well | his neighbour climbs onto Ruben in the 2-high part, Ruben walks to the well | the friend comes off Ruben's head as he drops into the well and stands on the well's lip over him: the lift stays down (`alone`); from Ruben's head in the well he could only jump back out |
-| a friend follows Ruben down the well | his neighbour presses on right behind Ruben (the skeptic's "follow"), lands on his head in the well and keeps jumping off it | the lift waits while someone is on Ruben's head or in the air over him; his jumps from Ruben's head reach 13.4 (out to the corridor, not up) |
-| two friends in the well | Ruben up and waiting on the grille, one friend stamping on the lift, the next pushing in after him | nobody there is Ruben by himself: the lift stays down |
-| a tower in the well | the friends get ahead of Ruben (over him in the 2-high part), go down the well one after the other, each jumping as the next drops in under him, Ruben last at the base; the top jumps for the shaft's top again and again | the well is 3 deep: the top's best jump reaches feet 13.4 / 13.4 / 12.5 / 11.6 at 2 / 3 / 4 / 5 (the floor is 8); Ruben under the tower cannot ride |
-| a jump over the fryer | Ruben's run-up and jump | falls into the oil at x 42.7 |
-| a tower at the fryer's lip | a friend on Ruben's head at the lip jumps for the far side | falls into the oil (and the rope would stop him short anyway) |
-| the tray without F0 | everyone on the tray but F0, who stays on the floor | one short of W: the tray does not move |
-| hanging from the tray | everyone on the tray but F0, who jumps past the stack to hang from it (his weight would count) | the oil is one below the tray and two below the lip: he dies in it (at 5 players the tower of four is in his way and he never gets past) |
+| a friend alone on the badge plate | Ruben's neighbour gets onto the badge by himself, then walks on | weight 1: no counter, he falls into the pit |
+| a rope swing over the counter's pit | the team holds the rope behind the plate, Ruben walks off the lip and pumps | he lands on the stairs: 11 wide |
+| a tower in the counter's pit | the team walks out over the counter Ruben brings up and drops in when it goes, the tallest tower on the pit floor, carried to the far wall, the top jumps | 7 up: short |
+| a friend first down the dumbwaiter's well | Ruben's neighbour gets ahead of him into the well and stamps on the lift | weight 1, not Ruben: it stays down; his jumps reach feet 19.7 |
+| two friends in the dumbwaiter's well | Ruben up on the grille, two friends in the well | nobody there is Ruben by himself |
+| Ruben in the micro-ondes | Ruben drops into the well, his neighbour hauls him out walking on, the others follow | hauled at 1.2 cells/s: the floor goes under the team (dies at every size) |
+| a jump over the micro-ondes | Ruben's run-up and jump from the lip | lands in the slicers |
+| a jump over the lamp pit | Ruben's run-up and jump | lands in the saws |
+| the tray one short | everyone on the stack but the last, who rings and stays on the bell | one short of W: the tray stays |
+| a jump over the fryer | Ruben's run-up from the lower floor | falls in |
 
 ### Accepted
 
-- Skipping a lamp (the start floor to b, a to c when they swing close, about 3.6 slot to slot):
-  harmless, the lamps are still the way across. Likewise hopping from lamp to lamp with a friend
-  hanging below: he swings with the lamp and is hauled up once someone is on a floor. A friend
-  standing on Ruben's head on a lamp rides it.
-- Hopping from the stairs onto lamp a (the top step is 1 below the lip): the same hop as from the
-  lip.
-- One crossing on the lamps with the others hanging under him or walking on the pit floor: the
-  rope (4.5) cannot reach from a lamp or the far lip (14) down to someone standing on the pit
-  floor (21), so they hang from him and are hauled up the far wall: the lamps are still crossed.
-- A friend falling into the well (behind Ruben, or after him): he stands on the lift, which then
-  stays down for Ruben too; he gets out from Ruben's head (a jump reaches 13.4) or is hauled out by
-  the ones in the corridor. Ruben with a friend dangling below him in the well rides up all the
-  same and hauls him from the top. Nothing there can kill.
-- Getting off the tray in another order: it waits until the last one is off (and not hopping over
-  it), so the order does not matter; nobody needs it back.
-- The rope's 20 % stretch: no ledge in this level is out of reach only by the stretch. The lift is
-  the only height gained; it waits for the neighbour at the rope's stop (it never hauls him by
-  stretching the rope further), so where he stands only changes how long the ride takes.
-- No switch in this level, so no "switch hit from the wrong place".
-
-### Recoveries (they must finish, `coopLevels.test.ts`)
-
-| Mistake | The way back | Bot times 2 / 3 / 4 / 5 |
-|---|---|---|
-| Ruben misses lamp a (walks off the lip) | he lands on the top step; everyone walks back to the wall, Ruben climbs back | 28.0 / 38.6 / 43.7 / 44.6 s |
-| a friend misses lamp a while Ruben is on it | he lands on the stairs, Ruben hops back onto the start floor, everyone walks back | 25.9 / 37.2 / 43.7 / 50.2 s |
-| the whole team falls into the lamp pit (mid-lamps) | everyone walks back up the stairs to the wall (the first ones up haul the others), then the lamps again | 33.6 / 44.2 / 47.9 / 54.5 s |
+- **The dispenser drags the team along.** A lone runner going over the springs at full speed pulls
+  his rope neighbour onto them after him: the neighbour is thrown too. Probed with Ruben running
+  alone while the others stand in their line (4 s): at 2 players F0, dragged onto the left spring,
+  goes straight up into the slicer and dies; at 3 nobody is up yet; at 4 and 5 Ruben is on the ledge
+  with the next ones hanging under him (he hauls them up). It is the same move as running together,
+  done badly, and it can kill. A runner who walks onto the springs (the key throw), held by a friend
+  standing still, drags nobody.
+- **A tower by the dispenser lifts the anchor.** The top of a tower standing beside the springs
+  jumps onto them: his neighbour in the tower holds him higher than one on the floor would, and he
+  reaches the ledge (3-4 players). He still flies on the springs; the slicer is still there.
+- **The key with a tower of three.** Its jump reaches the key box from beside the springs (x 41):
+  harmless, the key is not a beat by itself.
+- **Beat 1 with no order.** Ruben leading over the badge and everyone running straight on behind
+  him gets across at every size (friends crossing a 2-wide plate together re-press it). Beat 1 only
+  shows the timer.
+- **The bell rung too early at 2 players** gets through (one climb only). From 3 players it kills.
 
 ## Deadly moments
 
-One, late: the fryer (falling off the stack, a jump at the wrong moment, anyone off the tray
-during the ride). Beats 1 and 2 cannot kill: the lamp pit has a floor and the well is 3 deep with
-a floor. The first critic's probes, re-run on this map (each lamp rider walks off left or right,
-then no input): all standing at the freeze, 45 s idle, 0 deaths in 36 / 64 / 66 / 124 walk-offs at
-2 / 3 / 4 / 5 players (were 0 / 2 / 0 / 1); freeze every 0.1 s (mid-hops too), 30 s idle, 0 deaths
-in 188 / 382 / 572 / 942 (were 7 / 12 / 12 / 4). The cases that killed (a friend hanging between
-two lamps under idle anchors, 19.5-31.0 s later; at 2 players a walk-off while the partner hops
-onto the same lamp, 1.6-3.7 s later) are now tests in `coop06Routes.test.ts` (30 s idle, no death).
-Random play in la plonge (200 seeds per size, 14 s of random inputs from the queue, then 60 s
-idle): no death in the plonge; the only deaths are random bodies flying into the fryer later.
+Four, none in beats 1-2: the slicer over the dispenser (beat 3), the slicers under the micro-ondes'
+floor (beat 4), the saws under the lamps (beat 5), the fryer under the tray and its shutter (beat 6).
+The springs kill only by throwing someone into the slicer.
 
-Misses from the lamps (the solution frozen every 0.25 s, each lamp rider walks off left or right,
-then 4 s of no input): of those who leave the lamps, 19 / 61 / 100 / 171 hang on the rope 3.1 to
-4.9 below the lips (the fiche's « pendre puis être remonté ») and 19 / 37 / 43 / 78 land on a step
-or the pit floor (the ones near a lip, where the stairs are); 34 / 52 / 81 / 127 land back on a lamp
-or a lip. The floor costs the misses near the lips their hang, not their stakes elsewhere.
+## Ruben's moments
 
-## Ruben's active moment
+Beat 1 (at 2 players he holds the badge and comes last), beat 2 (the only one who moves the
+dumbwaiter, then he hauls everyone up), beat 3 (the key throw, held by his friend), beat 4 (the one
+who must NOT go into the micro-ondes: « Ruben pèse lourd… »), beat 6 (the base of the stack, then the
+key at the door).
 
-La plonge is his: the lift goes up with him by himself and nobody else (a mover with `alone`), so
-he is the one who goes up first, he picks up the key, and he hauls the first friend up the shaft
-(the others are hauled by the ones up before them). No order of the team skips him: a friend alone,
-two friends, a friend on a friend, a friend on Ruben's head (carried or dropped onto him), a friend
-following him down, a tower of the whole team in the well all fail (shortcuts above). Random play
-from the queue (200 seeds per size, 14 s): no friend got up before Ruben at any size (the old
-spring: 3 / 6 / 6 / 6 thrown up first, 21-36 riding up with him). Then the tray: everybody stands
-on him (« Ruben en bas ! », he cannot be carried); last off, he opens the door.
+## Communication moments
 
-## Communication moment
+« Tous ensemble ! » over the dispenser (beat 3), « Tirez ! » when the friend is on the micro-ondes'
+plate (beat 4), who hops when on the lamps (beat 5), « Je sonne, j'arrive ! » at the bell (beat 6).
 
-The tray: it leaves the moment the last one is on, so the stack is built in order and the last
-one announces it (« Tout le monde dessus, il part ! »): Ruben down first, then each friend on the
-previous one, top last; at the far side, top first. On the lamps the rope keeps neighbours one
-place apart, so nobody can hop on before the one behind is on (« Attends-moi ! », « Saute
-maintenant ! » as the lamp swings in). At the plonge, « Ruben, dans le monte-plats ! », « Recule,
-il ne monte pas ! » (a friend on the lip over the well holds it at the bottom), « Lâche, il
-t'attend ! » (the lift waits at the rope's stop for a neighbour who holds back) and who is hauled
-next.
+## Recoveries (they must finish at 2-5 players)
 
-## Engine and drawing changes
+| Recovery | The mistake | The way back |
+|---|---|---|
+| the counter goes under the front ones, back up the stairs | the presser steps off the badge backwards while the others are out on the counter | they fall into the catch pit (no death), everyone walks back up the stairs, the beat again |
+| a friend first down the dumbwaiter's well, hauled back out | a friend goes into the well first: the lift does not move | the others walk back and haul him out, he gets back behind Ruben, Ruben goes |
 
-- `mover.waits` (props.ts, levelFormat.ts, `PROPS.moverWaitReach` 4): a mover with a link or a
-  need that is off but still carries something, or has a body just above it (feet at most 4 above
-  its top, over its span: someone hopping off it), stays where it is; it goes back only once empty.
-  Without it the tray went back as soon as the top friend stepped off (the rest rode back over the
-  fryer), and without the "just above" part a lone Ruben hopping on the tray at the far notch had
-  it slide out from under him. Movers without `waits` are unchanged; no new state (snapshots
-  unchanged). Tests: `coopTray.test.ts`. Only the tray uses it (the old hatch's `waits` froze it
-  half open under a friend: the skeptic's endless bounce).
-- `mover.alone` (props.ts, levelFormat.ts, `PROPS.aloneOverlap` 0.05, `PROPS.aloneClear` 0.5): with
-  a need, the mover's load is the own weight of the heaviest body standing right on it (a friend 1,
-  Ruben 2), and nothing when that body is not there by itself: another body standing on the mover
-  inside it (Ruben landed on a friend), a body standing on its head, or a body over the mover's
-  span 0.5 to 4 above its top (standing on a lip over it, or in the air: jumping off its head,
-  about to land on it). A toe beside it, at its level, does not count. Movers without it are
-  unchanged; no new state. Tests: `coopTray.test.ts` (moves under Ruben, and with a friend's toe
-  beside him; not under a friend on a friend, two friends side by side, Ruben with a friend on his
-  head, dropping onto him or inside him; without `alone` the same tower sets it off; Ruben with a
-  toe on it),
-  `coop06Routes.test.ts`. The body only counts with at most a corner correction (0.25) of it past
-  the mover's side (wave C's skeptic, point 3 below: Ruben half over the corridor's floor was
-  carried on a toe, pressed into its ceiling, the lift stuck mid-well and jittering).
-- The deadly pit's « TUE » label is drawn on its dark bottom instead of above it: the tray's
-  counter and the label overlapped during the ride (screenshot).
-- A mover with a `need` and the rope (props.ts `ropeStep`, world.ts `moverRope`,
-  `PROPS.moverRopeGive` 0.05, `PROPS.moverRopeSlack` 0.005): from the rope after the last step, a
-  need mover takes a link with one end carried by it (a body standing on it, directly or not) and
-  the other end not at most 0.05 past the rope's hard stop (5.45): the stop then takes that out
-  of the friend at the other end (it drags or lifts him), and the mover goes on at his pace,
-  waiting at the stop while he cannot follow. A link further past it than 5.455 (stretched by
-  something else) sends the mover back until it is at 5.45. Before, the lift was kinematic and
-  dragged Ruben whatever his rope said: the skeptic's "lintel lock" (below). Movers without a need
-  (on the clock, linked, arcs) are unchanged, so levels 1-5 and 7 are unchanged (`check-coop-level
-  --all` identical but for coop06); no new state (snapshots and protocol unchanged). With no give
-  (stopping at exactly 5.40) a neighbour standing steeply below the shaft was never lifted (the
-  stop has nothing to take out) and the bots' ride stalled at 2-5 players. Tests:
-  `coopTray.test.ts` (a lift under a shaft with the friend inside a door, a fixed point: it stops
-  at 5.45 and stays, goes on once he comes out, backs off when the test stretches the link) and
-  `coop06Routes.test.ts`.
-- Arc movers (the lamps), a still mover as a one-way floor (the grille), a need mover carrying a
-  stack of five and a lift 9 cells tall needed no change.
+Probes (scratch scripts, not in the test suite): idle 30 s after every phase of the solution at 2, 3,
+4 and 5 players: no death, every run finishes (the friend hanging in the dumbwaiter's shaft under
+Ruben settles, as in the old level). Arrival-time sweeps (0 to 2.8 s of waiting) before beats 1, 3,
+5 and 6: 0 failures of 40-56 runs each.
 
-## The lintel lock (wave B's skeptic, fixed)
+## Open issues
 
-The last skeptic refuted the previous version (high): the corridor was 1 high under a lintel at
-x 29, next to the queue spot, and the lift dragged Ruben up the shaft whatever the rope said. A
-neighbour jumping at the queue spot as Ruben rode up met the ceiling with his right edge on the
-lintel and froze in mid-air (x 28.60, feet 13.45), Ruben on the grille, link 6.86, for good: 12 /
-9 / 12 / 15 of 183 jump timings at 2 / 3 / 4 / 5 players, random play 4 / 15 / 11 / 9 of 300 seeds,
-links up to 7.7-8.7 in random play. Two changes, both needed:
-
-- The lift never drags Ruben's rope past the stop (the need-mover rule above). Alone, with the
-  lintel kept, it is not enough: the neighbour then freezes against the lintel at the stop itself
-  (link 5.45, Ruben held mid-shaft at feet 9.42): 36 of 549 runs at 2 players of the probe below.
-- The lintel is gone: the corridor is 2 high up to the well. The lintel's job (scraping a friend
-  off Ruben's head on the way to the well) is done by `alone` now (a friend on his head, or on the
-  well's lip over him, holds the lift down).
-
-Re-run of the skeptic's probes on the fixed map (`waveC/coop06/fix/probes/` in the session
-scratchpad): `lintel.mts` (one jump at the queue, 183 timings, 40 s): 0 stuck at every size (was
-12 / 9 / 12 / 15); widened to `lintelB.mts` (the queue spot, 28.5 and 28.6, jumps 0-3 s held 6 / 15
-/ 40 steps, 549 runs per size, then Ruben walks on): 0 not hauled up, 0 in the air past 5.42, 0
-links resting past 5.5 (longest at rest 4.99), longest link in the runs 5.43, nothing moving
-over 0.01 in the last 2 s; `lock3.mts` (random play, 300 seeds per size, 14 s then 30 s idle): 0
-seeds where Ruben cannot move (was 4 / 15 / 11 / 9), and from the skeptic's lock pose the others
-pulling left then Ruben walking on frees everyone at 3 and 4 players (at 5 the bots' walk times
-out with everyone still moving, nothing frozen); `stretch.mts` (the same random play): longest
-link 5.43 / 5.55 / 5.49 / 5.49 at 2 / 3 / 4 / 5 (was 7.69 / 8.16 / 8.70 / 8.30), 0 seeds over 5.6
-for more than 0.1 s (was 74 / 52 / 38 / 46). `randC.mts` (the same random play, 300 seeds per size,
-then 30 s idle): no friend up before Ruben, 0 links resting past 5.5, 0 locks; deaths only in the
-fryer (18 / 6 / 1 / 0, random bodies flying in later); bodies still moving at 28-30 s 8 / 3 / 3 / 0
-(the slow idle slide, at rest by 45-60 s).
-
-What was left after that fix (a neighbour resting in the air under the corridor's ceiling) was
-counted ten times too low here; wave C's skeptic found it to be the level's default pose (below).
-
-## Wave C's skeptic (refuted, medium; fixed)
-
-The skeptic refuted the lintel-lock fix on three points. Probes: his, re-run on this tree and on
-the refuted one (`9f23b79`), in `waveC/coop06/fix2/` in the session scratchpad (`probes/`,
-`rB/`; outputs `out/`, `outc/`; "base" is `9f23b79`). Random play: 400 seeds per size, 14 s of
-random inputs from the bots' queue ("queue") or from Ruben's first steps into the well ("ride"),
-then 60 s idle; "in the air at rest" is a body neither standing nor hanging that has not moved
-over 0.01 in the last 5 s.
-
-1. **A friend frozen in the air at the shaft's mouth: fixed (the corridor is 3 high).** Ruben rides
-   up and waits on the grille; the rope pulls his neighbour round the corner of the corridor's
-   ceiling at the shaft (30, 12) up against that ceiling, where his centre is 0.45 under the corner:
-   too close to count as hanging from it (0.5), so he is a body in the air with the air brake on,
-   and the rope's sideways pull at a link of 4.9-5.0 is less than the brake (the rope engine,
-   untouched). He stayed there for good (x 29.65-29.91, feet 12.90). With the ceiling one higher
-   (11), the same pull leaves him hanging 1.3 under the corner (a pendulum, no air brake): he
-   swings in under it, the rope lets the corner go and he hangs in the shaft under Ruben (x 30.4,
-   feet 12.65), at rest. Measures (this tree / base): his "tug" (the friend behind steps back 2.5-5.5,
-   65 cases) in the air 0 / 63 at 3 players, 0 / 0 at 4-5; "back" (the neighbour idles at 24-29,
-   42 cases) 0 / 17 at 3-5 players; random play, a body at rest in the air at the mouth: 0 / 14,
-   0 / 23, 1 / 16 (queue, 3 / 4 / 5 players), 0 / 12, 0 / 19, 0 / 16 (ride). The one left (5
-   players, seed 83) is a jam: one friend hanging in the shaft, the next beside him pinned under
-   the corner by both neighbours on the upper floor; the one up there walking back to the grille
-   frees it. His "ridesweep" (Ruben or his neighbour pressing a key for 6, 20 or 60 steps at every
-   1/30 s of the first 3 s, 2730
-   runs per size): a body in the air at the end 5 / 5 / 4 / 5 (base 34 / 31 / 39 / 35), all the
-   same: the neighbour's jump left just after Ruben is up (2.03-2.13 s) takes him to the new ceiling
-   at x 28.8, link 4.76; Ruben walking on hauls him up, and pressing right for a second frees him,
-   5 of 5 each (`jumppin.mts`). Test: `coop06Routes.test.ts`, Ruben waiting on the grille with the
-   team spread out (fails on the base).
-   Why 3 high and not 4: at 4 a tower of five can lean into the shaft with its top's jump at feet
-   7.4, on the upper floor (teleported; at 2 and 3 high too, but there it cannot be built). See
-   "Heights": at 3 high the tallest tower that can be built there is four, 0.34 short (test).
-2. **The lift stuck mid-shaft, Ruben unable to do anything: kept, by design, and rarer.** The lift
-   waits at the rope's stop (5.45) while his neighbour cannot follow (it never drags him: that is
-   what made the lintel lock), so a neighbour held fast keeps it there: a friend standing on his
-   head with his own head at the ceiling, or a chain stretched across the level (a friend hanging
-   at the lamp pit's lip anchoring the others). Ruben, alone in the 1-wide shaft, cannot help: the
-   friends must move (« Lâche, il t'attend ! », the communication moment). Measures (this tree /
-   base): random play, the lift mid-shaft at rest 0 / 1, 0 / 3, 1 / 2 (queue, 3 / 4 / 5), 0 / 4,
-   0 / 1, 0 / 2 (ride) (most of the base's were a friend standing on the hanging neighbour, his own
-   head at the 2-high ceiling; one higher, they are probably lifted with him). The one left (5
-   players, queue seed 357: two friends standing on the hanging neighbour, the top one's head at
-   the ceiling) is freed by the friends on him or behind him walking back (`one.mts`: 4 of the 15
-   single 1.5 s presses; Ruben's and the neighbour's do nothing). The test "the lift waits at the
-   rope's stop for a neighbour who holds back" stays.
-3. **Ruben pinned between the lift and the corridor's ceiling: fixed (`alone`, props.ts).** Ruben
-   pressing left as the lift passed the corridor stood on it by a toe (0.01 of him on it), still
-   counted, and the lift pressed him into the ceiling: it stuck at p 0.454, jittering 0.005-0.015
-   per 3 s for good. Now a body more than a corner correction (0.25) past the mover's side does not
-   count: he walks off, the lift goes back down and he lands on the corridor's floor; less than
-   that, the lift's push corner-corrects him into the shaft. ("A lift that stops when its rider
-   cannot rise" was tried and is worse: it stops for the overhangs the corner correction would have
-   cleared, 20 stuck of 1365 runs at 3 players.) Measures: "ridesweep" lift mid-shaft at rest 0 /
-   0 / 0 / 0 (base 4 / 4 / 4 / 4), still moving at 30-33 s 0 (base 0 / 4 / 0 / 0); Ruben not up at
-   the end 269 / 248 / 265 / 261 (base 189 / 183 / 197 / 195): the extra ones stepped off the lift
-   into the corridor and stand there. Tests: `coop06Routes.test.ts` (the skeptic's timings, at 2
-   and 3 players) and `coopTray.test.ts` (Ruben with a toe on it); both fail on the base.
-
-Kept from before (this tree): his wave B re-runs: lintel jumps 0 stuck of 183 per size; random
-play's stretch (300 seeds) longest link 5.43 / 5.48 / 5.49 / 5.51, 0 seeds over 5.6 for 0.1 s;
-`lock3` 0 seeds where Ruben cannot move; `follow2` 0 friends up unhauled, 0 still moving, 0
-deaths; `bounce` 0 friends up unhauled, 0 still moving. Random play: deaths only in the fryer, 0
-links resting past 5.5, longest link 5.69 (none over 5.6 for 0.1 s). "stop" (Ruben stops at
-30.4-35 on the upper floor, 66 cases): a friend in the air 2 / 0 / 0 / 0 (base 1 / 0 / 0 / 0),
-both at 2 players with Ruben stopped at 35 and his neighbour at the grille's lip (feet 8.03, link
-5.40): Ruben walking on hauls him up.
-
-Other rests in the air that random play leaves, the rope engine's lips (the wall bob's family, a
-body hanging just under a lip is only climbed over it when someone hauls): a friend under the lamp
-pit's far lip (x 19.6, feet 14.3-14.5) 0 / 11 / 1 and 0 / 9 / 1 (queue and ride at 3 / 4 / 5; base
-0 / 12 / 5 and 0 / 9 / 4); a friend, or Ruben, in the well under the corridor's edge (x 30.4, feet
-14.3-14.95, someone in the corridor holding him) 0 / 4 / 4 and 1 / 4 / 5 (base 0 / 1 / 4 and
-0 / 0 / 4). All freed by a friend walking away (`one.mts`: seeds 61, 103, 149 at 4 players: 2 to
-4 of the 12 single key presses each). The well's are twice the base's (18 / 9 of 2400 runs): not
-the lift's doing (it stays down under them), more likely the higher corridor's room for jumps.
-
-## Idle probe and the wall bob
-
-The skeptic's endless bounce is gone with the spring. Re-run of the skeptic's probes on this map:
-"follow" (from the solution's queue, Ruben walks into the well while his neighbour holds right
-0.15 / 0.4 / 0.8 s after 0 to 2 s, 120 timings per size, then 60 s idle): 0 friends up unhauled,
-0 cases still moving, at every size (were 4 / 23 / 6 / 4 trapped bobbing; re-run on the fixed map:
-the same); in 31 timings per size the neighbour follows him into the well, and the lift waits at the bottom, everything at
-rest, until he climbs out from Ruben's head. "Short throw, neighbour
-steps on" (the neighbour held back at 25.6-28.6, then walking into the well when Ruben's feet pass
-13, 12 or 11; 93 timings per size): 0 friends up unhauled (were 44 at 2 players), 0 still moving
-after 50-60 s of idle (Ruben up every time; in 33 per size the neighbour dangles in the shaft
-under him, at rest). Random play from the queue (200 seeds per size, 14 s, then 60 s idle):
-nobody up before Ruben, still moving at 50-60 s in 0 / 5 / 1 / 0 seeds (were 1 / 10 / 9 / 15 of 120
-with the spring), all of them the slow slide below: rechecked to 150 s, all at rest.
-
-The solution frozen every 0.25 s in beats 2 and 3 (55 / 69 / 83 / 97 freezes at 2 / 3 / 4 / 5
-players, the door phase left out; re-run on the fixed map), then 45 s idle: no death; still moving
-between 40 and 45 s in 0 / 7 / 14 / 19, the hauls frozen half-way: the hauled friend hangs in the shaft under the anchors on the upper floor,
-who slide towards the grille at 0.05 cells/s (the documented idle slide) until the first one is on
-the grille against the wall; at rest after that (by about 90 s; checked to 150 s). Beat 1's
-walk-offs (above), the bodies off the lamps: at rest by 2 min in every case where nobody is left on
-a lamp.
-
-## Open
-
-- The death quip for the fryer is the spikes' one (« a testé les pics »): deadly pits have no quip
-  of their own (the death cause is "hazard").
-- The order of the beats (tray last), above.
-- The spring is in no campaign level any more (above): the orchestrator says Les Partiels may
-  reuse it.
-- The rope engine's lip rests (a friend hanging just under the lamp pit's far lip, or under the
-  corridor's edge in the well, at rest until someone hauls), and the lift waiting at the stop for a
-  neighbour held fast ("Wave C's skeptic", 2): the team frees both, Ruben cannot.
+- **Bot time at 2 players is 42 s, under the brief's 60-90 s.** Six beats, four of them puzzles new to
+  the campaign, but the bots solve each one in 3-13 s. Ideas to lengthen it with content rather than
+  walking: a second, deadly self counter in the free room left of the far rim (x 32-51 on the lower
+  level is solid and unused); a fourth lamp; a first, safe spring before the dispenser.
+- Beats 1 and 3 are light: beat 1 only shows the timer, and the dispenser's « all together » happens
+  by itself when one runs over it at speed (« Accepted »). The thinking is in beats 2, 4 and 6.
+- The micro-ondes' presser hangs above the plate when his neighbours stay back: humans will see it
+  and close up, but the bots had to be placed (within 1.9 of the lip).
+- Ruben in the tray's notch drifts towards the floor's corner (the rope pulls him): a friend walking
+  onto him there lands on the corner instead (0.1 above Ruben's head). The bots keep him in the
+  middle; players will too, after a miss.
+- Not measured by humans: the timers' margins are the bots' (0.8 s on the micro-ondes, 1.2 s or more
+  on the bell, 0.8 s on the badge).
