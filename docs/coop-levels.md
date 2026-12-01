@@ -263,7 +263,7 @@ turned around, then combined. The old maps and their solutions are frozen in
 geometry keep running. Each level has its own `<id>Redesign.test.ts` and a rewritten sheet.
 
 Bot times at 2 players went from 22 / 13 / 11 / 24 / 32 / 11 / 15 s to 60 / 48 / 53 / 48 / 59 / 51 /
-85 s, then 59 / 51 / 53 / 42 / 47 / 57 / 85 s after the review's fix round (perfect play: every
+82 s, then 59 / 51 / 53 / 42 / 47 / 57 / 85 s after the review's fix round (perfect play: every
 "aha" found instantly). Every level is also proven at a 1.5x slower pace at 2 and 5 players (its
 `<id>Redesign.test.ts`). They stay below the brief's targets (60 to 150 s)
 on purpose rather than padded with longer clocks; Les Partiels cannot grow without slowing its
