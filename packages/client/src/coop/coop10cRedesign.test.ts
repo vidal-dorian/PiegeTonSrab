@@ -5,7 +5,14 @@
  *
  * - The finale: the campaign's last level, Ruben at the back, the jury's terminal (Ruben only, on
  *   "projo&wifi&!maj", his good prompt's reply).
- * - Les pics: a friend's « Sors les pics » changes nothing; Ruben's puts the first strip away for 5 s
+ * - La générale: Ruben's latched plate (need 2: a friend alone does nothing) opens the gallery's
+ *   gate for good; the friends' plate needs every friend; Ruben on his plate holds the cover over the
+ *   far hole, which opens under whoever stands on it when he steps off; the last plate latches the
+ *   drop only with the whole team standing on it (a friend hanging below does not count).
+ * - La répétition: the trap answers a friend only on "projector on t, weight 2 on d, nothing on n";
+ *   Ruben's prompt, inverted, keeps it shut; the projector cannot be pushed left off its plate; the
+ *   trap never shuts again.
+ * - Les pics: a friend's « Sors les pics » changes nothing; Ruben's puts the first strip away for 6 s
  *   and brings the second out meanwhile; a body on the first strip when it comes back dies.
  * - Le ressort: the minuterie needs 2 (one friend does nothing, two friends or Ruben do), the saw
  *   slides away and comes back 1.5 s after it is left.
@@ -58,6 +65,7 @@ const gateOpen = (w: CoopWorld, char: string) => w.props.gates.find((g) => g.thi
 const spikesOut = (w: CoopWorld, char: string) => w.props.spikesOut(w.props.spikes.find((s) => s.thing.char === char)!, w.levelTick);
 const sawP = (w: CoopWorld, char: string) => w.props.saws.find((s) => s.thing.char === char)!.p;
 const died = (ev: CoopEvent[]) => ev.some((e) => e.kind === "death");
+const feetOf = (w: CoopWorld, i: number) => w.bodies[i]!.y + w.bodies[i]!.height;
 
 describe("coop10c, the finale", () => {
   it("is the campaign's last level, Ruben at the back; the jury's terminal takes Ruben's prompt on three conditions", () => {
@@ -68,8 +76,125 @@ describe("coop10c, the finale", () => {
   });
 });
 
+describe("coop10c, la générale", () => {
+  it("Ruben's latched plate opens the gallery's gate for good; one friend on it does not", () => {
+    const w = world(3);
+    at(w, 0, 13.5, 6);
+    at(w, 1, 11.0, 6);
+    at(w, 2, 9.0, 6);
+    run(w, sec(0.5));
+    expect(gateOpen(w, "O")).toBe(false);
+    at(w, 0, 12.0, 3);
+    at(w, 1, 14.0, 6);
+    at(w, 2, 13.5, 6);
+    run(w, sec(0.5));
+    expect(gateOpen(w, "O")).toBe(true);
+    at(w, 2, 9.0, 6);
+    at(w, 1, 11.0, 3);
+    run(w, sec(1));
+    expect(gateOpen(w, "O")).toBe(true);
+  });
+
+  it("the friends' plate needs every friend; Ruben's cover holds while he stands on his plate, and opens under a friend when he steps off", () => {
+    const w = world(3);
+    at(w, 2, 16.4, 6);
+    at(w, 0, 20.5, 3);
+    at(w, 1, 17.6, 3);
+    run(w, sec(0.5));
+    expect(gateOpen(w, "Q")).toBe(false);
+    at(w, 1, 19.0, 3);
+    run(w, sec(0.5));
+    expect(gateOpen(w, "Q")).toBe(true);
+    at(w, 2, 28.9, 6);
+    at(w, 1, 27.6, 3);
+    at(w, 0, 29.0, 3);
+    run(w, sec(0.3));
+    at(w, 1, 30.6, 3);
+    at(w, 0, 32.6, 3);
+    run(w, sec(0.5));
+    expect(gateOpen(w, "V")).toBe(false);
+    expect(feetOf(w, 1)).toBeCloseTo(3, 1);
+    at(w, 2, 27.5, 6);
+    run(w, sec(1));
+    expect(feetOf(w, 1)).toBeGreaterThan(5.9);
+  });
+
+  it("the last plate latches the drop only with the whole team standing on it", () => {
+    const w = world(3);
+    at(w, 0, 36.5, 3);
+    at(w, 1, 35.5, 3);
+    at(w, 2, 31.0, 6);
+    run(w, sec(1));
+    expect(gateOpen(w, "M")).toBe(false);
+    at(w, 2, 34.0, 3);
+    run(w, sec(0.5));
+    expect(gateOpen(w, "M")).toBe(true);
+    at(w, 0, 39.5, 3);
+    at(w, 1, 38.5, 3);
+    at(w, 2, 37.5, 3);
+    run(w, sec(1));
+    expect(gateOpen(w, "M")).toBe(true);
+  });
+});
+
+describe("coop10c, la répétition", () => {
+  it("the trap answers a friend only with the projector on t, weight 2 on d and nothing on n; Ruben's prompt keeps it shut", () => {
+    const w = world(3);
+    const prompt = (i: number) => press(w, i).find((e) => e.kind === "terminal");
+    at(w, 0, 6.6, 12);
+    at(w, 1, 8.0, 12);
+    at(w, 2, 10.6, 12); // Ruben on d, the projector still on n, t empty
+    run(w, 3);
+    expect(prompt(0)).toMatchObject({ unpowered: true });
+    // The projector cannot be pushed left off its plate (a crate stop).
+    const crate = w.props.crates[0]!;
+    const x0 = crate.x;
+    at(w, 0, 24.0, 12);
+    at(w, 1, 25.0, 12);
+    at(w, 2, 26.0, 12);
+    run(w, sec(1), () => [1, 1, 1]);
+    expect(crate.x).toBeCloseTo(x0, 3);
+  });
+
+  it("as the solution sets it up (projector on t, Ruben on d): Ruben's own prompt is inverted, a friend's opens the trap for good", () => {
+    const sol: CoopSolution = (m) => {
+      const ph = solution(m);
+      return ph.slice(0, ph.findIndex((p) => p.name.startsWith("2. F0 prompts « Ouvre la trappe »")));
+    };
+    const w = runSolution(coop10c, 3, sol).world;
+    const plate = (c: string) => w.props.plates.find((p) => p.thing.char === c)!.active;
+    const prompt = (i: number) => press(w, i).find((e) => e.kind === "terminal");
+    expect([plate("t"), plate("d"), plate("n")]).toEqual([true, true, false]);
+    expect(w.props.linkOn("trappe")).toBe(false);
+    // Ruben at the terminal, the two friends on d instead: his prompt is inverted.
+    at(w, 2, 6.9, 12);
+    at(w, 0, 10.3, 12);
+    at(w, 1, 11.2, 12);
+    run(w, 3);
+    expect(plate("d")).toBe(true);
+    expect(prompt(2)).toMatchObject({ inverted: true });
+    expect(w.props.linkOn("trappe")).toBe(false);
+    // F0 at the terminal, Ruben on d: it opens.
+    at(w, 0, 6.6, 12);
+    at(w, 1, 8.0, 12);
+    at(w, 2, 10.6, 12);
+    run(w, 3);
+    expect(prompt(0)).toMatchObject({ inverted: false });
+    expect(w.props.linkOn("trappe")).toBe(true);
+    run(w, 3);
+    expect(gateOpen(w, "L")).toBe(true);
+    // Never shut again: Ruben's prompt there is refused (keepOn).
+    at(w, 2, 6.9, 12);
+    at(w, 0, 8.4, 12);
+    at(w, 1, 9.4, 12);
+    run(w, 3);
+    expect(prompt(2)).toMatchObject({ refused: true });
+    expect(w.props.linkOn("trappe")).toBe(true);
+  });
+});
+
 describe("coop10c, les pics", () => {
-  it("a friend's « Sors les pics » changes nothing; Ruben's puts the first strip away for 5 s, the second out meanwhile", () => {
+  it("a friend's « Sors les pics » changes nothing; Ruben's puts the first strip away for 6 s, the second out meanwhile", () => {
     const w = world(2);
     at(w, 0, 53.0, 22);
     at(w, 1, 50.5, 22);
@@ -81,7 +206,7 @@ describe("coop10c, les pics", () => {
     at(w, 1, 53.0, 22);
     press(w, 1);
     expect([spikesOut(w, "k"), spikesOut(w, "l")]).toEqual([false, true]);
-    run(w, sec(4.7));
+    run(w, sec(5.7));
     expect(w.props.linkOn("pics")).toBe(true);
     // Someone left on the first strip when Claude's answer runs out.
     at(w, 0, 60.5, 22);

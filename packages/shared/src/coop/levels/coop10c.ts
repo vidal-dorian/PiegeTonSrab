@@ -4,19 +4,32 @@
  * prompts and, for the first time, it works. Winning it shows the campaign's end card (client,
  * `CAMPAIGN_FINALE`). Notes: docs/coop-levels/coop10c.md.
  *
- * Ruben spawns at the back of the line (`rubenSpawnsLeft`) and stays there: the team walks right
- * along floor 1 (floor top 26, then 22), bounces up at the far right, walks back left along an upper
- * corridor (top 19), climbs onto floor 2 (top 16) and walks left to the jury. Rows are y (top 0);
- * "floor top 26" means feet at y 26.
+ * Ruben spawns at the back of the line (`rubenSpawnsLeft`) and stays there. The team walks right
+ * along the top floor, drops to the middle floor and walks left, drops down a shaft to floor 1 and
+ * walks right (floor top 26, then 22), bounces up at the far right, walks back left along an upper
+ * corridor (top 19), climbs onto floor 2 (top 16) and walks left to the jury. Every turn is a drop
+ * or a climb whose front goes first, so the rope order never folds. Rows are y (top 0); "floor top
+ * 26" means feet at y 26.
  *
- * 1. Le sas (x 1-15, no death): the team spawns in the airlock; Ruben, at the back, jumps into the
- *    switch w: A to B, the wall a goes (and the staircase ahead flips in plain view).
- * 2. La question piège (x 21-26, no death): « Garde la grille fermée » keeps the grille g shut for a
- *    friend; Ruben's prompt, inverted as all semester, opens it for good (`keepOn`).
- * 3. L'escalier (x 31-50, no death; Les Partiels' staircase): everyone up onto S1 (B), Ruben under
- *    the switch s; on a countdown everyone jumps, Ruben's head hits s, S2 appears under them. The pit
- *    under the bridge is floored, 7 under the tunnel.
- * 4. Les pics (x 52-75, deadly): Ruben's « Sors les pics » (terminal r, timer 5 s) puts the first
+ * 1. La générale (top floor, x 1-43, no death): the climax's split, rehearsed safely. The corridor
+ *    (floor top 6, where the team spawns) runs under the gallery (floor top 3, a grille: the rope
+ *    passes). The friends go up the hole (x 9-10) in a train of towers, each on the head of the one
+ *    behind him, the last on Ruben, who stays below. Each floor opens the other's way: Ruben's
+ *    latched plate N (need 2) opens the gallery's gate O; every friend on the latched plate P opens
+ *    the corridor's gate Q; Ruben on his plate R holds the cover V over the far hole while the friends
+ *    cross it, then steps off and is hauled up through it. The whole team standing on E latches the
+ *    drop's cover M open.
+ * 2. La répétition (middle floor, x 1-44, no death): the jury's own condition, rehearsed. The trap L
+ *    over the shaft opens from its terminal U (`keepOn`) only on "a2&b2&!c2": something on d (need
+ *    2, beside U), something on t (far right, out of anyone's reach from U), nothing on n (where the
+ *    projector y starts). The aha: the projector (a crate, need 2) goes onto t, pushed right (it
+ *    cannot go left), and Ruben's weight holds d. A friend's prompt opens it; Ruben's, inverted,
+ *    keeps it shut.
+ * 3. L'escalier (floor 1, x 1-50, no death; Les Partiels' staircase): down the shaft into the
+ *    corridor; everyone up onto S1 (A), Ruben under the switch s; on a countdown everyone jumps,
+ *    Ruben's head hits s, S2 (B) appears under them. The pit under the bridge is floored, 7 under the
+ *    tunnel.
+ * 4. Les pics (x 52-75, deadly): Ruben's « Sors les pics » (terminal r, timer 6 s) puts the first
  *    strip k away; the second strip l is out exactly while k is away. Over k onto the island, and
  *    wait there for Claude's answer to run out: then l goes (and k comes back behind).
  * 5. Le ressort (x 89-95, deadly): the minuterie m needs 2 (Ruben, or two friends) and holds the saw
@@ -49,56 +62,74 @@ export const coop10c: CoopLevelDef = {
   rubenSpawnsLeft: true,
   rows: [
     "####################################################################################################", // 0
-    "####################################################################################################", // 1
-    "####################################################################################################", // 2
-    "####################################################################################################", // 3
-    "####################################################################################################", // 4
-    "####################################################################################################", // 5
-    "####################################################################################################", // 6
-    "####################################################################################################", // 7
-    "####################################################################################################", // 8
-    "####################################################################################################", // 9
-    "####################################################################################################", // 10
-    "#################################################################################...################", // 11
-    "#################################################################################...################", // 12
-    "#############################################..###......###.......###...............################", // 13
-    "######..K....#oo.............vv...................CC.......BB........AA.........c...################", // 14
-    "######.......#oo.............vv...................CC.......BB........AA.............################", // 15
-    "######.......#ffffffpppppFFFFFFFFFFFFFFFFFhhh##ZZZ######YYY#######XXX############...################", // 16
-    "######D......ejj......................uu.....##...######...#######...############.........zz....####", // 17
-    "######D......ejj.....iiii.W....xxxxxx.uu.....##~~~######~~~#######~~~############.........zz....####", // 18
-    "###########################################################################################.....####", // 19
-    "###############################......s..............rr..........................................####", // 20
-    "###############################.....................rr....kkkkkk......llllll....................####", // 21
-    "###############################........4567bbbbbbbb######################################mmT########", // 22
-    "###############################......23............#################################################", // 23
-    "#.........w....a.....qq...g..........111111........#################################################", // 24
-    "#.S............a.....qq...g........................#################################################", // 25
+    "#########.......O...........................########################################################", // 1
+    "#########.......O...........................########################################################", // 2
+    "#########..GGGGGGGPPPPPHHHHHHHVV#EEEEEE#JMMM########################################################", // 3
+    "#................Q..............#########...########################################################", // 4
+    "#S...............Q..............#########...########################################################", // 5
+    "#############NN#############RR###########...########################################################", // 6
+    "#########################################...########################################################", // 7
+    "#............................................#######################################################", // 8
+    "#............................................#######################################################", // 9
+    "#.....UU.....................................#######################################################", // 10
+    "#...|.UU.............|y....................|.####################################...################", // 11
+    "#LLLJ#####dd##########n##################tt######################################...################", // 12
+    "#...#########################################..###......###.......###...............################", // 13
+    "#...##..K....#oo.............vv...................CC.......BB........AA.........c...################", // 14
+    "#...##.......#oo.............vv...................CC.......BB........AA.............################", // 15
+    "#...##.......#ffffffpppppFFFFFFFFFFFFFFFFFhhh##ZZZ######YYY#######XXX############...################", // 16
+    "#...##D......ejj......................uu.....##...######...#######...############.........zz....####", // 17
+    "#...##D......ejj.....iiii.W....xxxxxx.uu.....##~~~######~~~#######~~~############.........zz....####", // 18
+    "#...#######################################################################################.....####", // 19
+    "#...###########################......s..............rr..........................................####", // 20
+    "#...###########################.....................rr....kkkkkk......llllll....................####", // 21
+    "#...###########################........4567bbbbbbbb######################################mmT########", // 22
+    "#...###########################......23............#################################################", // 23
+    "#....................................111111........#################################################", // 24
+    "#..................................................#################################################", // 25
     "###########################################........#################################################", // 26
     "###########################################........#################################################", // 27
     "###########################################........#################################################", // 28
     "####################################################################################################", // 29
   ],
   legend: {
-    // 1. Le sas: the A wall ahead, the switch over the airlock's back.
-    w: { kind: "switch" },
-    a: { kind: "shelf", group: "A" },
-    // 2. La question piège: Ruben's prompt, inverted, opens the grille for good.
-    q: { kind: "terminal", prompt: "Garde la grille fermée", link: "question", set: "off", reply: "J'ai ouvert la grille en grand. C'était bien la question ?", keepOn: true },
-    g: { kind: "gate", link: "question" },
-    // 3. L'escalier (Les Partiels' staircase, the countdown).
+    // 1. La générale: the climax's split rehearsed, safely. Ruben in the corridor, the friends in the
+    // gallery over it (a grille floor: the rope passes). Each floor opens the other's way.
+    G: { kind: "gate", link: "w" },
+    H: { kind: "gate", link: "w" },
+    N: { kind: "plate", need: 2, latch: true, link: "ra" },
+    O: { kind: "gate", link: "ra" },
+    P: { kind: "plate", need: "W-2", latch: true, link: "fb" },
+    Q: { kind: "gate", link: "fb" },
+    R: { kind: "plate", need: 2, link: "rc" },
+    V: { kind: "gate", link: "rc", inverted: true },
+    E: { kind: "plate", need: "W", standing: true, latch: true, link: "w" },
+    M: { kind: "gate", link: "w" },
+    // Non-slip floor ends over the drop and over the shaft: an idle anchor never slides in after a
+    // friend hanging there (both falling with the rope still wrapped round the lip held them in the
+    // air for good).
+    J: { kind: "grip" },
+    // 2. La répétition: the jury's own condition, rehearsed: the trap opens on "a&b&!c", from a
+    // friend's prompt only (Ruben's, inverted, keeps it shut), and never shuts again.
+    y: { kind: "crate", need: 2, weight: 2, label: "Projo" },
+    n: { kind: "plate", need: 1, link: "c2" },
+    d: { kind: "plate", need: 2, link: "a2" },
+    t: { kind: "plate", need: 1, link: "b2" },
+    U: { kind: "terminal", prompt: "Ouvre la trappe", link: "trappe", set: "on", power: "a2&b2&!c2", keepOn: true, reply: "J'ai bien verrouillé la trappe. Vous êtes en sécurité." },
+    L: { kind: "gate", link: "trappe" },
+    // 3. L'escalier (Les Partiels' staircase, the countdown): the only switch of the level.
     s: { kind: "switch" },
-    "1": { kind: "shelf", group: "B" },
-    "2": { kind: "shelf", group: "A", spareHeads: true },
-    "3": { kind: "shelf", group: "A", spareHeads: true },
-    "4": { kind: "shelf", group: "A", spareHeads: true },
-    "5": { kind: "shelf", group: "A", spareHeads: true },
-    "6": { kind: "shelf", group: "A", spareHeads: true },
-    "7": { kind: "shelf", group: "A", spareHeads: true },
-    b: { kind: "shelf", group: "A", spareHeads: true },
+    "1": { kind: "shelf", group: "A" },
+    "2": { kind: "shelf", group: "B", spareHeads: true },
+    "3": { kind: "shelf", group: "B", spareHeads: true },
+    "4": { kind: "shelf", group: "B", spareHeads: true },
+    "5": { kind: "shelf", group: "B", spareHeads: true },
+    "6": { kind: "shelf", group: "B", spareHeads: true },
+    "7": { kind: "shelf", group: "B", spareHeads: true },
+    b: { kind: "shelf", group: "B", spareHeads: true },
     // 4. Les pics: « Sors les pics », by Ruben, puts the first strip away for a while; the second
     // strip is out exactly while the first is away.
-    r: { kind: "terminal", prompt: "Sors les pics", link: "pics", set: "off", timer: 5, reply: "J'ai rangé les pics. Enfin, la moitié." },
+    r: { kind: "terminal", prompt: "Sors les pics", link: "pics", set: "off", timer: 6, reply: "J'ai rangé les pics. Enfin, la moitié." },
     k: { kind: "spikes", dir: "up", link: "pics" },
     l: { kind: "spikes", dir: "up", link: "pics", inverted: true },
     // 5. Le ressort: the saw over the upper corridor's mouth slides right into the bay while the
@@ -143,10 +174,14 @@ export const coop10c: CoopLevelDef = {
     e: { kind: "gate", link: "demo" },
   },
   signs: [
-    { x: 7, y: 22.6, text: "Soutenance : la démo de Ruben" },
-    // 1-2. Le sas, la question piège.
-    { x: 8, y: 23.45, text: "Le sas" },
-    { x: 23.5, y: 23.45, text: "Question piège du jury" },
+    { x: 6, y: 0.6, text: "Soutenance : la démo de Ruben" },
+    // 1. La générale.
+    { x: 22, y: 0.6, text: "La générale : en haut, en bas" },
+    { x: 13.5, y: 6.6, text: "Ruben pèse 2" },
+    { x: 36, y: 0.6, text: "Toute l'équipe ?" },
+    // 2. La répétition.
+    { x: 26, y: 7.6, text: "La répétition" },
+    { x: 8, y: 7.6, text: "Comme au jury : deux poids, et pas le troisième" },
     // 3. L'escalier.
     { x: 34, y: 21.2, text: "L'escalier" },
     { x: 34, y: 22.05, text: "Ensemble ?" },

@@ -22,34 +22,53 @@ by a friend stops it again. Then, at the jury's terminal, a prompt that works as
 the whole team has set the room up: projector on, Wi-Fi on, no update running (`power:
 "projo&wifi&!maj"`), the friends in the control booth over his head, Ruben on the stage below.
 
-Beats 1-3 are the warm-up (known patterns, no death), 4-7 rise (each deadly in its own way), 8 is the
-climax and its last deadly run, right before the jury's terminal.
+Beats 1-3 are safe: the two new opening beats rehearse the climax without danger (« la générale »
+splits the team across two floors tied through a grille, as the jury's booth will; « la répétition »
+asks for the jury's own kind of condition, two weights and a NOT), then the staircase. Beats 4-7 rise
+(each deadly in its own way), 8 is the climax and its last deadly run, right before the jury's
+terminal.
+
+Second pass (2026-12-01): the old warm-up (the airlock, the trap question) is gone; la générale and
+la répétition take the top of the map, and the staircase stays as the level's only switch beat. Bot
+time at 2 players went from 46 s to 82 s.
 
 ## Map
 
 100 x 30. Rows are y (top 0), x left to right; "floor top 26" means feet at y 26. The team walks right
-along floor 1, bounces up at the far right, walks back left along the upper corridor, climbs onto
-floor 2 and walks left to the jury. Ruben spawns at the back of the line (`rubenSpawnsLeft`) and
-stays there all level: every turn is a climb whose front goes first, so the rope order never folds.
+along the top floor, drops to the middle floor and walks left, drops down a shaft to floor 1 and walks
+right, bounces up at the far right, walks back left along the upper corridor, climbs onto floor 2 and
+walks left to the jury. Ruben spawns at the back of the line (`rubenSpawnsLeft`) and stays there all
+level: every turn is a drop or a climb whose front goes first, so the rope order never folds.
 
 ```
           1111111111222222222233333333334444444444555555555566666666667777777777888888888899999999999
 01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890
-#################################################################################...################  11
-#################################################################################...################  12
-#############################################..###......###.......###...............################  13
-######..K....#oo.............vv...................CC.......BB........AA.........c...################  14
-######.......#oo.............vv...................CC.......BB........AA.............################  15
-######.......#ffffffpppppFFFFFFFFFFFFFFFFFhhh##ZZZ######YYY#######XXX############...################  16
-######D......ejj......................uu.....##...######...#######...############.........zz....####  17
-######D......ejj.....iiii.W....xxxxxx.uu.....##~~~######~~~#######~~~############.........zz....####  18
-###########################################################################################.....####  19
-###############################......s..............rr..........................................####  20
-###############################.....................rr....kkkkkk......llllll....................####  21
-###############################........4567bbbbbbbb######################################mmT########  22
-###############################......23............#################################################  23
-#.........w....a.....qq...g..........111111........#################################################  24
-#.S............a.....qq...g........................#################################################  25
+####################################################################################################  0
+#########.......O...........................########################################################  1
+#########.......O...........................########################################################  2
+#########..GGGGGGGPPPPPHHHHHHHVV#EEEEEE#JMMM########################################################  3
+#................Q..............#########...########################################################  4
+#S...............Q..............#########...########################################################  5
+#############NN#############RR###########...########################################################  6
+#########################################...########################################################  7
+#............................................#######################################################  8
+#............................................#######################################################  9
+#.....UU.....................................#######################################################  10
+#...|.UU.............|y....................|.####################################...################  11
+#LLLJ#####dd##########n##################tt######################################...################  12
+#...#########################################..###......###.......###...............################  13
+#...##..K....#oo.............vv...................CC.......BB........AA.........c...################  14
+#...##.......#oo.............vv...................CC.......BB........AA.............################  15
+#...##.......#ffffffpppppFFFFFFFFFFFFFFFFFhhh##ZZZ######YYY#######XXX############...################  16
+#...##D......ejj......................uu.....##...######...#######...############.........zz....####  17
+#...##D......ejj.....iiii.W....xxxxxx.uu.....##~~~######~~~#######~~~############.........zz....####  18
+#...#######################################################################################.....####  19
+#...###########################......s..............rr..........................................####  20
+#...###########################.....................rr....kkkkkk......llllll....................####  21
+#...###########################........4567bbbbbbbb######################################mmT########  22
+#...###########################......23............#################################################  23
+#....................................111111........#################################################  24
+#..................................................#################################################  25
 ###########################################........#################################################  26
 ###########################################........#################################################  27
 ###########################################........#################################################  28
@@ -58,11 +77,19 @@ stays there all level: every turn is a climb whose front goes first, so the rope
 
 | Char | Thing | Where | Settings |
 |---|---|---|---|
-| `S` | spawn | x 2-6, floor top 26 | Ruben at x 2, F0 rightmost |
-| `w` / `a` | switch / A wall | w (10, 24), a x 15 | the airlock where the team spawns, no wall behind |
-| `q` / `g` | terminal / grille | q x 21-22, g x 26 | « Garde la grille fermée », link `question`, set off, `keepOn` |
-| `s`, `1`-`7`, `b` | Les Partiels' staircase | s (37, 20); S1 (B) x 37-42 top 24; S2h (A) x 37-38 top 23; S2 (A) x 39-42 top 22; bridge (A) x 43-50 top 22 | spareHeads; pit x 43-50 floor top 29 (7 under the tunnel) |
-| `r` | terminal | x 52-53, rows 20-21 | « Sors les pics », link `pics`, set off, `timer: 5` |
+| `S` | spawn | x 1-5, floor top 6 (the corridor of the top floor) | Ruben at x 1, F0 rightmost |
+| — | the corridor / the gallery | corridor x 1-31, floor top 6, 2 high (end wall x 32); gallery x 11-43, floor top 3, 2 high | the hole up at x 9-10 (5 high) |
+| `G`, `H` | grilles (the gallery's floor) | G x 11-17, H x 23-29, row 3 | link `w`: solid until the whole team stands on E (behind it by then) |
+| `N` / `O` | plate / gate | N x 13-14 (corridor floor), O x 16 (gallery) | N need 2, `latch`, link `ra` |
+| `P` / `Q` | plate / gate | P x 18-22 (gallery floor), Q x 17 (corridor) | P need W-2 (every friend), `latch`, link `fb` |
+| `R` / `V` | plate / cover | R x 28-29 (corridor floor), V x 30-31 (the far hole in the gallery) | R need 2, link `rc`; V a gate, `inverted` (solid while Ruben stands on R) |
+| `E` / `M` | plate / cover | E x 33-38 (gallery), M x 41-43 over the drop | E need W, `standing`, `latch`, link `w`; M a gate on `w` |
+| `J` | grip | (40, 3) over the drop, (4, 12) over the shaft | non-slip floor ends |
+| `y` | crate, the projector | (22, 11), on its plate n; a crate stop at x 21 | need 2, weight 2 |
+| `n`, `t`, `d` | plates | n x 22 (under the projector), t x 41-42 (where the drop lands; a crate stop at x 43), d x 10-11 | n need 1 (link `c2`), t need 1 (`b2`), d need 2 (`a2`) |
+| `U` / `L` | terminal / trap | U x 6-7, rows 10-11; L x 1-3 over the shaft (x 1-3, down to floor 1) | « Ouvre la trappe », link `trappe`, set on, `power: "a2&b2&!c2"`, `keepOn`; L a gate on `trappe` |
+| `s`, `1`-`7`, `b` | Les Partiels' staircase | s (37, 20); S1 (A) x 37-42 top 24; S2h (B) x 37-38 top 23; S2 (B) x 39-42 top 22; bridge (B) x 43-50 top 22 | spareHeads; pit x 43-50 floor top 29 (7 under the tunnel) |
+| `r` | terminal | x 52-53, rows 20-21 | « Sors les pics », link `pics`, set off, `timer: 6` |
 | `k` / `l` | spikes (up) | k x 58-63, l x 70-75, row 21 (corridor 2 high) | k out unless `pics`; l out while `pics`; the island x 64-69 |
 | `m` | plate (minuterie) | x 89-90, floor top 22 | need 2, `timer: 1.5`, link `ressort` |
 | `T` | spring | (91, 22), in the floor of the bay (x 91-95, rows 17-21) | throws up to the slab (y 17) |
@@ -90,38 +117,60 @@ stays there all level: every turn is a climb whose front goes first, so the rope
 Roles: R is Ruben, F0..F3 the friends in seat order (the chain is F0-F1-...-R). F0 walks in front,
 Ruben at the back.
 
-### 1. Le sas (no death)
+### 1. La générale (no death)
 
-The team spawns in the airlock; the A wall a blocks the corridor. Ruben, at the back under the switch
-w, jumps into it: A to B, a goes (and the staircase ahead flips in plain view). Nothing shuts behind
-(the airlock has no B wall: a hit with someone behind would shut it between two tied bodies).
+The top floor: a corridor (floor top 6, 2 high, where the team spawns) under a gallery (floor top 3, 2
+high) whose floor is a grille, so the rope passes it: the climax's booth over its stage, rehearsed with
+nothing that can kill. Sign « La générale : en haut, en bas ».
 
-### 2. La question piège (no death)
+1. The hole up (x 9-10) is a train of towers: F0 climbs onto the head of the one behind him and jumps
+   up into the gallery, then that one onto the next, ... the last friend onto Ruben, who stays below
+   (at 2 players F0 on Ruben).
+2. Ruben's latched plate N (need 2: a friend alone does nothing; sign « Ruben pèse 2 ») opens the
+   gallery's gate O for good.
+3. Every friend on the latched plate P (need W-2) opens the corridor's gate Q for good; Ruben waits
+   at it below them.
+4. Ruben on his plate R holds the cover V over the far hole while the friends cross it; then he steps
+   off, the hole opens (under whoever is still on it: he drops into the corridor), and the friends
+   walk on, hauling Ruben up through it along the corridor's end wall.
+5. The whole team standing on E (`standing`: someone still hanging below does not count; sign
+   « Toute l'équipe ? ») latches the drop's cover M open, and the grilles behind them; down the drop.
 
-The jury's trap question: the grille g and its terminal q « Garde la grille fermée », where the back of
-the line stands from 3 players (at 2, Ruben steps back 2 cells). A friend's prompt keeps it shut;
-Ruben's, inverted as all semester, opens it: « J'ai ouvert la grille en grand. C'était bien la question
-? ». It never shuts again (`keepOn`: a friend's prompt there is then refused).
+The aha is the split: each floor opens the other's way, and Ruben's weight is the corridor's key.
+At 2 players the rope keeps F0 within about 3.3 cells of Ruben horizontally (3 apart vertically), the
+same constraint as on the stage later.
+
+### 2. La répétition (no death)
+
+The middle floor, going left. The trap L over the shaft opens from its terminal U « Ouvre la trappe »
+only while "a2&b2&!c2": something on d (need 2, beside U), something on t (far right, where the drop
+lands), nothing on n (where the projector y starts). Sign « Comme au jury : deux poids, et pas le
+troisième ». t is 35 cells from U: no team reaches both. The aha: the projector (a crate, need 2) holds
+t; it can only go right (a crate stop on its left), so the team jumps over it, Ruben (2) pushes it from
+its left onto t, and everyone walks back left: Ruben's weight holds d, a friend prompts. Ruben's prompt
+there is inverted, as all semester (« J'ai bien verrouillé la trappe. Vous êtes en sécurité. »): only
+the jury's terminal will take his. The trap never shuts again (`keepOn`). Down the shaft, front first.
 
 ### 3. L'escalier (no death)
 
-Les Partiels' staircase, the old coop10c's geometry moved (+4, +10). Everyone up onto S1 (B, 2 up)
-from its left end, Ruben last under the switch s. On a countdown everyone jumps; Ruben's head hits s
-(B to A): S1 goes, S2 appears under the friends and S2h under Ruben. Along S2, over the bridge, into
-the tunnel. Window (sweep): the friends may jump from 0.45 s before Ruben (2 players; 0.35 s from 3) to
-0.25 s after him. A late jumper drops to the floor and the countdown starts over (recovery); Ruben
-hopping under s with the friends on the bridge drops them into the floored pit (recovery).
+Floor 1's corridor to Les Partiels' staircase (the old coop10c's geometry moved by +4, +10, its groups
+swapped since there is no airlock before it now). Everyone up onto S1 (A, 2 up) from its left end,
+Ruben last under the switch s. On a countdown everyone jumps; Ruben's head hits s (A to B): S1 goes, S2
+appears under the friends and S2h under Ruben. Along S2, over the bridge, into the tunnel. Window
+(sweep): the friends may jump from 0.45 s before Ruben (2 players; 0.35 s from 3) to 0.25 s after him.
+A late jumper drops to the floor and the countdown starts over (recovery); Ruben hopping under s with
+the friends on the bridge drops them into the floored pit (recovery).
 
 ### 4. Les pics (deadly)
 
 The corridor (2 high) holds two strips of spikes 6 wide with an island (x 64-69) between them. The
 terminal r « Sors les pics » is at the back of the line (Ruben's place). A friend's prompt changes
-nothing (they are out already, « C'est fait. »). Ruben's, inverted, puts the first strip away for 5 s
+nothing (they are out already, « C'est fait. »). Ruben's, inverted, puts the first strip away for 6 s
 (`timer`), « J'ai rangé les pics. Enfin, la moitié. »: the second strip is out exactly while the first
 is away (`inverted`). The aha: get over the first strip, all onto the island, and wait there for
 Claude's answer to run out; then the second strip goes and the first comes back behind. Whoever is
 still on the first strip, or steps on the second one early, dies. Bots: 1.7-2.1 s from the prompt to
-the island, then about 3 s of waiting. Sign: « Et quand Claude a fini ? ».
+the island, then about 4 s of waiting. Sign: « Et quand Claude a fini ? ».
 
 ### 5. Le ressort (deadly)
 
@@ -195,24 +244,25 @@ the door climbs onto Ruben under the desk and hops for it; the door, everyone in
 
 ### Bot times (checker)
 
-| Players | Total | 1 sas | 2 question | 3 escalier | 4 pics | 5 ressort | 6 montée | 7 néons | 8 démo |
+| Players | Total | 1 générale | 2 répétition | 3 escalier (with the shaft) | 4 pics | 5 ressort | 6 montée | 7 néons | 8 démo |
 |---|---|---|---|---|---|---|---|---|---|
-| 2 | 46.2 s | 1.7 s | 1.7 s | 3.9 s | 7.8 s | 5.2 s | 5.6 s | 7.5 s | 12.6 s |
-| 3 | 48.5 s | 1.5 s | 1.7 s | 4.6 s | 7.6 s | 5.9 s | 9.2 s | 6.8 s | 11.0 s |
-| 4 | 51.0 s | 1.4 s | 1.7 s | 5.2 s | 7.5 s | 6.6 s | 9.9 s | 6.4 s | 12.3 s |
-| 5 | 51.0 s | 1.2 s | 1.6 s | 6.1 s | 7.3 s | 7.3 s | 10.4 s | 5.8 s | 11.4 s |
+| 2 | 82.2 s | 9.7 s | 19.0 s | 13.3 s | 8.8 s | 5.2 s | 6.0 s | 7.5 s | 12.6 s |
+| 3 | 84.5 s | 11.3 s | 19.0 s | 13.0 s | 8.6 s | 5.9 s | 8.8 s | 6.8 s | 11.0 s |
+| 4 | 89.3 s | 13.1 s | 18.7 s | 15.8 s | 8.5 s | 6.6 s | 8.6 s | 6.4 s | 11.7 s |
+| 5 | 96.6 s | 14.6 s | 19.1 s | 17.3 s | 8.3 s | 7.3 s | 12.2 s | 5.8 s | 12.0 s |
 
-(The walks between beats are counted in the beat they lead to.) `paced()`: x1.5 66.5-76.5 s, x2 89.5-101.9
-s, x2.5 114.8-125.1 s; at x3 the pause inserted after Ruben's « Sors les pics » (4 s, before anyone
-moves) lets Claude's answer run out on the team. The bots know every answer and read nothing: no sign,
-no Claude bubble, no neon logic.
+(The walks between beats are counted in the beat they lead to.) `paced()`: x1.5 119-139 s, x2 159-188 s,
+x2.5 201-238 s, x3 243-283 s (with « Sors les pics » at 6 s the x3 pause no longer lets Claude's answer
+run out on the team). The bots know every answer and read nothing: no sign, no Claude bubble, no neon
+logic.
 
 ## Variants by team size
 
 None in the map. The sizes differ by the rope: the friends' line in the booth is 1 to 4 bodies long and
 only Ruben's neighbour is tied to him (the other friends are free to be further left: at the end F0 is at
 the projo, the others to his right, not over Ruben); the minuterie relay has 1 to 4 pairs; the wifi
-plate is 5 wide for up to 4 friends.
+plate is 5 wide for up to 4 friends. In la générale the train up the hole has 1 to 4 towers and the
+friends' plate P is 5 wide; the last plate E is 6 wide for the whole team.
 
 ## Shortcuts closed (`shortcuts`, all fail in their ATTEMPT at 2-5 players)
 
@@ -221,7 +271,12 @@ plate is 5 wide for up to 4 friends.
 | a jump from S1 straight to the tunnel | 8 cells and 2 up |
 | a 2-tower on S1 to the tunnel | the roof over S1 caps the top's jump |
 | a tower in the pit to the tunnel (4-tower walked to the far wall) | 7 deep: the top tops out short (old probes) |
-| a friend prompts the trap question | « Garde la grille fermée » keeps it shut |
+| the gallery without Ruben's plate | the gallery's gate O is shut |
+| the corridor without the friends' plate | the corridor's gate Q is shut |
+| a jump over the far hole | 2 wide, the gallery 2 high: F0 drops into the corridor |
+| the drop without everyone on the last plate | E latches only with the whole team standing on it |
+| the trap with the projector on its plate | n is not empty and t is: no power |
+| the trap without Ruben on d | nothing weighs 2 on d: no power |
 | a friend prompts « Sors les pics » | they are out already; F0 dies on them |
 | a jump over the first strip | 6 wide in a corridor 2 high |
 | over both strips without waiting | the second strip is out while the first is away |
@@ -244,6 +299,9 @@ saw (z is 2x2: a body standing anywhere in the mouth, feet on the corridor's flo
 
 ### Accepted
 
+- La générale: from 3 players two friends may come back down the first hole and press N themselves
+  (need 2), then tower back up; Ruben is then not needed for O. It costs them a climb.
+
 - Le ressort: with the minuterie held, a 2-tower beside the spring (the base on m, Ruben at 2 players)
   lets its top jump into the upper corridor instead of the spring; the minuterie is still the beat.
 - La montée: the 2-tower is the beat; nothing above floor 2 to skip to.
@@ -254,8 +312,8 @@ saw (z is 2x2: a body standing anywhere in the mouth, feet on the corridor's flo
 
 | Mistake | The way back |
 |---|---|
-| a friend hits the airlock's switch with Ruben at the back | nothing shuts; walk on |
-| a friend prompts the trap question again | refused (`keepOn`) |
+| a friend drops back through the first hole | the train starts again for him, on Ruben's head |
+| a friend drops through the far hole (Ruben steps off his plate too early) | he climbs onto Ruben's head under the hole and jumps back up |
 | a late jumper at the countdown | Ruben jumps again under s; the countdown starts over |
 | Ruben hops under the switch with the friends on the bridge | they drop into the floored pit; out, and the staircase again |
 | Claude's answer runs out before the strip | Ruben prompts again |
@@ -279,20 +337,29 @@ saw (z is 2x2: a body standing anywhere in the mouth, feet on the corridor's flo
 
 ## Ruben's moments
 
-He is in every beat: the airlock's switch, the trap question, the countdown's switch, « Sors les pics »,
+He is in every beat: the base of the towers up the first hole, the corridor's keys (his plates N and
+R) and the haul through the far hole, the weight on d (his prompt there is still inverted), the
+countdown's switch, « Sors les pics »,
 holding the minuterie alone at the end of the relay, the base of the train at 2 players, both returns of
 the néons (the NOT), the hatch, his update, his run on the stage, and the jury's terminal.
 
 ## Communication moments
 
-The countdown; « Attendez la fin ! » on the island; the relay on the minuterie (« À deux ! »); « Maintenant
+« Ruben, sur ta plaque ! » / « Tout le monde sur la plaque ! » across the two floors of la générale, and
+« Descends, je te remonte ! » at the far hole; « Le projo à droite, Ruben à gauche ! »; the countdown;
+« Attendez la fin ! » on the island; the relay on the minuterie (« À deux ! »); « Maintenant
 ! » for the saw over the shaft; « Ruben, éteins A ! »; on the stage « T'es passé ? J'annule. », « Tout le
 monde sur le Wi-Fi, et on ne saute pas ! », « Suis-moi ! » over the clock spikes, and « Projo… Vas-y ! ».
 
 ## Probes
 
-- Idle: the solution played up to each of its phases (43-48 poses), then 30 s with nobody touching
+- Idle: the solution played up to each of its phases (52-64 poses), then 30 s with nobody touching
   anything, at 2-5 players: no death, and no body still moving at the end (more than 0.001 per step).
+  Also cut inside the haul through the far hole, the drop to the middle floor, the push and the
+  shaft down to floor 1 (0.3-6 s in, then 30 s idle). The shaft first failed: an idle anchor slid in
+  after the friend hanging there and both stayed in the air for good, the rope still wrapped round
+  the lip (an endless fall in place). Non-slip ends (`grip`) over the shaft and over the drop fixed
+  it: 0 flagged at 2-5 players.
 - Windows: the countdown, the montée's jump, the clock spikes (numbers above).
 - Rope at 2 players: every pose of the climax keeps F0 within reach of Ruben (3 apart vertically); the
   wifi plate's right end and the saw's column leave 1.2 cells between F0 and the rising saw. An earlier
@@ -304,11 +371,11 @@ monde sur le Wi-Fi, et on ne saute pas ! », « Suis-moi ! » over the clock spi
 
 ## Open
 
-- Bot time: 46-51 s at 2-5 players, under the 100-150 s the brief asks; x2 pace 90-102 s. It is the
-  longest and densest level of the campaign by beats (8), but perfect play is fast. It stays under
-  `coopLevels.test.ts`'s 90 s cap at 2 players.
-- The first three beats are the old level's (switch, trap question, staircase), kept as the warm-up.
+- Bot time: 82-97 s at 2-5 players (46-51 s before the second pass), still under the 100-150 s the brief
+  asks at 2-4 players; x1.5 pace 119-139 s. Under `coopLevels.test.ts`'s 150 s cap.
+- The staircase is the old level's (the only switch beat left); the airlock and the trap question are
+  gone.
 - A friend arriving alone on the minuterie and stepping on the spring dies at the first try of most
   teams (the sign says « Ruben pèse 2 »).
-- Not probed: random play, wall bobs beyond the idle probe, the tallest towers in the bay (it is reached
+- Not probed: random play, wall bobs beyond the idle probes, the tallest towers in the bay (it is reached
   only through the minuterie and its only exit is the saw's mouth).
