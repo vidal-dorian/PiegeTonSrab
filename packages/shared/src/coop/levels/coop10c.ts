@@ -85,9 +85,9 @@ export const coop10c: CoopLevelDef = {
     "#...###########################.....................rr....kkkkkk......llllll....................####", // 21
     "#...###########################........4567bbbbbbbb######################################mmT########", // 22
     "#...###########################......23............#################################################", // 23
-    "#....................................111111........#################################################", // 24
+    "#....................................IIIIII........#################################################", // 24
     "#..................................................#################################################", // 25
-    "###########################################........#################################################", // 26
+    "###############################ggggg#######........#################################################", // 26
     "###########################################........#################################################", // 27
     "###########################################........#################################################", // 28
     "####################################################################################################", // 29
@@ -117,9 +117,12 @@ export const coop10c: CoopLevelDef = {
     t: { kind: "plate", need: 1, link: "b2" },
     U: { kind: "terminal", prompt: "Ouvre la trappe", link: "trappe", set: "on", power: "a2&b2&!c2", keepOn: true, reply: "J'ai bien verrouillé la trappe. Vous êtes en sécurité." },
     L: { kind: "gate", link: "trappe" },
-    // 3. L'escalier (Les Partiels' staircase, the countdown): the only switch of the level.
+    // 3. Le compte à rebours: the first step I holds only while the minuterie g runs (Ruben, or two
+    // friends, and 4 s after); the switch s, hit from I by Ruben's head on a countdown, brings the
+    // second step and the bridge (group B). The level's only switch.
     s: { kind: "switch" },
-    "1": { kind: "shelf", group: "A" },
+    g: { kind: "plate", need: 2, timer: 4, link: "rebours" },
+    I: { kind: "gate", link: "rebours", inverted: true },
     "2": { kind: "shelf", group: "B", spareHeads: true },
     "3": { kind: "shelf", group: "B", spareHeads: true },
     "4": { kind: "shelf", group: "B", spareHeads: true },

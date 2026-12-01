@@ -213,21 +213,27 @@ function downTo(x: number, feet: number): Goal {
   return { label: `down at ${x}`, step: (c) => w0.step(c), done: (c) => c.w.bodies[c.i]!.y + c.w.bodies[c.i]!.height >= feet && c.w.bodies[c.i]!.grounded };
 }
 
-// --- Beat 3: l'escalier -----------------------------------------------------------------------
+// --- Beat 3: le compte à rebours --------------------------------------------------------------
 /**
- * Floor 1: the corridor (floor top 26) from the shaft's foot to the approach (x 31-36), S1 (A, x
- * 37-42, top 24), the switch s over x 37, S2h (B, x 37-38, top 23), S2 (B, x 39-42, top 22), the
- * bridge (B, x 43-50, top 22).
+ * Floor 1: the corridor (floor top 26) from the shaft's foot to the approach (x 31-36), the minuterie
+ * g (x 31-35, need 2, 4 s), the first step S1 (I, x 37-42, top 24: solid only while g runs), the
+ * switch s over x 37, S2h (B, x 37-38, top 23), S2 (B, x 39-42, top 22), the bridge (B, x 43-50, top
+ * 22) over the pit (floor top 29).
  */
 const UNDER_S = 37.5;
 const CLIMB_FROM = 36.4;
+const ON_G = 34.6;
 /** Seat order on S1, left to right: Ruben under the switch, then his neighbour... F0 at the right. */
 const s1Spots = (n: number) => queue([...line(n)].reverse(), UNDER_S, -1.0).reverse() as Array<[Role, number]>;
 
-/** Down the shaft into the corridor, along it to the staircase, then up onto S1 one by one (Ruben last, under the switch). */
+/**
+ * Down the shaft into the corridor, along it to the staircase; Ruben onto the minuterie (S1 appears),
+ * the friends up onto S1 one by one; then Ruben off it (4 s) and up onto S1 under the switch.
+ */
 function toStaircase(n: number): Phase[] {
   const l = line(n);
-  const approach = queue(l, 35.6);
+  const fs = friends(n);
+  const approach = queue(l, 35.6).map(([r, x]): [Role, number] => [r, r === "R" ? Math.min(x, ON_G) : x]);
   const spots = s1Spots(n);
   const phases: Phase[] = [
     {
@@ -238,24 +244,30 @@ function toStaircase(n: number): Phase[] {
       timeout: 15,
     },
   ];
-  l.forEach((r, k) => {
-    const up: Array<[Role, number]> = spots.slice(0, k + 1).map(([q, x]) => [q, x - 1.0 * (n - 1 - k)]);
-    const behind: Phase["do"] = goTo(queue(l.slice(k + 1), CLIMB_FROM - 0.9));
+  fs.forEach((r, k) => {
+    const up: Array<[Role, number]> = spots.slice(0, k + 1).map(([q, x]) => [q, x - 1.0 * (n - 2 - k)]);
+    const behind = queue(fs.slice(k + 1), CLIMB_FROM - 0.9);
     phases.push({
-      name: `3. ${r} up onto S1`,
-      do: { ...behind, ...goTo(up.slice(0, k)), [r]: seq(walk(CLIMB_FROM, { ...never, tol: 0.15 }), jumpTo(UNDER_S, { rise: 0.15 }), walk(UNDER_S, { ...never, tol: 0.1 })) },
-      until: cond.all(cond.standsAbove(r, 24), allNear(up, 0.15)),
-      timeout: 6,
+      name: `3. ${r} up onto S1${k === 0 ? " (Ruben on the minuterie holds it)" : ""}`,
+      do: { ...goTo(behind), ...goTo(up.slice(0, k)), R: walk(ON_G, { ...never, tol: 0.3 }), [r]: seq(when((w) => !w.props.gates.find((g) => g.thing.char === "I")!.open, walk(CLIMB_FROM, { ...never, tol: 0.15 })), jumpTo(up[k]![1], { rise: 0.15 }), walk(up[k]![1], { ...never, tol: 0.1 })) },
+      until: cond.all(cond.standsAbove(r, 24), allNear(up, 0.15), cond.plateActive("g")),
+      timeout: 8,
     });
+  });
+  phases.push({
+    name: "3. Ruben off the minuterie (4 s) and up onto S1 under the switch",
+    do: { ...goTo(spots.slice(0, n - 1)), R: seq(walk(CLIMB_FROM, { ...never, tol: 0.15 }), jumpTo(UNDER_S, { rise: 0.15 }), walk(UNDER_S, { ...never, tol: 0.1 })) },
+    until: cond.all(cond.standsAbove("R", 24), allNear(spots, 0.15)),
+    timeout: 6,
   });
   return phases;
 }
 
-/** « 3, 2, 1, saute ! »: everyone on S1 jumps at once; Ruben's head (under the switch) hits it. */
+/** « 3, 2, 1… »: everyone on S1 jumps at once; Ruben's head (under the switch) hits it, S2 appears under them. */
 function countdown(): Phase[] {
   return [
     {
-      name: "3. the countdown: everyone jumps, Ruben's head hits the switch: S1 goes, S2 appears under them",
+      name: "3. the countdown, before the minuterie runs out: everyone jumps, Ruben's head hits the switch, S2 appears under them",
       do: { "*": () => hop() },
       until: cond.all((w) => w.props.active === "B", cond.allAbove(23)),
       timeout: 4,
@@ -649,6 +661,32 @@ export const shortcuts: Record<string, CoopSolution> = {
     return [...generale(n), ...r.slice(0, 3), { name: "back left: the friends between the terminal and d, Ruben past d", do: goTo(atTerminal, {}), until: allNear(atTerminal, 0.3), timeout: 15 }, { name: "ATTEMPT: F0 prompts « Ouvre la trappe »", do: { F0: use() }, until: linkOn("trappe"), timeout: 2 }];
   },
 
+  /** Le compte à rebours: the minuterie left to run out with everyone on S1: S1 goes from under them, and nobody reaches the switch from the floor. */
+  "the countdown after the minuterie ran out": (n) => [
+    ...preStaircase(n),
+    ...toStaircase(n),
+    { name: "everyone waits on S1 until the minuterie runs out", do: {}, until: (w) => w.props.gates.find((g) => g.thing.char === "I")!.open && w.bodies.every((b) => b.grounded && b.y + b.height > 25.9), timeout: 8 },
+    { name: "ATTEMPT: the countdown from the floor", do: { "*": () => hop() }, until: (w) => w.props.active === "B", timeout: 3 },
+  ],
+
+  /**
+   * Le compte à rebours without the minuterie: a tower on the floor under the switch (Ruben's
+   * neighbour on Ruben, the others ahead, nobody on the minuterie), its top hits the switch and jumps
+   * onto S2h, then hauls the others.
+   */
+  "a tower under the switch instead of the minuterie": (n) => {
+    const fs = friends(n);
+    const top = fs[fs.length - 1]!;
+    const ahead = queue(fs.slice(0, -1), 39.6 + (n - 3), 1.0);
+    return [
+      ...preStaircase(n),
+      toStaircase(n)[0]!,
+      { name: `Ruben under the switch, ${top} beside him, the others ahead (nobody on the minuterie)`, do: { ...goTo(ahead), R: walk(37.5, { ...never, tol: 0.1 }), [top]: walk(38.55, { ...never, tol: 0.15 }) }, until: allNear([...ahead, ["R", 37.5], [top, 38.55]], 0.2), timeout: 10 },
+      climb(top, "R", 1),
+      { name: `ATTEMPT: ${top} hits the switch from Ruben's head and climbs onto S2h, then everyone hauled up`, do: { [top]: seq(hop(), jumpTo(38.2, { rise: 0.2 }), walk(40.5, never)), ...Object.fromEntries(line(n).filter((r) => r !== top).map((r) => [r, trainTo(44, 23, 37.5)])) }, until: cond.allAbove(23), timeout: 10 },
+    ];
+  },
+
   /** Les pics: a friend prompts « Sors les pics »: Claude does it (they are out already), and F0 walks on over the first strip. */
   "a friend prompts « Sors les pics »": (n) => {
     const l = line(n);
@@ -766,6 +804,21 @@ export const shortcuts: Record<string, CoopSolution> = {
  * the booth while the others stand on the wifi plate (it needs every friend).
  */
 export const bigTeamShortcuts: Record<string, CoopSolution> = {
+  /** Le compte à rebours without the minuterie, from 4 players: a 3-tower on Ruben under the switch, its top hits it and climbs onto S2h, then hauls the others. */
+  "a 3-tower under the switch instead of the minuterie": (n) => {
+    const fs = friends(n);
+    const mid = fs[fs.length - 1]!;
+    const top = fs[fs.length - 2]!;
+    const ahead = queue(fs.slice(0, -2), 40.6 + (n - 4), 1.0);
+    return [
+      ...preStaircase(n),
+      toStaircase(n)[0]!,
+      { name: "Ruben under the switch, the two next beside him, the others ahead", do: { ...goTo(ahead), R: walk(37.5, { ...never, tol: 0.1 }), [mid]: walk(38.55, { ...never, tol: 0.15 }), [top]: walk(39.6, { ...never, tol: 0.15 }) }, until: allNear([...ahead, ["R", 37.5], [mid, 38.55], [top, 39.6]], 0.2), timeout: 10 },
+      climb(mid, "R", 1),
+      climb(top, mid, 1),
+      { name: `ATTEMPT: ${top} hits the switch from the 3-tower and climbs onto S2h, then everyone hauled up`, do: { [top]: seq(hop(), jumpTo(38.2, { rise: 0.2 }), walk(40.5, never)), ...Object.fromEntries(line(n).filter((r) => r !== top).map((r) => [r, trainTo(44, 23, 37.5)])) }, until: cond.allAbove(23), timeout: 12 },
+    ];
+  },
   "the Wi-Fi with a friend missing": (n) => {
     const fs = friends(n);
     const nb = fs[fs.length - 1]!;
