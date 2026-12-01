@@ -689,7 +689,10 @@ export class ThingViews {
   }
 
   private crateNeed(t: CoopThing): number {
-    return t.def.kind === "crate" ? resolveWeight(t.def.need, this.level.players) : 0;
+    if (t.def.kind !== "crate") return 0;
+    const need = resolveWeight(t.def.need, this.level.players);
+    // Heavier than the whole team pushing (friends 1, Ruben 2): drawn with a padlock, not a number.
+    return need > this.level.players + 1 ? -1 : need;
   }
 
   private createImages(): void {
@@ -1125,6 +1128,17 @@ function sparkle(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number
   g.strokePoints(pts, true, true);
 }
 
+/** A small padlock centred on (cx, cy), about 2r tall: a crate no team can push. */
+function drawPadlock(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+  ctx.strokeStyle = INK_CSS;
+  ctx.fillStyle = INK_CSS;
+  ctx.lineWidth = Math.max(1.5, r * 0.28);
+  ctx.beginPath();
+  ctx.arc(cx, cy - r * 0.15, r * 0.48, Math.PI, 0);
+  ctx.stroke();
+  ctx.fillRect(cx - r * 0.72, cy - r * 0.15, r * 1.44, r * 1.05);
+}
+
 function drawCrate(ctx: CanvasRenderingContext2D, t: CoopThing, need: number): void {
   const W = t.w * C;
   const H = t.h * C;
@@ -1137,7 +1151,8 @@ function drawCrate(ctx: CanvasRenderingContext2D, t: CoopThing, need: number): v
     ctx.lineWidth = 2;
     ctx.strokeStyle = INK_CSS;
     ctx.stroke();
-    text(ctx, String(need), cx, cy + 1, titleFont(size), INK_CSS);
+    if (need < 0) drawPadlock(ctx, cx, cy, r * 0.9);
+    else text(ctx, String(need), cx, cy + 1, titleFont(size), INK_CSS);
   };
   if (t.w === 1 && t.h === 1) {
     // A cardboard box: flaps, a strip of tape, the number.
@@ -1152,7 +1167,8 @@ function drawCrate(ctx: CanvasRenderingContext2D, t: CoopThing, need: number): v
     ctx.moveTo(W / 2, 2.5);
     ctx.lineTo(W / 2, 13);
     ctx.stroke();
-    text(ctx, String(need), W / 2, 26, titleFont(19), INK_CSS);
+    if (need < 0) drawPadlock(ctx, W / 2, 24, 8);
+    else text(ctx, String(need), W / 2, 26, titleFont(19), INK_CSS);
   } else if (t.w === 1 && t.h === 2) {
     // A PC tower: two drive bays, the power button, vents.
     panel(ctx, 2, 1, W - 4, H - 2, 5);
