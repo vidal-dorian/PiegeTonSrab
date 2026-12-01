@@ -5,11 +5,18 @@
  * - L'accueil: every arrival on a light switch flips it; the stacks' shelves exist only in the
  *   dark; the hall's wall is 7 high, and even a five-high tower placed by hand at the chimney (a
  *   fifth can't be climbed on from the floor) stays under the corridor.
+ * - Le portillon: after one click per body the counted bridge is missing at every team size (its
+ *   light depends on the team's parity), and one more click brings it; a 4- or 5-high tower in its
+ *   pit stays under the far floor.
+ * - La borne lourde: a friend alone does not click it, Ruben does, two friends at once do.
  * - Les rayonnages: the reading room's mouth (A shelf o + grille m on "!rayons|porte") is open only
  *   in B with the light on, or in B with someone on the mat.
+ * - Les néons: the grille is open only with the first counter on and the second off.
  * - Les archives: the door opens only with both badges held and the light on; badge a (from 3
  *   players) is out of one rope link's reach from badge b.
  * - La réserve: a run and jump from the first floor across the missing middle floor ends in the pit.
+ * - L'issue de secours: the strip is out unless its light switch is on; a second arrival on the
+ *   switch puts it out on whoever stands on it.
  * - Le portique: the strips come out together; a run through them while out, or a hop over one,
  *   kills.
  */
@@ -112,7 +119,7 @@ describe("coop07 La BU: les rayonnages", () => {
       stand(w, 1, 11, 24);
       setGroup(w, g);
       setLight(w, "j", dark);
-      if (mat) stand(w, 1, 69.45, 11);
+      if (mat) stand(w, 1, 90.45, 11);
       run(w, 3);
       const shelfO = (w.props as unknown as Props).shelves.find((s) => s.thing.char === "o")!;
       expect(gateOpen(w, "m") && !shelfO.solid, `${g} dark=${dark} mat=${mat}`).toBe(open);
@@ -123,34 +130,34 @@ describe("coop07 La BU: les rayonnages", () => {
 describe("coop07 La BU: les archives", () => {
   it("the door opens with both badges and the light on, not otherwise", () => {
     const w = world(3);
-    stand(w, 0, 51.5, 11);
-    stand(w, 1, 45, 11);
-    stand(w, 2, 58.3, 9);
+    stand(w, 0, 72.5, 11);
+    stand(w, 1, 66, 11);
+    stand(w, 2, 79.3, 9);
     run(w, 5);
     expect(gateOpen(w, "g")).toBe(true);
     setLight(w, "N", true);
     run(w, 3);
     expect(gateOpen(w, "g")).toBe(false);
     setLight(w, "N", false);
-    stand(w, 0, 47, 11);
+    stand(w, 0, 68, 11);
     run(w, sec(0.3));
     expect(gateOpen(w, "g")).toBe(false);
   });
 
   it("from 3 players badge a is more than a rope link from badge b, along the straightest path", () => {
-    // Ruben's centre on b, out through the pocket's mouth round its floor's corner (57, 9), to a's holder.
-    const path = Math.hypot(58.3 - 57, 8.55 - 9) + Math.hypot(57 - 51.5, 9 - 10.55);
+    // Ruben's centre on b, out through the pocket's mouth round its floor's corner (78, 9), to a's holder.
+    const path = Math.hypot(79.3 - 78, 8.55 - 9) + Math.hypot(78 - 72.5, 9 - 10.55);
     expect(path).toBeGreaterThan(5.4 + 1.5);
   });
 });
 
 describe("coop07 La BU: la réserve and le portique", () => {
   it("a run and jump from the first floor across the missing middle floor ends in the pit", () => {
-    for (const jx of [38.6, 38.4]) {
+    for (const jx of [45.6, 45.4]) {
       const w = world(2);
       setGroup(w, "A");
-      stand(w, 0, 41, 11);
-      stand(w, 1, 42.2, 11);
+      stand(w, 0, 48, 11);
+      stand(w, 1, 49.2, 11);
       let jumped = -1;
       const died = run(w, sec(3), (s) => {
         const b = w.bodies[0]!;
@@ -164,14 +171,16 @@ describe("coop07 La BU: la réserve and le portique", () => {
     }
   });
 
-  it("the three strips come out together, half of every 2.4 s", () => {
+  it("the three strips come out together, half of every 3 s", () => {
     const w = world(2);
     const p = w.props;
-    const out = (t: number) => p.spikes.map((s) => p.spikesOut(s, sec(t)));
+    const clock = p.spikes.filter((s) => s.def.period !== undefined);
+    const out = (t: number) => clock.map((s) => p.spikesOut(s, sec(t)));
+    expect(clock.length).toBe(3);
     expect(out(0.1)).toEqual([true, true, true]);
-    expect(out(1.1)).toEqual([true, true, true]);
-    expect(out(1.3)).toEqual([false, false, false]);
-    expect(out(2.3)).toEqual([false, false, false]);
+    expect(out(1.4)).toEqual([true, true, true]);
+    expect(out(1.6)).toEqual([false, false, false]);
+    expect(out(2.9)).toEqual([false, false, false]);
   });
 
   it("a run, or a hop, over a strip while it is out kills", () => {
@@ -190,5 +199,103 @@ describe("coop07 La BU: la réserve and le portique", () => {
       });
       expect(died, `jump at ${jumpAt}`).toBe(true);
     }
+  });
+});
+
+describe("coop07 La BU: the counters", () => {
+  it("le portillon: after one click per body the bridge is missing at every size, one more brings it", () => {
+    for (const n of [2, 3, 4, 5]) {
+      const w = world(n);
+      setLight(w, "u", n % 2 === 1);
+      run(w, 3);
+      const bridge = w.props.gates.find((g) => g.thing.char === "G" || g.thing.char === "H")!;
+      expect(bridge.open, `${n} players after ${n} clicks`).toBe(true);
+      setLight(w, "u", n % 2 === 0);
+      run(w, 3);
+      expect(bridge.open, `${n} players after one more click`).toBe(false);
+    }
+  });
+
+  it("le portillon: a 4- or 5-high tower in the pit never gets its top onto the far floor", () => {
+    for (const n of [4, 5]) {
+      for (const bx of [35.5, 37.5, 38.4]) {
+        for (const rise of [0, 16]) {
+          const w = world(n);
+          if (n % 2 === 1) setLight(w, "u", true);
+          const order = [n - 1, ...Array.from({ length: n - 1 }, (_, k) => n - 2 - k)];
+          order.forEach((i, h) => w.placeBody(i, bx - 0.4 + 0.7 * h, 24 - H * (h + 1) - 0.001 * h));
+          run(w, 60);
+          let best = 99;
+          run(w, 200, (s) => {
+            const t = w.bodies[0]!;
+            if (t.cx > 39.05 && t.grounded) best = Math.min(best, t.y + H);
+            const b = s === 0 ? BIT_JUMP | BIT_JUMP_PRESS : s < 50 ? BIT_JUMP : 0;
+            const bits = Array(n).fill(0);
+            bits[0] = b | (s >= rise ? BIT_RIGHT : 0);
+            return bits;
+          });
+          expect(best, `${n}-tower at ${bx}`).toBeGreaterThan(17.05);
+        }
+      }
+    }
+  });
+
+  it("la borne lourde: a friend alone does not click it; two friends at once do; Ruben does", () => {
+    // Chain F0-F1-R, all within the rope's reach: R and F1 left of the switch (x 42-43).
+    const w = world(3);
+    stand(w, 2, 38.4, 17);
+    stand(w, 1, 39.6, 17);
+    stand(w, 0, 40.6, 17);
+    run(w, 5);
+    expect(lit(w, "L")).toBe(false);
+    stand(w, 0, 42.6, 17);
+    run(w, sec(0.5));
+    expect(lit(w, "L"), "a friend alone").toBe(false);
+    stand(w, 1, 43.5, 17);
+    run(w, sec(0.5));
+    expect(lit(w, "L"), "two friends at once").toBe(true);
+    expect(gateOpen(w, "O")).toBe(false);
+    stand(w, 0, 45.6, 17);
+    stand(w, 1, 44.6, 17);
+    run(w, sec(0.5));
+    stand(w, 2, 42.8, 17);
+    run(w, sec(0.5));
+    expect(lit(w, "L"), "Ruben").toBe(false);
+    expect(gateOpen(w, "O")).toBe(true);
+  });
+
+  it("les néons: the grille opens only with the first counter on and the second off", () => {
+    for (const [r, s2, open] of [
+      [false, false, false],
+      [true, true, false],
+      [false, true, false],
+      [true, false, true],
+    ] as Array<[boolean, boolean, boolean]>) {
+      const w = world(2);
+      stand(w, 0, 62, 11);
+      stand(w, 1, 63, 11);
+      setLight(w, "r", r);
+      setLight(w, "s", s2);
+      run(w, 3);
+      expect(gateOpen(w, "J"), `r=${r} s=${s2}`).toBe(open);
+    }
+  });
+
+  it("l'issue de secours: the strip is out unless its switch is on; a second arrival kills the one on it", () => {
+    const w = world(2);
+    stand(w, 0, 28, 11);
+    stand(w, 1, 30.4, 11);
+    run(w, 3);
+    const strip = w.props.spikes.find((x) => x.thing.char === "E")!;
+    expect(w.props.spikesOut(strip, w.levelTick)).toBe(true);
+    stand(w, 1, 31.3, 11);
+    run(w, sec(0.4));
+    expect(w.props.spikesOut(strip, w.levelTick)).toBe(false);
+    stand(w, 0, 26.6, 11);
+    expect(run(w, sec(0.4))).toBe(false);
+    stand(w, 1, 30.4, 11);
+    run(w, sec(0.4));
+    stand(w, 1, 31.3, 11);
+    expect(run(w, sec(0.5))).toBe(true);
   });
 });

@@ -7,92 +7,104 @@ Files: `packages/shared/src/coop/levels/coop07.ts` (the level),
 `packages/client/src/coop/coop07Redesign.test.ts` (the numbers below).
 Check: `npx tsx packages/shared/scripts/check-coop-level.ts coop07`.
 
-Redesign of 2026-11-30 (second half of the campaign, difficulty 7/10). The old design (one switch
-state, timed « 3, 2, 1, saute ! » hits, 13 s at 2 players) is frozen in `levels/legacy/` for its
-old tests.
+Redesign of 2026-11-30, second pass 2026-12-01 (second half of the campaign, difficulty 7/10). The
+old design (one switch state, timed « 3, 2, 1, saute ! » hits, 13 s at 2 players) is frozen in
+`levels/legacy/` for its old tests.
 
 ## Idea
 
-« Silence, on éteint. » The library's light switches are toggle plates: every arrival flips them
-and they stay so. Each light shows some shelves and hides others (a gate on `!light` is a shelf of
-the stacks that is there only in the dark), and the switch block still swaps the A and B shelves.
-The team must reason about states: which light is on, which group is active, and who stands on
-what when it changes. Then the archive door wants two badges at once, read two rope links apart,
-with the light on; the réserve turns the staircase's logic into a deadly crossing, and the exit's
-anti-theft gate pulses (clock spikes) for a team tied by the rope.
+« Silence, on éteint. » The library's light switches are toggle plates: every new arrival flips
+them and they stay so. Each light shows some shelves and hides others (a gate on `!light` is a
+shelf of the stacks that is there only in the dark), and the switch block still swaps the A and B
+shelves. The team must reason about states (which light is on, which group is active, who stands
+on what when it changes) and must **count**: how many times has a switch been clicked, by whom.
+Then the archive door wants two badges at once, read two rope links apart, with the light on; the
+réserve turns the staircase's logic into a deadly crossing, the emergency strip turns the counting
+deadly, and the exit's anti-theft gate pulses (clock spikes) for a team tied by the rope.
 
 Introduced: toggle plates, link expressions (`!a` for the dark shelves, `a|b` for the reading
-room's grille, `a&b&!c` for the archive door), a team split by the rope's length. Combined: the
-switch block's A/B shelves (the BU's staircase), clock spikes.
+room's grille, `a&b&!c` for the archive door, `a&!b` for the néons' grille), a team split by the
+rope's length, counting clicks (parity). Combined: the switch block's A/B shelves (the BU's
+staircase), Ruben's weight 2 (the heavy switch), clock spikes.
+
+A note on counting: a switch flips when weight arrives on it after it was free (with 0.15 s of
+smoothing). Bodies crossing one after the other each click it; a file tight enough to keep it
+pressed the whole time clicks it once. Both are fair ways to set a count, and the level never
+needs more than one extra click.
 
 ## Map
 
-77 x 26. Rows are y (top 0), x left to right; "top 17" means feet at y 17. Team-size cells are drawn as
-in the file: `Z` is badge b (`b`, need 2, from 3 players; `B`, need 1, at 2); `V` `U` are badge a
-and the archive's light switch `N` from 3 players (floor at 2); `Y` `X` are badge `A` and the light
-switch `n` at 2 players, under the pocket (floor from 3).
+98 x 26. Rows are y (top 0), x left to right; "top 17" means feet at y 17. Team-size cells are drawn
+as in the file: `W` is the portillon's bridge (gate `G` on `!compte` for 2 and 4 players, `H` on
+`compte` for 3 and 5); `Z` is badge b (`b`, need 2, from 3 players; `B`, need 1, at 2); `V` `U` are
+badge a and the archive's light switch `N` from 3 players (floor at 2); `Y` `X` are badge `A` and the
+light switch `n` at 2 players, under the pocket (floor from 3).
 
 ```
-     00000000001111111111222222222233333333334444444444555555555566666666667777777
-     01234567890123456789012345678901234567890123456789012345678901234567890123456
-  0  #############################################################################
-  1  #############################################################################
-  2  #############################################################################
-  3  #############################################################################
-  4  #############################################################################
-  5  #############################################################################
-  6  ################################################.........##############.....#
-  7  ################################################.........M..g.#########.....#
-  8  ####################.....................................M..gK#......##.....#
-  9  ##D...............................f..........k...........#ZZ#c#.h....om.....#
- 10  ##D...RR....QQ....PP.................................................om.....#
- 11  ##########################xxxxxxzzzzzzvvvvvv##t####VVUU##YYXX########p#.33..#
- 12  ##########################..................######################...w......#
- 13  ##########################~~~~~~~~~~~~~~~~~~######################.....22...#
- 14  ######################################################################j.....#
- 15  ##############..........................................................111.#
- 16  ##############..............................................................#
- 17  #................#######################################################....#
- 18  #...............l############################################################
- 19  #................############################################################
- 20  #.............ee.############################################################
- 21  #................############################################################
- 22  #...........dd...############################################################
- 23  #S...............############################################################
- 24  #######ii####################################################################
- 25  #############################################################################
+     00000000001111111111222222222233333333334444444444555555555566666666667777777777888888888899999999
+     01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567
+  0  ##################################################################################################
+  1  ##################################################################################################
+  2  ##################################################################################################
+  3  ##################################################################################################
+  4  ##################################################################################################
+  5  ##################################################################################################
+  6  #####################################################################.........##############.....#
+  7  #####################################################################.........M..g.#########.....#
+  8  ####################......................................J...................M..gK#......##.....#
+  9  ##D......................................f..........k.....J...................#ZZ#c#.h....om.....#
+ 10  ##D...RR....QQ....PP.....EE...............................J...............................om.....#
+ 11  ###############################q#xxxxxxzzzzzzvvvvvv##t############sr####VVUU##YYXX########p#.33..#
+ 12  #################################..................####################################...w......#
+ 13  #################################~~~~~~~~~~~~~~~~~~####################################.....22...#
+ 14  ###########################################################################################j.....#
+ 15  ##############.................##########.......O............................................111.#
+ 16  ##############..................................O................................................#
+ 17  #................#######u######WWWWWWWW###LL#################################################....#
+ 18  #...............l##############........###########################################################
+ 19  #................###############.......###########################################################
+ 20  #.............ee.###############.......###########################################################
+ 21  #................################......###########################################################
+ 22  #...........dd...################......###########################################################
+ 23  #S...............#################.....###########################################################
+ 24  #######ii#########################################################################################
+ 25  ##################################################################################################
 ```
 
 | Char | Thing | Where | Settings |
 |---|---|---|---|
 | `i` | plate, the hall's light switch | x 7-8, top 24 | toggle, link `accueil` |
 | `d` `e` `l` | gates, the stacks' shelves | x 12-13 top 22, x 14-15 top 20, x 16 top 18 | link `!accueil` (only in the dark) |
-| — | the hall's wall | x 17, from the hall's floor (top 24) to the corridor (top 17): 7 high | |
-| `1` | shelf L1 | x 72-74, top 15 | group A |
-| `2` | gate L2 | x 71-72, top 13 | link `!rayons` (only in the alcove's dark) |
-| `3` | shelf L3 | x 72-73, top 11 | group B |
-| — | alcove | x 66-70, floor top 14, 2 high, under the reading room | |
-| `j` | plate, the alcove's light switch | x 70 (the alcove's front), top 14 | toggle, link `rayons` |
-| `w` | switch block | x 69, row 12 (0.1 over a head in the alcove) | |
-| `o` `m` | the reading room's mouth: shelf and grille | x 69 and x 70, rows 9-10 | `o` group A; `m` link `!rayons\|porte` |
-| `p` | plate, the mat | x 69, the mouth's floor | link `porte` |
-| `h` | switch block | x 64, row 9, the reading room's | |
-| `M` | gate, the pocket's mouth | x 57, rows 7-8 | link `archives` (open in the dark) |
-| `b` / `B` | plate, badge b | x 58-59, top 9 (in the pocket) | need 2 from 3 players; `B` need 1 at 2 |
-| `g` | gate, the archive door | x 60, rows 7-8 | link `a&b&!archives` |
-| `K`, `c` | the key, its alcove's floor | x 61 | `c`: plate need 1, link `b` |
-| `a` | plate, badge a | x 51-52, top 11 (3+); x 57-58 under the pocket (2) | link `a` |
-| `N` | plate, the archive's light switch | x 53-54 (3+); x 59-60 under the pocket (2) | toggle, link `archives` |
-| — | tunnel | x 56-63, row 10 (1 high) under the pocket | |
-| `t` | plate, the réserve's light switch | x 46, top 11 (the right bank) | toggle, link `reserve` |
-| `k` `f` | switch blocks | x 45 row 9 (over the bank), x 34 row 9 (over the middle floor) | |
-| `v` `z` `x` | the réserve's floors | x 38-43, x 32-37, x 26-31, top 11 | `v` A, `z` link `!reserve`, `x` B |
-| `~` | deadly pit | x 26-43, row 13 (2 under the floors) | |
-| `P` `Q` `R` | spikes, the portique's strips | x 18-19, x 12-13, x 6-7, row 10 | period 2.4, duty 0.5, phase 0 (together) |
+| `u` | plate, the portillon's counter | x 24, top 17 (corridor) | toggle, link `compte` |
+| `W` | gate, the counted bridge | x 31-38, row 17, over a 6-deep catch pit | `G` link `!compte` (2, 4 players), `H` link `compte` (3, 5) |
+| — | the pit's steps; the crawl | steps x 33 top 23, x 32 top 21, x 31 top 19; ceiling row 15 over x 31-40 | |
+| `L` | plate, the heavy switch | x 42-43, top 17 | need 2, toggle, link `lourd` |
+| `O` | gate | x 48, rows 15-16 | link `!lourd` |
+| `1` | shelf L1 | x 93-95, top 15 | group A |
+| `2` | gate L2 | x 92-93, top 13 | link `!rayons` |
+| `3` | shelf L3 | x 93-94, top 11 | group B |
+| — | alcove | x 87-91, floor top 14, 2 high | |
+| `j` | plate, the alcove's light switch | x 91, top 14 | toggle, link `rayons` |
+| `w` | switch block | x 90, row 12 | |
+| `o` `m` | the reading room's mouth | x 90 and x 91, rows 9-10 | `o` group A; `m` link `!rayons\|porte` |
+| `p` | plate, the mat | x 90, the mouth's floor | link `porte` |
+| `h` | switch block, the reading room's | x 85, row 9 | |
+| `M` | gate, the pocket's mouth | x 78, rows 7-8 | link `archives` |
+| `b` / `B` | plate, badge b | x 79-80, top 9 | need 2 from 3 players; need 1 at 2 |
+| `g` | gate, the archive door | x 81, rows 7-8 | link `a&b&!archives` |
+| `K`, `c` | the key, its alcove's floor | x 82 | `c`: plate need 1, link `b` |
+| `a` | plate, badge a | x 72-73 (3+); x 78-79 under the pocket (2) | link `a` |
+| `N` | plate, the archive's light switch | x 74-75 (3+); x 80-81 under the pocket (2) | toggle, link `archives` |
+| `r` `s` | plates, the néons' counters | x 67 and x 66, top 11 | toggles, links `neon1`, `neon2` |
+| `J` | gate, the néons' grille | x 58, rows 8-10 | link `neon1&!neon2` |
+| `t` | plate, the réserve's light switch | x 53, top 11 | toggle, link `reserve` |
+| `k` `f` | switch blocks | x 52 row 9 (over the bank), x 41 row 9 (over the middle floor) | |
+| `v` `z` `x` | the réserve's floors | x 45-50, x 39-44, x 33-38, top 11 | `v` A, `z` link `!reserve`, `x` B |
+| `~` | deadly pit | x 33-50, row 13 | |
+| `q` | plate, the emergency light's switch | x 31, top 11 | toggle, link `secours` |
+| `E` | spikes, the emergency strip | x 25-26, row 10 | link `secours` (out unless it is on) |
+| `P` `Q` `R` | spikes, the portique's strips | x 18-19, x 12-13, x 6-7, row 10 | period 3, duty 0.5, phase 0 (together) |
 | `D` | door | x 2, rows 9-10 | |
-
-The réserve and the portique are 3 and 2 cells high (ceilings at rows 7 and 8): no tower jumps
-there, and no jump crosses a 6-wide gap (réserve) or a 2-wide strip (portique) in them.
 
 ## Beats and the exact solution (bots)
 
@@ -102,185 +114,192 @@ players in brackets.
 ### 1. L'accueil (x 1-16, no death) [5 s]
 
 The team spawns in a hall under a 7-high wall. « Silence, on éteint. »: the light switch `i` lights
-out the hall and three shelves of the stacks appear up the wall (`d`, `e`, `l`, gates on
-`!accueil`). Everyone walks over the switch on the way in: whether the hall ends dark depends on
-how many separate arrivals it got, so the first lesson is the toggle's: « each one who steps on it
-clicks it ». If the lights are on, someone steps back onto it. Then the team climbs the shelves as
-a queue, Ruben first: one shelf at a time, nobody moving on while the one behind him would be out
-of the rope's reach (the bots' `queueClimb`).
+out the hall and three shelves of the stacks appear up the wall. Everyone walks over the switch on
+the way in, so whether the hall ends dark depends on how many separate arrivals it got: the first
+glimpse of counting. If the lights are on, someone steps back onto it. The team climbs as a queue,
+Ruben first, nobody moving on while the one behind him would be out of the rope's reach.
 
-- The tallest buildable tower is four (a fifth can't jump onto a 3.6-high head from the floor):
-  at 5 players its top reaches feet 18.3, short of the corridor (top 17). Even a five-high tower
-  placed by hand at the chimney gets its top's feet to 19 at best (test).
-- A light switched back on under a climber drops him 2 to 6 cells onto the hall's floor: no death.
+- The tallest buildable tower is four (a fifth can't jump onto a 3.6-high head from the floor);
+  even a five-high tower placed by hand at the chimney stays under the corridor (test).
 
-### 2. Les rayonnages (x 66-75, no death) [8 s, walk included 15 s]
+### 2. Le portillon and la borne lourde (the corridor, x 24-48, no death) [5 s + 4 s]
 
-The BU's staircase, now a state puzzle. Ruben (at 2 players; from 3 everyone but F0, F1 at the
-alcove's front) goes rim's end, L1 (A, the start's group), into the alcove. F0 to L1, standing
-under where L2 will be.
+**Le portillon.** Everyone steps on the counter `u` on the way, one at a time; past the waiting
+room, the counted bridge spans a 6-deep catch pit. Its light depends on the team's parity (`!compte`
+for an even team, `compte` for an odd one), so after one click per body it is always missing. The
+"aha": « on est quatre, il a cliqué quatre fois ». One more click (the last one over steps back
+onto it), or one fewer (two cross as one tight file), and it is there.
+
+- Walking onto the missing bridge drops you into the pit; its steps on the near side lead back up
+  (recovery "into the portillon's pit"). A 1-high crawl over the pit and its steps stops any tower
+  built in it (4- and 5-high towers placed by hand at every base x, test).
+
+**La borne lourde.** A heavy switch `L` (need 2) and, past it, a gate on `!lourd`. Ruben, in front,
+clicks it on the way and the gate shuts; a friend alone weighs too little to click it, two friends
+together do. The bots: Ruben steps back onto it (open), then the friends cross one at a time without
+clicking. Ruben's weight, the old lesson, now counts clicks.
+
+### 3. Les rayonnages (x 87-96, no death) [8 s, walk included 15 s]
+
+The BU's staircase as a state puzzle. Ruben (at 2 players; from 3 everyone but F0, F1 at the
+alcove's front) goes rim's end, L1 (A), into the alcove. F0 to L1, under where L2 will be.
 
 1. The alcove's light off (Ruben walks onto `j`; from 3, F1 standing on it hops): L2 appears.
 2. F0 steps right and jumps onto L2. The switch block `w` (Ruben; from 4 players F2): B. L1 goes
    from under nobody, L3 appears.
-3. F0 jumps onto L3. The reading room's mouth is shut: the A shelf `o` is gone (B), but the grille
-   `m` opens only with the light on. The light on: L2 goes (F0 is on L3), the mouth opens, F0 hops
-   in and stands on the mat `p` in the mouth.
-4. The others, front first and Ruben last: each walks to the alcove's front (onto `j`: an arrival
-   flips it), switches the light off if it is on (a hop), climbs L2 and L3 and hops into the mouth,
-   open in the dark because the one on the mat holds it (`!rayons|porte`); the holder steps back
-   into the room and the newcomer takes the mat.
+3. F0 jumps onto L3. The mouth is shut: the A shelf `o` is gone, but the grille `m` opens only with
+   the light on. The light on: L2 goes (F0 is on L3), the mouth opens, F0 hops in onto the mat `p`.
+4. The others, front first and Ruben last: each walks to the alcove's front (onto `j`), switches
+   the light off if it is on, climbs L2 and L3 and hops into the mouth, open in the dark because
+   the one on the mat holds it (`!rayons|porte`); the holder steps back, the newcomer takes the mat.
 
-The "aha": the light that lets F0 in is the one that removes the shelf he climbed on, so it can
-only come back once he is on L3; and the switch block, the old BU's whole answer, first drops him.
-Order forced: light, switch, light.
+The "aha": the light that lets F0 in is the one that removes the shelf he climbed on, so it can only
+come back once he is on L3; and the switch block, the old BU's whole answer, first drops him.
 
-- The switch first (the old habit): L1 goes, F0 lands on the rim's end; the switch again (A) and
-  he climbs again (recovery "the switch block before the light").
-- From L2 the room is 2 up and 1 left, but the mouth is shut in the dark and in A (shortcut "a
-  jump from L2 into the reading room"); from L3 in the dark it is shut too while nobody is on the
-  mat (shortcut "into the room in the dark").
-- Climbing from the alcove instead of from L1 works the same way (B and the dark from the alcove,
-  then L2, L3, and the light from the alcove): it still needs someone left in the alcove for the
-  light, and the three changes. Accepted, it is the same puzzle.
-- Rope: the alcove's front is 4.0-4.3 from F0 on L1, L2 and L3; the alcove's switch block hangs at
-  x 69 and its light switch at x 70 so that the operator presses towards F0, never away (a step
-  away dragged F0 off L3 in testing).
+- The switch first: L1 goes, F0 lands on the rim's end; the switch again (A) and he climbs again
+  (recovery "the switch block before the light").
+- From L2 the mouth is shut in the dark and in A; from L3 in the dark it is shut while nobody is on
+  the mat (shortcuts).
+- Climbing from the alcove instead of from L1 needs the same three changes and someone left in the
+  alcove: accepted, it is the same puzzle.
 
-### 3. Les archives (x 48-62, no death) [8 s]
+### 4. Les archives (x 69-83, no death) [8 s]
 
-Two badges read at both ends, and the door `g` on `a&b&!archives`. Badge b (Ruben's weight, 2) is
-in the pocket, behind its mouth `M` that opens only in the dark; the key is behind the door, in
-the pocket. From 3 players badge a (x 51-52) is two rope links from badge b (along the rope's
-path out of the pocket's mouth and round its floor: 7.3, more than one link's 5.4), so the chain's
-order matters: the friend two links from Ruben holds badge a, Ruben's neighbour stands on the
-archive's light switch `N` between them and works it; at 4-5 players the others wait further left.
+The door `g` on `a&b&!archives`. Badge b (Ruben's weight) is in the pocket behind its mouth `M`, open
+only in the dark. From 3 players badge a is two rope links from b (7.3 along the rope's path, more
+than one link's 5.4): the friend two links from Ruben holds it, Ruben's neighbour stands on the
+light switch `N` between them and works it.
 
-1. Dark (`N`): the pocket's mouth opens. Ruben jumps in from the archive's floor onto badge b.
-2. Light (`N` again): the door opens (both badges, light on) and the mouth shuts on Ruben.
-3. Ruben steps into the door and takes the key (he touches it from the door's cell).
+1. Dark: the pocket's mouth opens, Ruben jumps in onto badge b.
+2. Light: the door opens (both badges, light on) and the mouth shuts on Ruben.
+3. Ruben steps into the door and takes the key.
 4. Dark: the mouth opens, Ruben drops out.
 
-The "aha": the door wants the light, the pocket wants the dark; switching the light back on locks
-Ruben in, which is the point. Each press flips a light the other half needs.
+The "aha": the door wants the light, the pocket the dark; switching the light back on locks Ruben
+in, which is the point. At 2 players F0 climbs in (badge `B`, need 1) and Ruben, under the pocket,
+works `n` and holds `A`. The key passes down the chain to F0 (« passe la clé »).
 
-At 2 players badge b needs 1: F0 climbs in, and Ruben, under the pocket in the tunnel, works the
-light switch `n` and holds badge `A` beside it (one link: a 2-player team can't be two links
-apart). The key passes down the chain to F0 before the réserve (communication: « passe la clé »).
+- The key's alcove floor `c` is a badge b of its own: walking on into it never shuts anybody in
+  (recovery "into the key's alcove"; without it the rope dragged the badge holder off badge a).
 
-- The key's alcove floor `c` is a badge b of its own: walking on into the alcove never shuts
-  anybody in behind the door (recovery "into the key's alcove"). Without it the rope dragged the
-  badge holder off badge a and the climber was shut in for good (found in testing).
-- Into the pocket with the light on: the mouth is shut (shortcut). The far badge from Ruben's
-  neighbour: the rope stops him short of it (shortcut).
+### 5. Les néons (x 58-68, no death) [4 s]
 
-### 4. La réserve (x 20-47, deadly) [7 s]
+Two counters crossed one after the other from the archives, `r` then `s`, and a grille `J` open
+only with `r` on and `s` off (`neon1&!neon2`). Crossing both, one click each, keeps them equal: an
+even team ends at (off, off) and needs one more click on `r` (out over `s` and back: `s` twice, `r`
+once); an odd team ends at (on, on) and needs one more on `s`. The "aha" is the count again, a step
+further: which switch, depending on how many we are. A wrong click is mended by the next ones
+(recovery "the néons' wrong counter"). The grille is only ever open while a body stands between the
+two counters, so the team is never split by it.
 
-Three floors over a deadly pit, right to left: `v` (A), `z` (in the dark of the réserve's light
-switch `t`), `x` (B). The team arrives in B (the staircase's last switch), on the right bank.
+### 6. La réserve (x 27-57, deadly) [5 s]
 
-1. The réserve's light off (`t`; Ruben at 2 players, the third one standing on it from 3): `z`.
-2. The switch block over the bank `k` (the second one): A, `v` appears (`x` goes).
-3. Everyone onto the middle floor `z` (6 wide: room for five).
-4. The switch block over it `f`: B. `v` goes from under nobody, `x` comes. Everyone across.
+Three floors over a deadly pit, right to left: `v` (A), `z` (in the dark of `t`), `x` (B). The team
+arrives in B: the light off (`t`), A (switch block `k`), everyone onto `z`, B (switch block `f` over
+it), across. Death: B with someone on `v`, or the light back on with someone on `z`. A run and jump
+across the missing middle floor, even with B hit in the air, falls into the pit (shortcut, test).
 
-The staircase's logic turned deadly: B with someone still on `v`, or the light back on with
-someone on `z`, drops him into the pit. Natural betrayals; « tout le monde sur le milieu ? ».
+### 7. L'issue de secours (x 25-32, deadly) [3 s]
 
-- A run and jump from `v` across the missing middle floor, even with B hit while the jumper is in
-  the air, falls into the pit: the gap is 6 wide and the room 3 high (shortcut "the réserve's gap
-  in one jump", test).
+A strip of spikes `E` out unless the light switch `q` before it is on. One click and only one: the
+others jump over `q` (or cross it in one tight file) and cross the strip; Ruben, last, steps on
+`q`, then off it (leaving changes nothing). A second arrival puts the strip out on whoever is on it
+(test). The counting lessons of beats 1, 2 and 5, now deadly. The bots: front first, each jumps
+over `q` into the room before the strip, Ruben steps on, everyone crosses.
 
-### 5. Le portique (x 2-25, deadly) [6 s]
+### 8. Le portique (x 2-24, deadly) [7 s]
 
-The anti-theft gate at the exit: three strips of spikes (`P`, `Q`, `R`) out together for the first
-half of every 2.4 s, with two islands (x 14-17 and x 8-11, three fit on each) between them. A
-strip can't be hopped over in the 2-high corridor, and two strips plus an island are longer than
-a rope link: the team crosses like a caterpillar, at most one stage per open window, two
-neighbours never more than one stage apart (`portique` in the solution plans each window among the
-moves the rope allows). F0, with the key, opens the door; each one goes in once the one behind him
-is past the last strip.
-
-- The deadly part is the rhythm and the rope: a front one running on drags the next onto a strip.
-- Running through without waiting kills (shortcut "the portique at a run", test).
+Three strips (`P`, `Q`, `R`) out together for the first half of every 3 s, two islands between
+them (three fit on each). A strip can't be hopped in the 2-high corridor, and two strips plus an
+island are longer than a rope link: the team crosses like a caterpillar, at most one stage per
+open window, neighbours never more than one stage apart. F0, with the key, opens the door.
 
 ## Variants by team size
 
 | | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|
-| Alcove | Ruben alone (presses `j`, hits `w`) | F1 front (on `j`), R | F1, F2 (hits `w`), R | F1, F2, F3, R |
-| First climber | F0 | F0 | F0 | F0 |
+| Portillon's bridge | `G` (`!compte`) | `H` (`compte`) | `G` | `H` |
+| Alcove | Ruben alone | F1 front, R | F1, F2 (hits `w`), R | F1, F2, F3, R |
 | Pocket (badge b) | F0 (`B`, need 1) | R | R | R |
 | Badge a / light `N` | R, under the pocket | F0 / F1 | F1 / F2 | F2 / F3 |
-| Bot time | 35.9 s | 40.7 s | 47.6 s | 52.6 s |
+| Néons' extra click | `r` | `s` | `r` | `s` |
+| Bot time | 47.6 s | 56.7 s | 65.3 s | 68.5 s |
 
 ## Shortcuts closed (`shortcuts`, each fails in its ATTEMPT phase at 2-5 players)
 
-- "a tower over the hall's wall, lights on": the tallest tower at the chimney, its top jumps.
-- "a jump from L2 into the reading room": full jumps and hops from L2 in the dark, A.
-- "into the room in the dark": F0 on L3, B, light still off, nobody on the mat.
+- "a tower over the hall's wall, lights on".
+- "the portillon's bridge without counting": one click each, then onto the bridge.
+- "the heavy switch's gate after one click".
+- "a jump from L2 into the reading room".
+- "into the room in the dark".
 - "into the pocket with the light on".
-- "the far badge from one link away": Ruben's neighbour heads for badge a with Ruben on b.
+- "the far badge from one link away".
+- "the néons' grille without counting".
 - "the réserve's gap in one jump" (with B hit mid-air).
 - "the portique at a run".
 
 ## Accepted
 
 - **A five-high tower at the staircase's rim end, 5 players only.** In B with the light on, a
-  five-high tower standing on the rim's end (top 17) gets its top into the reading room's mouth
-  (feet 10.4, the mouth's floor top 11), skipping the first climber's light-switch-light. It can't
-  be built from the floor (a fifth can't jump onto a 3.6-high head): two riders must board from the
-  alcove's front, after someone set B from the alcove and came back down. The four others still
-  climb the staircase the followers' way (the alcove's dark, L2, L3, the mat). Placed by hand it
-  works; closing it needs a different rim (the mouth is 6 over it and the rope forbids raising
-  it), so it is written up rather than closed.
-- Climbing from the alcove (beat 2): the same three changes, see above.
+  five-high tower on the rim's end (top 17) gets its top into the reading room's mouth (feet 10.4,
+  the mouth's floor top 11), skipping the first climber's light-switch-light. It can't be built
+  from the floor (a fifth can't jump onto a 3.6-high head): two riders must board from the alcove's
+  front after someone set B from the alcove and came back down; the four others still climb the
+  staircase the followers' way. Closing it needs a different rim (the mouth is 6 over it and the
+  rope forbids raising it).
+- **A tight file over a switch is one click** (see "A note on counting"): it can set a count or
+  cross the emergency switch safely. It is a way of counting, not round it.
+- Climbing from the alcove (beat 3): the same three changes.
 
 ## Deadly moments
 
-Two, both late: the réserve (B or the light at the wrong time, the pit) and the portique (the
-spikes, the rope dragging). The first three beats can't kill.
+Three, all after the archives: the réserve (B or the light at the wrong time, the pit), the
+emergency strip (a second click), the portique (the spikes, the rope dragging). The first five
+beats can't kill.
 
 ## Ruben's moment
 
-At 2 players Ruben works the staircase alone from the alcove (light, switch, light, then his own
-climb with the light off and F0 on the mat), then the archive's light switch and badge from the
-tunnel. From 3 players he is badge b (his weight, 2): locked in the pocket by his team's light
-until they switch it off again.
+The heavy switch (only his weight clicks it alone). At 2 players he works the staircase alone from
+the alcove, then the archive's light switch and badge from the tunnel. From 3 players he is badge
+b, locked in the pocket by his team's light until they switch it off again. He is first over the
+portillon's counter, last over the néons' and the one on the emergency switch.
 
 ## Communication moments
 
-« Éteins ! … Change ! … Rallume ! » between the alcove and the climber; « reste sur le tapis »;
-« rallume, je suis dedans ! » in the archives; « passe la clé »; « tout le monde sur le milieu ? »
-in the réserve; « go ! » at each window of the portique.
+« Combien on est ? » at the portillon; « Ruben, recule ! » at the heavy switch; « Éteins ! …
+Change ! … Rallume ! » on the staircase; « rallume, je suis dedans ! » in the archives; « passe la
+clé »; « tout le monde sur le milieu ? » in the réserve; « personne sur l'interrupteur ! » at the
+emergency strip; « go ! » at each window of the portique.
 
 ## Recoveries (`recoveries`, each finishes at 2-5 players)
 
-- "the switch block before the light": F0 drops from L1 onto the rim's end; the switch again (A),
-  and the climb goes on (38.3 / 43.2 / 50.0 / 52.6 s).
-- "into the key's alcove": the climber walks on past the key; its floor counts as badge b, he walks
-  back (38.3 / 40.8 / 47.6 / 52.6 s).
+- "into the portillon's pit": the front one walks onto the missing bridge; the rope holds him on the
+  pit's top step, the others give him slack and he jumps back out; the count is done again (50.6 /
+  56.7 / 65.3 / 71.5 s).
+- "the switch block before the light" (50.6 / 56.7 / 65.3 / 71.5 s).
+- "into the key's alcove" (50.6 / 56.7 / 65.3 / 68.5 s).
+- "the néons' wrong counter": the other counter first, then clicks until the grille opens (47.6 /
+  56.7 / 65.3 / 68.5 s; the portique's windows absorb the delay).
 
 ## Probes
 
-- Idle teams: the solution stopped after each of its phases (37 to 67 points at 2-5 players), then
+- Idle teams: the solution stopped after each of its phases (49 to 91 points at 2-5 players), then
   nobody touches anything for 30 s: no death, nothing still moving.
-- Towers: placed towers of 2-5 at every base x of the hall's chimney (none reaches the corridor
-  since the wall became 7 high; a placed 5-tower did with a 6-high wall). At the staircase's rim
-  end, see "Accepted". In the réserve and the portique the ceilings stop any tower jump.
-- Jumps: a run and jump over the réserve's missing middle floor (several take-off points) dies; a
-  hop over a portique strip while it is out dies at every take-off point tried.
-- Light switches: the bots' presses check the light's state and the plate's 0.15 s smoothing; a
-  friend standing on a toggle keeps it pressed, so a second press needs everyone off it (the hall's
-  and the archive's waiting spots are clear of them; the réserve's switch is one cell wide so only
-  one body stands on it).
+- Towers: hall chimney (none reaches the corridor). Portillon's pit: 4- and 5-high towers placed at
+  every base x of its floor and steps, leaning, steering at several times: none reaches the far
+  floor (a first version, 6 wide with a 2-high corridor over it, let a 5-tower on its lowest step
+  out; widened and given a crawl). The néons first had a 3-deep pit: even a 2-tower got out of it,
+  so it became a grille. Staircase rim end: see "Accepted".
+- Jumps: over the réserve's missing middle floor, over a portique strip while it is out: death at
+  every take-off point tried.
+- Light switches: the bots cross counters one at a time and wait for a switch to be free before a
+  new press; a friend left standing on a switch keeps it pressed (the waiting spots are clear of
+  them, the réserve's switch is one cell wide).
 
 ## Open issues
 
-- **Bot time at 2 players is 35.9 s, under the 70-100 s target.** Five beats, three of them puzzles
-  with an ordering to find, but each takes a perfect bot only seconds; reaching 70 s would need
-  another beat or two, not stretched corridors.
+- **Bot time at 2 players is 47.6 s, under the 60-70 s asked** (it was 35.9 s). Three new beats
+  (the portillon, the heavy switch, the néons) and the emergency strip added about 12 s of perfect
+  play; each is a few presses for a bot that already knows the count. The map is at 98 of the 100
+  allowed columns; another beat would have to go up (more rows).
 - The 5-player tower at the staircase's rim end (above).
-- The parity of the light switches walked over on the way in (hall, archives, réserve) depends on
-  how close the bodies follow each other; the bots normalise each light before using it, and a
-  human team simply sees the shelves blink.
