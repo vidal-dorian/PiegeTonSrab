@@ -13,7 +13,7 @@ import type { CoopWorld } from "../world";
 const body = (w: CoopWorld, r: Role) => w.bodies[roleIndex(r, w.bodies.length)]!;
 const never = { jump: "never" as const };
 const moverOf = (w: CoopWorld, ch: string) => w.props.movers.find((m) => m.thing.char === ch)!;
-/** Whether a plate of this link is active (the micro-ondes' plate has a variant by team size). */
+/** Whether a plate of this link is active (the trolley's plates have variants by team size). */
 const plateOn = (link: string) => (w: CoopWorld) => w.props.plates.some((p) => p.thing.def.kind === "plate" && p.thing.def.link === link && p.active);
 const feet = (w: CoopWorld, r: Role) => body(w, r).y + body(w, r).height;
 /** Whether body i stands on the ground (terrain or a thing), not on someone's head. */
@@ -34,21 +34,23 @@ const LIFT = 30.5;
 const UP = 13;
 /** Where the haul line of beat 2 ends (Ruben, the front): just short of the dispenser (x 42). */
 const HAUL = 40.3;
-/** Beat 3: the dispenser (spring) at x 42 under the slicer (x 42, row 5), the key at (42, 7); the ledge (top 7) from x 44. */
+/** Beat 3: the springs x 42-44 (the slicer over x 40-42, row 5), the shelf x 40 (top 9); the ledge (top 7) from x 45, behind its gate. */
 const SPRING = 42.5;
+/** The key on the shelf beside the springs (x 40, row 8): only a held throw steered left reaches it. */
+const KEYX = 40.5;
 const LEDGE = 7;
 const LEDGE_FRONT = 51.6;
 /** Beat 4: the micro-ondes' well at x 53 (plate at its bottom, top 10); the timed floor x 55-61; far floor x 62-66. */
 const WELL = 53.5;
 const FAR4 = 62;
-/** Beat 5: the lamp pit x 67-77 (lamps u, v, w), its lips x 66 and 78 (non-slip); the drop shaft x 83-84. */
+/** Beat 5: the lamp pit x 67-83 (five lamps x 69-81 over the slicers), its lips x 66 and 84 (non-slip); the drop shaft x 89-90. */
 const RIM0 = 66.55;
 const RIM1 = 84.6;
 const LAMPS = ["u", "v", "w", "s", "L"];
 /** The far floor's place in the lamp schedule (the lip is 0, the lamps 1 to 4). */
 const FAR = LAMPS.length + 1;
 const SHAFT = 89.5;
-/** Beat 6 (lower level, top 19, going left): the bell x 72-73, the tray in its notch at x 71 (top 20), the far rim x 52-60, the door at 54. */
+/** Beat 6 (lower level, top 19, going left): the bell x 74-75 (a shelf, top 17), the tray in its notch at x 71 (top 20), the far rim x 56-60; the door at x 33. */
 const LOW = 19;
 const BELL = 74.45;
 /** The bell's shelf top, and where the line before the tray starts (Ruben in front, the others to the right). */
@@ -159,9 +161,9 @@ function lazyBy(make: (w: CoopWorld) => Goal): Goal {
 // --- Beat 1: la file du self -----------------------------------------------------------------
 
 /**
- * The badge plate needs 2: Ruben (at 2 players: he holds it while his friend gets past him onto the
- * counter, then comes last), or two friends (from 3 players: F0 and F1, at the back, hold it while
- * the front ones walk out onto the counter). The presser comes last; the counter lasts 2.5 s after.
+ * The badge plate needs the team but one (W-1): Ruben alone at 2 players (he holds it while his
+ * friend gets past him onto the counter, then comes last); from 3 players Ruben with every friend but
+ * F0 on his head. The counter lasts 3 s after the plate is free.
  */
 function self(n: number): Phase[] {
   const phases: Phase[] = [];
@@ -172,7 +174,7 @@ function self(n: number): Phase[] {
     return phases;
   }
   // From 3 players the badge needs the team but one (W-1): Ruben on it, every friend but F0 climbs onto
-  // his head (a tower on the badge). The counter appears; Ruben walks the tower across (it stays 2.5 s
+  // his head (a tower on the badge). The counter appears; Ruben walks the tower across (it stays 3 s
   // after he leaves the plate), F0 right behind it.
   const order = front(n);
   phases.push({ name: "1. Ruben steps onto the badge plate", do: { R: offHeads(walk(PLATE1 - 0.1, { tol: 0.1 })), "*": (i) => offHeads(walk(PLATE1 - 1.2 - 0.9 * (n - 2 - i), { ...never, tol: 0.15 })) }, until: cond.all(at("R", PLATE1 - 0.1, 0.15), ...order.slice(1).map((r, k) => at(r, PLATE1 - 1.2 - 0.9 * k))), timeout: 10 });
@@ -248,26 +250,32 @@ function plonge(n: number): Phase[] {
   return phases;
 }
 
-// --- Beat 3: le distributeur de plateaux --------------------------------------------------------
+// --- Beat 3: la trancheuse (the springs, the shelf and the gate) ------------------------------------
 
 /**
- * Ruben onto the dispenser while his neighbour holds the rope right behind it: thrown up, held by
- * the rope under the slicer, he takes the key on the way; on the way down he steers off onto the
- * floor (else it throws him again).
+ * Ruben onto the dispenser while his neighbour holds the rope right behind it: thrown up (the rope
+ * holds him back below the slicer over x 40-42), he steers left over the shelf (x 40, top 9)
+ * and lands on it: the key, and the latch that opens the ledge's gate. Then he steps off its right
+ * side down to the floor (column 41, not a spring).
  */
 function keyThrow(): Goal {
   const run = walk(47, { tol: 0.2 });
+  const off = walk(41.55, { ...never, tol: 0.1 });
   let thrown = false;
   return {
-    label: "onto the dispenser, held by the rope: the key",
+    label: "onto the dispenser, steered left onto the shelf: the key and the gate",
     step(c) {
       const b = c.w.bodies[c.i]!;
+      const ft = b.y + b.height;
       if (b.vy < -18) thrown = true; // the spring's throw (23.5 cells/s; a jump starts at 15.4)
-      if (!thrown) return run.step(c); // over the notch onto the dispenser
-      if (b.vy < 0) return Math.abs(SPRING - b.cx) > 0.05 ? (SPRING > b.cx ? BIT_RIGHT : BIT_LEFT) : 0; // rising: straight up the chimney, under the key
-      return Math.abs(40.6 - b.cx) > 0.1 ? (40.6 > b.cx ? BIT_RIGHT : BIT_LEFT) : 0;
+      if (!thrown) return run.step(c);
+      if (b.grounded && ft < 9.1) return off.step(c); // on the shelf: step off to the right
+      if (ft > 12.5 && b.grounded) return 0; // back down on the floor
+      // In the air: keep clear of the shelf's side until above it, then over it.
+      const target = ft > 8.9 && b.vy < 0 ? 42.1 : ft > 9.05 && b.vy >= 0 && b.cx > 41.2 ? 41.55 : KEYX;
+      return Math.abs(target - b.cx) > 0.05 ? (target > b.cx ? BIT_RIGHT : BIT_LEFT) : 0;
     },
-    done: (c) => thrown && c.w.bodies[c.i]!.grounded && c.w.bodies[c.i]!.cx < 42,
+    done: (c) => thrown && c.w.bodies[c.i]!.grounded && c.w.bodies[c.i]!.y + c.w.bodies[c.i]!.height > 12.5,
   };
 }
 
@@ -288,12 +296,33 @@ function flyer(): Goal {
   };
 }
 
+/**
+ * A throw nobody holds, steered left for the shelf: straight away (into the slicer), or only once
+ * past the top (the slicer is over the shelf and the left spring: too late to reach the shelf).
+ */
+function freeShelf(late: boolean): Goal {
+  const run = walk(47, { tol: 0.2 });
+  let thrown = false;
+  return {
+    label: late ? "over the dispenser, steered left on the way down" : "over the dispenser, steered left at once",
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (b.vy < -18) thrown = true;
+      if (!thrown) return run.step(c);
+      if (b.grounded) return 0;
+      if (late && (b.vy < 0 || b.y < 5.97)) return b.cx < 43.4 ? BIT_RIGHT : 0; // clear of the slicer until below it
+      return BIT_LEFT;
+    },
+    done: (c) => thrown && c.w.bodies[c.i]!.grounded,
+  };
+}
+
 function distributeur(n: number): Phase[] {
   const order = front(n);
   const nb = order[1]!;
   const phases: Phase[] = [];
   phases.push({ name: `3. Ruben by the dispenser, ${nb} holds the rope behind him`, do: { R: walk(40.6, { ...never, tol: 0.1 }), [nb]: walk(39.7, { ...never, tol: 0.1 }) }, until: cond.all(at("R", 40.6, 0.15), at(nb, 39.7, 0.15)), timeout: 6 });
-  phases.push({ name: "3. Ruben onto the dispenser, held by the rope: the key, under the slicer", do: { R: keyThrow() }, until: (w) => cond.keyTaken(w) && at("R", 40.6, 0.3)(w), timeout: 8 });
+  phases.push({ name: "3. Ruben onto the dispenser, held by the rope, steered left onto the shelf: the key, and the ledge's gate opens", do: { R: keyThrow() }, until: (w) => cond.keyTaken(w) && cond.gateOpen("G")(w) && feet(w, "R") > 12.5 && body(w, "R").grounded, timeout: 8 });
   phases.push(line(order, HAUL, "3. back in a line before the dispenser"));
   phases.push({ name: "3. « tous ensemble ! »: everyone runs over the dispenser at once, onto the ledge", do: { "*": () => flyer() }, until: (w) => w.bodies.every((_, i) => onLedge(w, i) && Math.abs(w.bodies[i]!.vx) < 0.5), timeout: 15 });
   phases.push(line(order, LEDGE_FRONT, "3. on the ledge, Ruben in front", { gap: 1.0 }));
@@ -342,11 +371,12 @@ function queue(maxX: number): Goal {
 
 /**
  * A friend (Ruben's neighbour, light to haul) gets past Ruben and drops into the micro-ondes; the
- * floor over the slicers appears. Ruben hops over the well and walks on: he hauls the friend out
- * (the timer starts as his weight leaves the plate); the others hop over once he is out, one after
- * the other, and everyone is across before the floor goes.
+ * floor over the slicers appears. Its timer only starts once his weight leaves the plate, so from 3
+ * players the others first go out onto the floor ahead of him (his rope neighbours close to the
+ * well, the next ones further on). Then « tirez ! »: they walk on and haul him out, and everyone is
+ * across before the floor goes. At 2 players Ruben hops over the well and hauls him out.
  */
-function microOndes(n: number, who?: Role, name = "drops into the micro-ondes"): Phase[] {
+function microOndes(n: number, who?: Role, name = "drops into the micro-ondes", spread = n >= 3): Phase[] {
   const order = front(n);
   const presser = who ?? order[1]!;
   const others = order.filter((r) => r !== presser);
@@ -356,11 +386,39 @@ function microOndes(n: number, who?: Role, name = "drops into the micro-ondes"):
   const drop: Phase["do"] = { [presser]: walk(WELL, { drop: true, tol: 0.15 }) };
   others.forEach((r, k) => (drop[r] = when(inWell, walk(52.55 - 0.85 * k, { ...never, tol: 0.1 }))));
   phases.push({ name: `4. ${presser} ${name}`, do: drop, until: (w) => plateOn("micro")(w) && cond.near(presser, WELL, 0.3)(w), timeout: 10 });
+  const across = (w: CoopWorld) => w.bodies.every((b) => b.grounded && b.cx > FAR4 + 0.3 && b.y + b.height <= LEDGE + 0.01);
+  const tirez = `4. « tirez ! »: ${presser} hauled out, everyone across before the floor goes`;
+  if (spread && presser === "R") {
+    // (A shortcut.) Ruben's neighbour close to the well, the others as far on as the rope lets them.
+    const spots = [56.4, 55.5, 59.5, 62.8];
+    const out: Phase["do"] = {};
+    others.forEach((r, k) => (out[r] = overWell(walk(spots[k]!, { tol: 0.15 }))));
+    phases.push({ name: "4. Ruben on the plate (no countdown yet): the others out onto the floor", do: out, until: (w) => others.every((r, k) => at(r, spots[k]!, 0.25)(w)) && plateOn("micro")(w), timeout: 12 });
+    const go: Phase["do"] = { R: hauledOut(queue(RIM0)) };
+    others.forEach((r) => (go[r] = queue(RIM0)));
+    phases.push({ name: tirez, do: go, until: across, timeout: 10 });
+    return phases;
+  }
+  if (spread) {
+    // Ruben on the pillar beside the well, the next two on the floor (the presser's other neighbour
+    // furthest), the last one stays on the lip. Then Ruben and the presser get back in front, jumping
+    // over the others (the rope order the lamps need), and the last one hops over behind them.
+    const spots: Record<string, number> = { R: 54.5 };
+    if (order[2]) spots[order[2]] = 56.4;
+    if (order[3]) spots[order[3]] = 55.5;
+    if (order[4]) spots[order[4]] = 52.3;
+    const out: Phase["do"] = {};
+    others.forEach((r) => (out[r] = r === "R" ? seq(walk(55.4, { tol: 0.2 }), walk(spots.R!, { ...never, tol: 0.1 })) : spots[r]! > 54 ? overWell(walk(spots[r]!, { tol: 0.15 })) : walk(spots[r]!, { ...never, tol: 0.15 })));
+    phases.push({ name: `4. ${presser} on the plate (no countdown yet): the others out onto the floor`, do: out, until: (w) => others.every((r) => at(r, spots[r]!, 0.2)(w)) && plateOn("micro")(w), timeout: 12 });
+    const go: Phase["do"] = { R: walk(RIM0, { tol: 0.15 }), [presser]: hauledOut(walk(RIM0 - 0.9, { tol: 0.15 })) };
+    order.slice(2).forEach((r, k) => (go[r] = spots[r]! > 54 ? walk(RIM0 - 0.9 * (k + 2), { ...never, tol: 0.15 }) : when((w) => body(w, presser).cx > 56.2 && feet(w, presser) <= LEDGE + 0.01, overWell(walk(RIM0 - 0.9 * (k + 2), { ...never, tol: 0.15 })))));
+    phases.push({ name: tirez, do: go, until: across, timeout: 10 });
+    return phases;
+  }
   const go: Phase["do"] = { [presser]: hauledOut(queue(RIM0)) };
   const ahead = [presser, ...others.slice(1)];
   others.forEach((r, k) => (go[r] = k === 0 ? overWell(queue(RIM0)) : when((w) => body(w, ahead[k - 1]!).cx > 56.2 && feet(w, ahead[k - 1]!) <= LEDGE + 0.01, overWell(queue(RIM0)))));
-  const across = (w: CoopWorld) => w.bodies.every((b) => b.grounded && b.cx > FAR4 + 0.3 && b.y + b.height <= LEDGE + 0.01);
-  phases.push({ name: `4. « tirez ! »: ${presser} hauled out, everyone across before the floor goes`, do: go, until: across, timeout: 10 });
+  phases.push({ name: tirez, do: go, until: across, timeout: 10 });
   return phases;
 }
 
@@ -522,7 +580,7 @@ function plateau(n: number): Phase[] {
     { name: "6. Ruben steps down onto the tray", do: { R: walk(TRAY, { drop: true, jump: "never", tol: 0.06 }) }, until: (w) => (read(w), cond.near("R", TRAY, 0.2)(w) && feet(w, "R") > LOW + 0.9), timeout: 6 },
   ];
   for (let k = 1; k < n - 1; k++) phases.push({ name: `6. the ${k + 1}th of the line climbs onto the stack`, do: kth(k, (o) => mount(o[k - 1]!)), timeout: 8 });
-  phases.push({ name: "6. the last one jumps up onto the shelf and rings the bell (the shutter opens)", do: kth(n - 1, () => seq(walk(TRAY + 1.6, { ...never, tol: 0.1 }), jumpTo(BELL, { rise: 0.22 }))), until: (w) => plateOn("rideau")(w) && feet(w, st.order[n - 1]!) <= SHELF + 0.01 && body(w, st.order[n - 1]!).grounded, timeout: 6 });
+  phases.push({ name: "6. the last one jumps up onto the shelf and rings the bell (the shutter opens)", do: kth(n - 1, () => seq(walk(TRAY + 1.9, { ...never, tol: 0.1 }), jumpTo(BELL, { rise: 0.22 }))), until: (w) => plateOn("rideau")(w) && feet(w, st.order[n - 1]!) <= SHELF + 0.01 && body(w, st.order[n - 1]!).grounded, timeout: 6 });
   phases.push({ name: "6. the last one climbs on top: the tray leaves", do: kth(n - 1, (o) => mount(o[n - 2]!)), timeout: 8 });
   phases.push({ name: "6. through the shutter, over the fryer", do: {}, until: (w) => tray(w).p >= 1, timeout: 8 });
   // Off at the far side, top first, each one a place further from the tray than the next; Ruben (with the key) last.
@@ -535,7 +593,7 @@ function plateau(n: number): Phase[] {
 
 // --- Beat 7: la caisse (the lower level, going left) ------------------------------------------------
 
-/** The trolley (a crate) at x 55; its floor over fryer A x 46-52 (timer plates at 53 and 45); the till x 42-43; its floor over fryer B x 35-41. */
+/** The trolley (a crate) at x 56; its floor over fryer A x 46-54 (timer plates at 55 and on the shelf at (44, 17)); the till x 42-43; its floor over fryer B x 35-41. */
 const crateOf = (w: CoopWorld) => w.props.crates[0]!;
 const TILL = 42.05;
 
@@ -599,7 +657,8 @@ function overTrolley(x: number, jumps = false): Goal {
 
 /**
  * The whole team pushes the trolley in one row (a friend pushes 1, Ruben 2, it needs 2) over its
- * plate (which brings the floor over fryer A for 9 s after it is free) across the floor onto the till:
+ * plate (which brings the floor over fryer A for 5.5 / 5.5 / 8 / 11 s after it is free, by team
+ * size) across the floor onto the till:
  * its weight (2) holds the till's floor over fryer B for good. Everyone gets over the trolley onto
  * that floor, Ruben (with the key) to the door, and in.
  */
@@ -809,9 +868,34 @@ export const shortcuts: Record<string, CoopSolution> = {
     ];
   },
 
+  /** Beat 3 without the shelf: « tous ensemble » straight away. The key stays on the shelf and the ledge's gate shut. */
+  "the group throw without the shelf": (n) => {
+    const [, , back, together, ...rest] = distributeur(n);
+    return [...upTo(n, 3), back!, { ...together!, name: `ATTEMPT: ${together!.name}` }, ...rest, ...from(n, 4)];
+  },
+
+  /** Beat 3 with nobody holding Ruben: the team runs over the dispenser together, Ruben steers left at once for the shelf. */
+  "a free throw steered onto the shelf": (n) => {
+    const [, , back, together, ...rest] = distributeur(n);
+    return [...upTo(n, 3), back!, { name: "ATTEMPT: everyone over the dispenser, Ruben steered left at once for the shelf", do: { "*": () => flyer(), R: freeShelf(false) }, until: cond.plateActive("Q"), timeout: 8 }, together!, ...rest, ...from(n, 4)];
+  },
+
+  /** The same, Ruben steering left only once below the slicer, on the way down. */
+  "a free throw steered onto the shelf on the way down": (n) => {
+    const [, , back, together, ...rest] = distributeur(n);
+    return [...upTo(n, 3), back!, { name: "ATTEMPT: everyone over the dispenser, Ruben steered left on the way down for the shelf", do: { "*": () => flyer(), R: freeShelf(true) }, until: cond.plateActive("Q"), timeout: 8 }, together!, ...rest, ...from(n, 4)];
+  },
+
   /** Beat 4 with Ruben in the micro-ondes: he is too heavy to haul out before the floor goes. */
   "Ruben in the micro-ondes": (n) => {
-    const phases = microOndes(n, "R", "drops into the micro-ondes");
+    const phases = microOndes(n, "R", "drops into the micro-ondes", false);
+    const last = phases.at(-1)!;
+    return [...upTo(n, 4), ...phases.slice(0, -1), { ...last, name: `ATTEMPT: ${last.name}` }, ...from(n, 5)];
+  },
+
+  /** The same with the others out on the timed floor first (no countdown while he is on the plate): still too slow. */
+  "Ruben in the micro-ondes, the others out on the floor first": (n) => {
+    const phases = microOndes(n, "R", "drops into the micro-ondes", true);
     const last = phases.at(-1)!;
     return [...upTo(n, 4), ...phases.slice(0, -1), { ...last, name: `ATTEMPT: ${last.name}` }, ...from(n, 5)];
   },
@@ -827,7 +911,7 @@ export const shortcuts: Record<string, CoopSolution> = {
   /** Beat 5 without the lamps: a running jump over the lamp pit. */
   "a jump over the lamp pit": (n) => [
     ...upTo(n, 5),
-    line(front(n), 64.5, "the team lines up back from the lip", { jump: false }),
+    line(front(n), 66.0, "the team lines up at the lip (the last one off the micro-ondes floor)", { jump: false }),
     { name: "ATTEMPT: Ruben runs and jumps over the lamp pit", do: { R: walk(86.5) }, until: (w) => cond.standsAbove("R", LEDGE)(w) && body(w, "R").cx > 84, timeout: 6 },
     ...from(n, 6),
   ],
