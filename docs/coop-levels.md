@@ -104,6 +104,7 @@ Units are cells and seconds. A body is 0.8 wide and 0.9 high.
 | terminal `timer` | (2026-11-30) Claude's answer lasts `timer` seconds: after a press that changed its link, the link goes back to what it was (countdown on the monitor). A press changing it back cancels the timer. Ruben's inverted press expires the same way. |
 | retractable `spikes` | (2026-11-30) `link` (expression): out unless it is on (`inverted`: only while on); or `period` / `duty` / `phase`: out for the first `duty` (default 0.5) of each period, with a warning 0.5 s before. Unlike gates they come out on whoever stands there: a deadly moment (a plate let go is « Le Traître »'s natural betrayal). `world.props.spikesOut(s, levelTick)`. |
 | `saw` (moving) | (2026-11-30) A square thing (1 cell, or n x n for a big one, radius 0.45 n): kills on contact, stops nothing (bodies, crates and the rope pass through). Moves between its cell and +(`dx`, `dy`): on the clock (`period`, `phase`, the same easing as platforms) or while `link` is on at `speed` (3 cells/s), back while off (`inverted`: the other way). The race's static `*` saw and `T` spring also work in co-op levels (a spring throws up; the rope still holds the thrown body). Vines do not exist in co-op. |
+| `shades` | (2026-12-01) A level field, not a thing: `shades: [{ x, y, w, h, dark }]`, rooms drawn darker (a navy tint over their open cells, fading in 0.2 s) while their `dark` link expression is on. Purely visual: nothing in the world reads it, nothing changes for the bots or the snapshots. La BU's five lit rooms (`dark: "!accueil"`...): the library starts dark and each light switch visibly lights its room. The checker wants the box inside the level and every term driven by a plate or terminal. |
 | key / door | The key is picked up on contact; ↓ next to its carrier takes it. The carrier opens the door by touching it. ↓ in the open door enters (a fixed point of the rope), ↓ again comes out. Everybody inside: the level is won. |
 
 A death restarts the whole level for everyone, things included.
@@ -283,8 +284,8 @@ Partiels') became « Le compte à rebours »; the first terminal saws (Le Prompt
 (La BU) and static saw (Le RU) are now shown safely behind glass first; La BU's switches read ON when
 lit. Each closed hole has an `ATTEMPT:` shortcut or a regression test. Left open: Le Prompt's
 terminal puzzles mostly resolve as "Ruben types the opposite"; La démo's montée is still a haul
-train under a clock saw like La montée's; Les questions du jury has no toggle; nothing on screen
-darkens La BU when its light is off (a zone tint would need a format and client change).
+train under a clock saw like La montée's; Les questions du jury has no toggle. Since then La BU's rooms are drawn dark while their
+light is off (`shades`, things table).
 
 ### What the designer of Soutenance 2/3 returned (M5 wave D3, 2026-11-29)
 

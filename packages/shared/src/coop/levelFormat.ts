@@ -299,6 +299,11 @@ export interface CoopLevelDef {
    * the deadline). By default Ruben spawns on the right, at the front.
    */
   rubenSpawnsLeft?: boolean;
+  /**
+   * Rooms drawn darker while their `dark` link expression is on (La BU's lights: `"!accueil"`).
+   * Purely visual: nothing in the world reads it. Cells, top-left corner and size.
+   */
+  shades?: Array<{ x: number; y: number; w: number; h: number; dark: LinkExpr }>;
 }
 
 /** One thing of a level, ready for the world. */
@@ -661,5 +666,18 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
       x = r;
     }
   }
+  (def.shades ?? []).forEach((sh, i) => {
+    if (!(sh.w > 0 && sh.h > 0 && sh.x >= 0 && sh.y >= 0 && sh.x + sh.w <= level.width && sh.y + sh.h <= level.height)) {
+      problems.push(`shade ${i} is not a box inside the level`);
+    }
+    let names: string[] = [];
+    try {
+      names = linkNames(sh.dark);
+    } catch (e) {
+      problems.push(`shade ${i}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    const driven = (link: string) => level.things.some((o) => (o.def.kind === "plate" || o.def.kind === "terminal") && o.def.link === link);
+    for (const n of names) if (!driven(n)) problems.push(`shade ${i} has no plate or terminal on link "${n}"`);
+  });
   return problems;
 }

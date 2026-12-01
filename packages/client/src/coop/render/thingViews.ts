@@ -50,6 +50,7 @@ import {
   plateLabel,
   seesawPose,
   seesawRestTop,
+  shadeRuns,
   terminalBelow,
   variantWallCells,
   wireCurve,
@@ -71,12 +72,18 @@ const DEPTH = {
   door: 2.2,
   front: 2.45,
   lintel: 2.5,
+  shade: 2.55,
   label: 2.6,
   keyHome: 2.62,
   over: 2.7,
   keyCarried: 5,
   deadline: 5.5,
 } as const;
+
+/** A dark room's tint (La BU's lights off): its colour, its opacity, how fast it fades (per s). */
+const SHADE_COLOR = 0x151a33;
+const SHADE_ALPHA = 0.42;
+const SHADE_FADE = 5;
 
 /** Height of one tile of the deadline's front edge, pixels. */
 const DEADLINE_TILE = 6 * C;
@@ -125,6 +132,10 @@ export class ThingViews {
   private deadline: Phaser.GameObjects.Image[] = [];
   /** Retractable spikes: the teeth out, the teeth put away (null for spikes always out). */
   private spikes: Array<{ out: Phaser.GameObjects.Image; away: Phaser.GameObjects.Image | null }> = [];
+  /** Dark rooms: the open cells of each shade (row runs), its link expression, its tint now (NaN: not drawn yet). */
+  private shades: Array<{ runs: Array<{ x: number; y: number; w: number }>; dark: string; alpha: number }> = [];
+  private shadeG: Phaser.GameObjects.Graphics;
+  private shadeMs = 0;
 
 
   constructor(
@@ -136,6 +147,8 @@ export class ThingViews {
     this.back = this.track(scene.add.graphics().setDepth(DEPTH.back));
     this.front = this.track(scene.add.graphics().setDepth(DEPTH.front));
     this.top = this.track(scene.add.graphics().setDepth(DEPTH.deadline));
+    this.shadeG = this.track(scene.add.graphics().setDepth(DEPTH.shade));
+    this.shades = shadeRuns(level);
     this.defineSprites();
     this.atlas.build();
     this.createImages();
@@ -780,6 +793,22 @@ export class ThingViews {
    * `world` is the drawn world; `authority` the one whose key and door are shown (the server's
    * latest world when the drawn one is predicted: who holds the key is the server's word).
    */
+  /** Dark rooms: tinted while their light is off, fading in and out (snapped on the first frame). */
+  private drawShades(world: CoopWorld, nowMs: number): void {
+    const g = this.shadeG;
+    g.clear();
+    if (this.shades.length === 0) return;
+    const dt = Math.min(0.1, Math.max(0, (nowMs - this.shadeMs) / 1000));
+    this.shadeMs = nowMs;
+    for (const sh of this.shades) {
+      const target = world.props.linkOn(sh.dark) ? 1 : 0;
+      sh.alpha = Number.isNaN(sh.alpha) ? target : target > sh.alpha ? Math.min(target, sh.alpha + SHADE_FADE * dt) : Math.max(target, sh.alpha - SHADE_FADE * dt);
+      if (sh.alpha <= 0.001) continue;
+      g.fillStyle(SHADE_COLOR, SHADE_ALPHA * sh.alpha);
+      for (const r of sh.runs) g.fillRect(r.x * C, r.y * C, r.w * C, C);
+    }
+  }
+
   update(frame: PropFrame, world: CoopWorld, nowMs: number, colors: readonly number[], authority: CoopWorld = world): void {
     const p = world.props;
     const said = authority.props;
@@ -789,6 +818,7 @@ export class ThingViews {
     back.clear();
     front.clear();
     this.top.clear();
+    this.drawShades(world, nowMs);
 
     // Live wires: orange dots march from the plate to what it drives.
     for (const { wire, pts } of this.wires) {
@@ -1734,3 +1764,4 @@ function drawSawDisc(g: Phaser.GameObjects.Graphics, x: number, y: number, r: nu
   g.fillStyle(INK, 1);
   g.fillCircle(x, y, r * 0.09);
 }
+

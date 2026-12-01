@@ -1687,6 +1687,8 @@ pièges où l'on peut mourir, piques, scies, ressorts »):
   mechanic introduced safely before it can kill. Bot times at 2 players went from 11-32 s to 42-85 s
   (table and notes in `docs/coop-levels.md`, "The second half redesigned"). The old maps are frozen in
   `levels/legacy/` for the engine regression tests. The time cap in `coopLevels.test.ts` is now 150 s.
+- La BU's dark rooms (2026-12-01, asked by Dorian): a level field `shades` tints a room while its
+  link expression is on (visual only, `thingViews.drawShades`, runs from `thingLayout.shadeRuns`).
 - Not done: no human playtest of the new levels; every timer margin is tuned on the bots.
 
 Status at the end of M4 (2026-11-26):

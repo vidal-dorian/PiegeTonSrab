@@ -35,8 +35,9 @@ smoothing). Bodies crossing one after the other each click it; a file tight enou
 pressed the whole time clicks it once. Both are fair ways to set a count, and the level never
 needs more than one extra click.
 
-A note on the dark: nothing on screen darkens; the light is read on the switch's label (ON / OFF)
-and seen in what appears and goes. See "Open issues".
+The dark is drawn: each of the five lit rooms (l'accueil, les rayonnages, les archives with the
+key's alcove, la réserve, l'issue de secours) is tinted navy while its light is off (`shades` in the
+level, 2026-12-01), and lights up when its switch reads ON. The library starts dark.
 
 ## Map
 
@@ -353,10 +354,8 @@ a wall outline (screenshots at 5 players, dev server).
 
 ## Open issues
 
-- **Nothing on screen shows the dark.** The light is told by the switch labels (now ON = lit) and
-  the shelves; a zone tint while its light switch is off (client), or a toggle plate that can
-  start ON (engine, e.g. `initial: true`, which would let the hall start lit), would make the
-  lights visible. Not done here (engine and client are out of this level's scope).
+- The hall cannot start lit: that would need a toggle plate that starts ON (engine, e.g.
+  `initial: true`). The rooms' tint (`shades`) now shows which lights are off.
 - Bot time at 2 players is 50.6 s (perfect play; 74.6 s at 1.5 times as slow). The map is at the
   100-column limit; another beat would have to go up (more rows).
 - The 5-player tower at the staircase's rim end (above).

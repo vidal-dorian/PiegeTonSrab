@@ -441,3 +441,24 @@ export function doorPebbles(door: { x: number; y: number; w: number; h: number }
   }
   return out;
 }
+
+/** The open cells (not terrain) of each of a level's shades, as runs along its rows. */
+export function shadeRuns(level: CoopLevel): Array<{ runs: Array<{ x: number; y: number; w: number }>; dark: string; alpha: number }> {
+  const t = level.terrain;
+  return (level.def.shades ?? []).map((sh) => {
+    const runs: Array<{ x: number; y: number; w: number }> = [];
+    for (let y = sh.y; y < sh.y + sh.h; y++) {
+      let x = sh.x;
+      while (x < sh.x + sh.w) {
+        if (t.solid[y * t.width + x]) {
+          x++;
+          continue;
+        }
+        const x0 = x;
+        while (x < sh.x + sh.w && !t.solid[y * t.width + x]) x++;
+        runs.push({ x: x0, y, w: x - x0 });
+      }
+    }
+    return { runs, dark: sh.dark, alpha: Number.NaN };
+  });
+}

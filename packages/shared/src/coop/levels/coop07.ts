@@ -180,5 +180,13 @@ export const coop07: CoopLevelDef = {
     // 8. Le portique (on the wall over the low corridor).
     { x: 10.5, y: 7.8, text: "Portique antivol" },
   ],
+  // The rooms with a light: drawn dark while it is off (visual only; the library starts in the dark).
+  shades: [
+    { x: 1, y: 17, w: 16, h: 7, dark: "!accueil" }, // l'accueil
+    { x: 86, y: 11, w: 13, h: 7, dark: "!rayons" }, // les rayonnages
+    { x: 71, y: 6, w: 15, h: 5, dark: "!archives" }, // les archives and the key's alcove
+    { x: 35, y: 8, w: 25, h: 6, dark: "!reserve" }, // la réserve
+    { x: 20, y: 8, w: 15, h: 3, dark: "!secours" }, // l'issue de secours
+  ],
 
 };

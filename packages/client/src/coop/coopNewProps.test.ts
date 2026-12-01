@@ -20,6 +20,8 @@ import {
   type CoopPlayer,
   type ThingDef,
 } from "@game/shared/coop";
+import { coop07 } from "../../../shared/src/coop/levels/coop07";
+import { shadeRuns } from "./render/thingLayout";
 
 const H = 0.9;
 
@@ -340,5 +342,50 @@ describe("moving saws", () => {
   it("the checker wants a period or a link, and a square", () => {
     const rows = room(32, 12, (set) => set(20, 9, "w"));
     expect(coopLevelProblems(def(rows, { w: { kind: "saw", dx: 2 } }), 2).join()).toContain("period or a link");
+  });
+});
+
+describe("shades: dark rooms (2026-12-01, La BU's lights)", () => {
+  const sec = (s: number) => Math.round(s / COOP_DT);
+  const rows = room(14, 8, (set) => {
+    set(6, 6, "i");
+    set(7, 6, "i");
+    set(10, 3, "#");
+  });
+  const lit: CoopLevelDef = {
+    ...def(rows, { i: { kind: "plate", need: 1, link: "lampe", toggle: true } }),
+    shades: [{ x: 1, y: 1, w: 12, h: 5, dark: "!lampe" }],
+  };
+
+  it("a room is dark until its light switch is clicked, and its runs skip the terrain", () => {
+    expect(coopLevelProblems(lit, 2).filter((p) => p.includes("shade"))).toEqual([]);
+    const w = world(lit, 1);
+    stand(w, 0, 2.5, 6);
+    for (let s = 0; s < sec(0.3); s++) w.step([0]);
+    expect(w.props.linkOn("!lampe")).toBe(true);
+    stand(w, 0, 7, 6);
+    for (let s = 0; s < sec(0.5); s++) w.step([0]);
+    expect(w.props.linkOn("!lampe")).toBe(false);
+    const [sh] = shadeRuns(parseCoopLevel(lit, 1));
+    expect(sh!.dark).toBe("!lampe");
+    // Row 3 has a block at x 10: two runs there, and no run covers it.
+    expect(sh!.runs.filter((r) => r.y === 3)).toEqual([
+      { x: 1, y: 3, w: 9 },
+      { x: 11, y: 3, w: 2 },
+    ]);
+  });
+
+  it("the checker refuses a shade outside the level or on a link nothing drives", () => {
+    const bad: CoopLevelDef = { ...lit, shades: [{ x: 10, y: 1, w: 9, h: 2, dark: "!nope" }] };
+    const p = coopLevelProblems(bad, 2);
+    expect(p.some((s) => s.includes("shade 0 is not a box"))).toBe(true);
+    expect(p.some((s) => s.includes('shade 0 has no plate or terminal on link "nope"'))).toBe(true);
+  });
+
+  it("La BU starts in the dark: every one of its rooms is shaded at the first step", () => {
+    const w = new CoopWorld(parseCoopLevel(coop07, 2), team(2, 1));
+    w.step([0, 0]);
+    expect(coop07.shades?.length).toBe(5);
+    for (const sh of coop07.shades ?? []) expect(w.props.linkOn(sh.dark), sh.dark).toBe(true);
   });
 });
