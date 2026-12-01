@@ -1,6 +1,6 @@
 /**
  * Every campaign level is solved by the test bots at 2, 3, 4 and 5 players on the real physics,
- * in at most 90 s at 2 players, with no problem reported by coopLevelProblems; every documented
+ * in at most 150 s at 2 players (the second half is longer since the 2026-11-30 redesign), with no problem reported by coopLevelProblems; every documented
  * shortcut fails; and every documented recovery (a mistake, then the way back) finishes. Levels
  * are designed with packages/shared/scripts/check-coop-level.ts (see docs/coop-levels.md).
  */
@@ -25,7 +25,7 @@ describe("co-op campaign levels", () => {
         const r = runSolution(def, n, entry.solution);
         if (!r.ok) console.log(`${def.id} at ${n}: ${r.failure}\n${drawWorld(r.world)}`);
         expect(r.failure).toBeUndefined();
-        if (n === 2) expect(r.seconds).toBeLessThanOrEqual(90);
+        if (n === 2) expect(r.seconds).toBeLessThanOrEqual(150);
       });
     }
     for (const [name, shortcut] of Object.entries(entry.shortcuts ?? {})) {
