@@ -2,12 +2,14 @@
  * Bot solution of "Soutenance 1/3 · La montée" (coop10a.ts), and the ways round it that must fail.
  *
  * Roles: R is Ruben, F0..F3 the friends in seat order (the chain is F0-F1-...-R). Ruben spawns at
- * the back (rubenSpawnsLeft), so the team climbs in rope order, F0 first, Ruben last: at each spring
- * well the one in front is thrown, held by the next one at the shaft's mouth, and the last one's
- * throw is free; on the bridges the presser is the last over; at the spiked face F0 tops the tower
- * (on F1, or on Ruben at 2 players) and the train hauls the others in rope order, Ruben last; F0
- * fetches the key in the well and rides on top of the lift's column. Every move near a clock saw or
- * the clock spikes waits for its phase (the same clock as the game's: the level's own tick).
+ * the front of the line, by the hall's springs. At each spring well the one thrown is held by the
+ * next one at the shaft's mouth and the last one's throw is free: in the hall Ruben goes up first
+ * and F0, the typist, last; at the saw's well F0 first and Ruben last. Ruben types at terminal Y.
+ * At the spiked face F0 tops the tower (on F1, or on Ruben at 2 players) and the train hauls the
+ * others in rope order, Ruben last; from 3 players F0 drops into the key's pit during the last haul
+ * (at 2 players right after it). F1 (Ruben at 2 players) hauls him up once the last bridge is there,
+ * and F0 rides on top of the lift's column to the jury's door. Every move near a clock saw or the
+ * clock spikes waits for its phase (the same clock as the game's: the level's own tick).
  * Map, beats and numbers: docs/coop-levels/coop10a.md.
  */
 import { cond, enter, friends, idle, jumpTo, mount, roleIndex, seq, standsOn, use, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
@@ -131,31 +133,6 @@ const line2 = (k: number) => MOUTH2 + 1.1 * k;
 // --- Beats ----------------------------------------------------------------------------------
 
 /**
- * Ruben's hop over the friend at the mouth onto the springs: jump and go right until over the
- * shaft, then nothing until the springs throw him, then steer into floor 1 like any throw.
- */
-function hopOnto(shaftX: number, top: number, landX: number): Goal {
-  const then = spring(shaftX - 0.5, top, landX);
-  let stage: "hop" | "fall" | "up" = "hop";
-  return {
-    label: "hop onto the springs",
-    step(c) {
-      const b = c.w.bodies[c.i]!;
-      if (stage === "hop") {
-        if (b.cx > shaftX - 1.2) stage = "fall";
-        return (c.t < 40 ? BIT_JUMP : 0) | (c.t === 0 ? BIT_JUMP_PRESS : 0) | BIT_RIGHT;
-      }
-      if (stage === "fall") {
-        if (b.vy < -10) stage = "up";
-        return b.cx < shaftX - 0.6 ? BIT_RIGHT : 0;
-      }
-      return then.step(c);
-    },
-    done: (c) => stage === "up" && then.done!(c),
-  };
-}
-
-/**
  * An anchor at the shaft's mouth: walks to x and, whenever the throw drags him past it towards the
  * springs, pushes back (braces) instead of standing still, so he never ends up on them.
  */
@@ -176,14 +153,14 @@ function anchorAt(x: number): Goal {
  * Ruben's prompt does the opposite, so a friend types, and he must come up last (free: nobody
  * below him). He must be an end of the chain, F0: the friend at the mouth holds the next throw,
  * and only one body fits by the opening above him without his link lifting him off the floor.
- * So the order is the reverse of the way they spawned (Ruben at the back): Ruben first, held by
- * his neighbour at the mouth, then each friend held by the next, F1 held by F0; then F0 types and
- * takes the springs, and everyone runs over the pit before the answer expires.
+ * So the order is the rope's, from Ruben's end (he spawns in front, by the springs): Ruben first,
+ * held by his neighbour at the mouth, then each friend held by the next, F1 held by F0; then F0
+ * types and takes the springs, and everyone runs over the pit before the answer expires.
  */
 function hall(n: number): Phase[] {
   const order = [...chain(n)].reverse();
   const phases: Phase[] = [];
-  // The line turned round, one at a time from the front: each one hops over the others to his place.
+  // The line at the spring well, one at a time from the front (Ruben, by the springs).
   order.forEach((r, k) => {
     const d: Phase["do"] = { [r]: walk(MOUTH1 - 1.0 * k, { tol: 0.15 }) };
     for (let j = 0; j < k; j++) d[order[j]!] = walk(MOUTH1 - 1.0 * j, { ...never, tol: 0.15 });
@@ -239,7 +216,7 @@ function bridge(n: number): Phase[] {
   ];
 }
 
-/** Beat 3: spring well 2 x 2-3 (springs top 23), floor 2 (top 19, x 4-11) through its opening at x 4. */
+/** Beat 3: spring well 2 x 2-3 (springs top 23); floor 2 (2 high, top 19, x 4-10) beside the shaft's top. */
 const SHAFT2 = 2.5;
 const FLOOR2 = 19;
 const LAND2 = 4.6;
@@ -288,7 +265,7 @@ const spikesBetween = (char: string, lo: number, hi: number) => (w: CoopWorld) =
   return p >= lo && p <= hi;
 };
 
-/** Beat 4: the notch x 9-11 over floor 2's end, the spiked face (x 12, rows 7-9), the block x 12-22 (top 7). */
+/** Beat 4: the notch x 9-10 over floor 2's end, the spiked face (spikes x 11, rows 16-18), the block x 12-19 (top 16). */
 const FLOOR3 = 16;
 const BASE4 = 9.6;
 const TOP4 = 10.6;
@@ -296,7 +273,7 @@ const TOP4 = 10.6;
 const NEXT4 = 10.3;
 /** Where the k-th one up ends on the block (F0 furthest, by the well). */
 const block = (k: number) => 19.4 - 0.85 * k;
-/** When the spikes have just gone back in (they are out for the first half of their 4 s). */
+/** When the spikes have just gone back in (they are out for the first 2.4 s of every 6). */
 const SPIKES_GO = { lo: 0.4, hi: 0.45 };
 
 /**
@@ -304,7 +281,9 @@ const SPIKES_GO = { lo: 0.4, hi: 0.45 };
  * or Ruben at 2 players) right behind him; F0 climbs onto his head from the right and, once the
  * spikes are in, jumps onto the block; then the train: each one up walks on along the block as the
  * spikes go back in, hauling the next one up the spiked face, in rope order, Ruben last (he rises at
- * 1.2 cells/s: most of the window).
+ * 1.2 cells/s: most of the window). From 3 players F0, by the key's pit, drops into it during the
+ * last haul (keyDrop): everyone shifts one place along the block, and Ruben's neighbour has room
+ * to bring him over the lip. Without keyDrop F0 stays on the block (the "key forgotten" mistake).
  */
 function spikedWall(n: number, keyDrop = true): Phase[] {
   const order = chain(n);
@@ -355,8 +334,9 @@ const PIT5 = 21.2;
 const PLATE6 = 17.9;
 
 /**
- * Beat 5, le trou de mémoire: F0, at the block's end, drops into the pit and takes the key. It is 3
- * deep: he cannot climb out alone. His neighbour, one step back, keeps him within a rope's reach.
+ * Beat 5, le trou de mémoire: F0, at the block's end, drops into the pit and takes the key (from 3
+ * players he already did, during beat 4's last haul). It is 3 deep: he cannot climb out alone, and
+ * the pillar beyond it is the same height. His neighbour, one step back, keeps him within reach.
  */
 function memory(_n: number): Phase[] {
   return [
@@ -704,7 +684,7 @@ export const shortcuts: Record<string, CoopSolution> = {
     ];
   },
 
-  /** Beat 6: from the pillar, F0 jumps for floor 4 over the well's top (7 wide): too far. */
+  /** Beat 6: with no bridge, F0 (still on the block) runs and jumps from its end for floor 4, over the pit, the pillar and the well's top: too far. */
   "a friend jumps over the well's top (no bridge)": (n) => [
     ...upToWallNoKey(n),
     {
