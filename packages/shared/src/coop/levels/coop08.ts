@@ -25,6 +25,10 @@
  *    c opens): « 3, 2, 1, Entrée ! », within a second. The key lies between the two grilles; the
  *    door is past them. Since a pair needs everyone on the plate, nobody is ever past a grille that
  *    a pair shuts (Ruben's own pair shuts the cage, a friend's the exit).
+ *    Traps (2026-12-01): the cage's grille c stands right of the plate (x 38) and walls off a deadly
+ *    pit (x 39-40) between it and the key: once open, the pit is jumped from the grille's cell, one at
+ *    a time in rope order. Ceiling spikes over the stack and the pit (x 36-37, 39-40) are out of
+ *    reach from the floor but spike a jump from Ruben's head: the friend on it steps down first.
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -38,13 +42,13 @@ export const coop08: CoopLevelDef = {
   rows: [
     "################################################",
     "################################################",
-    "#########################...............c.e..###",
-    "#########################...............c.e..###",
-    "#########################...............c.e..###",
-    "#########################...........uu..c.e.D###",
-    "#########################...........vv..cKe.D###",
-    "#########################.######qqqqqq##########",
-    "#........g.....h..PPP.....######################",
+    "#########################...........xxcyy.e..###",
+    "#########################.............c...e..###",
+    "#########################.............c...e..###",
+    "#########################...........uuc...e.D###",
+    "#########################...........vvc..Ke.D###",
+    "#########################.######qqqqqq#..#######",
+    "#........g.....h..PPP.....#############~~#######",
     "#........g.....h..........######################",
     "#........g.....h..........######################",
     "#S....11.g44.22h55.33.....######################",
@@ -73,6 +77,13 @@ export const coop08: CoopLevelDef = {
     v: { kind: "terminal", prompt: "Verrouille la sortie", link: "sortie", set: "off", together: "entree", power: "courant", reply: "J'ai ouvert la sortie. C'est ce que vous vouliez vraiment, non ?" },
     c: { kind: "gate", link: "cage" },
     e: { kind: "gate", link: "sortie" },
+    // Traps (2026-12-01). The cage now stands right of the plate (x 38) and holds a deadly pit 2
+    // wide (x 39-40, "~" one under the floor) between its grille and the key: shut, the grille walls
+    // the pit off; open, the pit is jumped from the grille's cell. Ceiling spikes over the stack
+    // (x 36-37) and over the pit (x 39-40): out of reach of any jump from the floor (the head peaks
+    // at 3.1, the points end at 2.45), but a jump from Ruben's head (the head at 2.2) is spiked.
+    x: { kind: "spikes", dir: "down" },
+    y: { kind: "spikes", dir: "down" },
   },
   signs: [
     // 1. La démo.
@@ -85,5 +96,7 @@ export const coop08: CoopLevelDef = {
     { x: 29.5, y: 2.6, text: "Tout le monde sur la plaque," },
     { x: 29.5, y: 3.4, text: "un pote sur la tête de Ruben" },
     { x: 29.5, y: 4.4, text: "« 3, 2, 1, Entrée ! »" },
+    // The traps: over the pit in the cage, between its grille and the key.
+    { x: 40, y: 4.5, text: "Ça mord !" },
   ],
 };
