@@ -246,11 +246,11 @@ function bridge(n: number): Phase[] {
   const island: Array<[Role, number]> = line(n).map((r, k) => [r, ISLAND_END - 0.9 * k]);
   const landing: Array<[Role, number]> = line(n).map((r, k) => [r, AT_SORS - 0.9 * k]);
   return [
-    { name: "2. the line at the edge, Ruben in front, his neighbour at terminal 3", do: queue(n, EDGE), until: queued(n, EDGE, [], 0.9, 0.2), timeout: 10 },
-    { name: `2. ${nb} asks « Déploie le pont »: bridge b for 3 s`, do: { [nb]: use() }, until: gateShut("b"), timeout: 2 },
-    { name: "2. everyone onto the island before the session expires", do: spots(island), until: at(island), timeout: 4 },
-    { name: "2. Ruben asks « Replie le pont »: Claude deploys bridge d, for 3 s", do: { R: use() }, until: gateShut("d"), timeout: 2 },
-    { name: "2. everyone onto the landing before the session expires", do: spots(landing), until: at(landing), timeout: 4 },
+    { name: "1. the line at the edge, Ruben in front, his neighbour at terminal 3", do: queue(n, EDGE), until: queued(n, EDGE, [], 0.9, 0.2), timeout: 10 },
+    { name: `1. ${nb} asks « Déploie le pont »: bridge b for 3 s`, do: { [nb]: use() }, until: gateShut("b"), timeout: 2 },
+    { name: "1. everyone onto the island before the session expires", do: spots(island), until: at(island), timeout: 4 },
+    { name: "1. Ruben asks « Replie le pont »: Claude deploys bridge d, for 3 s", do: { R: use() }, until: gateShut("d"), timeout: 2 },
+    { name: "1. everyone onto the landing before the session expires", do: spots(landing), until: at(landing), timeout: 4 },
   ];
 }
 
@@ -262,11 +262,11 @@ function tests(n: number): Phase[] {
   // On L1: nb first (deepest), then Ruben, then the others behind him.
   const l1: Array<[Role, number]> = [[nb, L1_NB], ["R", L1_NB - 1.3], ...order.slice(2).map((r, k) => [r, L1_NB - 2.2 - 0.9 * k] as [Role, number])];
   return [
-    { name: "3. Ruben asks « Sors les piques »: they go away, for good", do: { R: use() }, until: (w) => !spikesOut(w, "p"), timeout: 2 },
-    { name: "3. everyone across the strip to the wall", do: spots(atWall), until: at(atWall), timeout: 6 },
-    { name: `3. ${nb} climbs onto Ruben's head`, do: { [nb]: mount("R") }, until: cond.on(nb, "R"), timeout: 6 },
-    { name: `3. ${nb} jumps onto L1`, do: { [nb]: seq(jumpTo(L1_LAND), walk(L1_LAND, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 23), (w) => body(w, nb).cx > 61.5), timeout: 4 },
-    { name: "3. the haul onto L1", do: haulDo(l1, nb, 61), until: cond.all(cond.allAbove(23), at(l1)), timeout: 15 },
+    { name: "2. Ruben asks « Sors les piques »: they go away, for good", do: { R: use() }, until: (w) => !spikesOut(w, "p"), timeout: 2 },
+    { name: "2. everyone across the strip to the wall", do: spots(atWall), until: at(atWall), timeout: 6 },
+    { name: `2. ${nb} climbs onto Ruben's head`, do: { [nb]: mount("R") }, until: cond.on(nb, "R"), timeout: 6 },
+    { name: `2. ${nb} jumps onto L1`, do: { [nb]: seq(jumpTo(L1_LAND), walk(L1_LAND, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 23), (w) => body(w, nb).cx > 61.5), timeout: 4 },
+    { name: "2. the haul onto L1", do: haulDo(l1, nb, 61), until: cond.all(cond.allAbove(23), at(l1)), timeout: 15 },
   ];
 }
 
@@ -278,20 +278,20 @@ function saws(n: number): Phase[] {
   const corridor: Array<[Role, number]> = [[nb, L3_END], ["R", L3_END - 0.9], ...order.slice(2).map((r, k) => [r, L3_END - 1.8 - 0.9 * k] as [Role, number])];
   const behind: Array<[Role, number]> = order.slice(2).map((r, k) => [r, WALL2 - 0.95 * (k + 1)]);
   return [
-    { name: `4. ${nb} climbs onto Ruben's head (from the right)`, do: { [nb]: mount("R", { side: 1 }) }, until: cond.on(nb, "R"), timeout: 5 },
+    { name: `3. ${nb} climbs onto Ruben's head (from the right)`, do: { [nb]: mount("R", { side: 1 }) }, until: cond.on(nb, "R"), timeout: 5 },
     {
-      name: `4. Ruben carries ${nb} to the wall, the others behind`,
+      name: `3. Ruben carries ${nb} to the wall, the others behind`,
       do: { ...spots(behind), R: walk(WALL2, { ...never, tol: 0.1 }) },
       until: cond.all(cond.near("R", WALL2, 0.15), cond.on(nb, "R"), at(behind)),
       timeout: 6,
     },
-    { name: `4. ${nb}, on Ruben's head, asks « Écarte la scie »: saw A goes up (9 s), saw B comes down over L3's lip`, do: { [nb]: use() }, until: (w) => sawP(w, "A") > 0.6, timeout: 3 },
-    { name: `4. ${nb} jumps onto L2`, do: { [nb]: seq(jumpTo(L2_LAND), walk(L2_LAND, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 20), (w) => body(w, nb).cx > 72.3), timeout: 4 },
-    { name: "4. the haul into the pocket before saw A comes back", do: haulDo(pocket, nb, 70), until: cond.all(cond.allAbove(20), at(pocket)), timeout: 12 },
-    { name: "4. the session expires: saw A back over L2's lip, saw B up out of L3's", do: {}, until: (w) => sawP(w, "A") === 0 && sawP(w, "B") > 0.999, timeout: 12 },
-    { name: `4. ${nb} climbs onto Ruben's head (from the right)`, do: { [nb]: mount("R", { side: 1 }) }, until: cond.on(nb, "R"), timeout: 5 },
-    { name: `4. ${nb} jumps onto L3`, do: { [nb]: seq(jumpTo(L3_LAND, { rise: 0.1 }), walk(L3_LAND + 0.5, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 17), (w) => body(w, nb).cx > 79.4), timeout: 4 },
-    { name: "4. the haul onto L3", do: haulDo(corridor, nb, 79), until: cond.all(cond.allAbove(17), at(corridor)), timeout: 15 },
+    { name: `3. ${nb}, on Ruben's head, asks « Écarte la scie »: saw A goes up (9 s), saw B comes down over L3's lip`, do: { [nb]: use() }, until: (w) => sawP(w, "A") > 0.6, timeout: 3 },
+    { name: `3. ${nb} jumps onto L2`, do: { [nb]: seq(jumpTo(L2_LAND), walk(L2_LAND, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 20), (w) => body(w, nb).cx > 72.3), timeout: 4 },
+    { name: "3. the haul into the pocket before saw A comes back", do: haulDo(pocket, nb, 70), until: cond.all(cond.allAbove(20), at(pocket)), timeout: 12 },
+    { name: "3. the session expires: saw A back over L2's lip, saw B up out of L3's", do: {}, until: (w) => sawP(w, "A") === 0 && sawP(w, "B") > 0.999, timeout: 12 },
+    { name: `3. ${nb} climbs onto Ruben's head (from the right)`, do: { [nb]: mount("R", { side: 1 }) }, until: cond.on(nb, "R"), timeout: 5 },
+    { name: `3. ${nb} jumps onto L3`, do: { [nb]: seq(jumpTo(L3_LAND, { rise: 0.1 }), walk(L3_LAND + 0.5, { ...never, tol: 0.2 })) }, until: cond.all(cond.standsAbove(nb, 17), (w) => body(w, nb).cx > 79.4), timeout: 4 },
+    { name: "3. the haul onto L3", do: haulDo(corridor, nb, 79), until: cond.all(cond.allAbove(17), at(corridor)), timeout: 15 },
   ];
 }
 
@@ -746,12 +746,12 @@ export const recoveries: Record<string, CoopSolution> = {
     const row = upperLine(n);
     const d: Phase["do"] = {};
     row.forEach((r, k) => (d[r] = walk(TRAP_X0 + 2 + 0.02 + 0.85 * k, { ...never, tol: 0.06 })));
-    const back: Array<[Role, number]> = row.map((r, k) => [r, ROW0 + 0.85 * k] as [Role, number]);
+    const back: Array<[Role, number]> = row.map((r, k) => [r, ROW0 + 0.05 + 0.85 * k] as [Role, number]);
     return [
       ...upTo(n, "crate"),
       ...toCrate(n),
       { name: "MISTAKE: the line pushes the crate onto the open trapdoor: it falls in", do: d, until: fellIn(), timeout: 6 },
-      { name: "the crate is back home: the line behind it again", do: spots(back, { jump: true }), until: at(back, 0.2), timeout: 8 },
+      { name: "the crate is back home (over the front pushers): the line out of it and behind it again", do: spots(back, { jump: true, tol: 0.06 }), until: at(back, 0.1), timeout: 8 },
       ...crate(n),
       ...from(n, "prod"),
     ];
