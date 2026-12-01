@@ -1106,10 +1106,8 @@ Wave A (2026-11-28; two lanes from `5bfc5e9`, each through a skeptic, then integ
 - Bot times (2 / 3 / 4 / 5 players) unchanged: coop01 25.4 / 26.0 / 27.2 / 28.4 s, coop02 14.5 / 25.6 / 30.7 /
   35.9 s, coop03 16.2 / 17.9 / 19.2 / 21.9 s, coop04 20.9 / 22.8 / 24.1 / 26.8 s, coop05 15.7 / 17.5 / 20.2 /
   23.5 s.
-- Open: the wall bob (above); co-op rooms do not use main's comeback key yet (a reloaded player waits for the
-  30 s window, see "Main merged"); race spikes in co-op levels are drawn with main's taller teeth but still
-  kill at 0.45 of the cell, so a body sinks into the teeth before it dies (cosmetic); the 1 random-play step
-  past 5.5 in coop02 (pre-existing).
+- Open: the wall bob (above); the 1 random-play step past 5.5 in coop02 (pre-existing). Closed on 2026-12-01
+  (see « Co-op comeback and spike art »): the comeback key in co-op rooms, the race spikes' taller teeth.
 
 M5 wave C (2026-11-28; three lanes from `bc2eacf`, each designed, criticised, fixed and put through
 a skeptic, then integrated on `worktree-wf_dc380978-85a-15`):
@@ -1681,6 +1679,31 @@ Status at the end of M4 (2026-11-26):
   (see "Open questions for Dorian"). Since then: on by itself when the round trip is short, with the lobby
   setting (see "Réactivité setting" above).
 - Next: M5 (levels 6 to 10c, polish, docs, final review), when Dorian asks.
+
+Co-op comeback and spike art (2026-12-01):
+
+- A player who reloads the page (or comes back from another device) takes their seat back at once instead
+  of waiting out the 30 s window: `CoopSession.addPlayer` takes the browser key the client already sent
+  (`pts.playerKey`) and finds the returning player as the race does (`returningPlayer`: a disconnected player
+  with that key, else the only disconnected player with that pseudo, else, outside the lobby, a player still
+  seen connected with that key, a reload whose old connection is not detected dead yet; in the lobby a second
+  tab of one browser stays a new player). `takeOver` renames the id everywhere the session keeps it (players,
+  host, Ruben, the pause, seats, the intro cast, the last end card), drops the old connection's keys and
+  reconnects the player: a level paused for them resumes (a new epoch, everyone gets the renamed seats); one
+  that was not paused moves its clock too, for the same reason. `CoopRoom` mirrors `GameRoom`: `onTakeover`
+  closes the old connection (TAKEN_OVER_CODE, the client already shows its message) and cancels its
+  reconnection, `onDrop` ignores a connection that names nobody, `maxClients` is 10 (headroom for a
+  comeback while the old seat is held). No protocol change. Unchanged: the host role a drop handed to
+  someone else stays with them; a player removed after the 30 s window comes back as a new player (waiting
+  for the next level), unlike the race, which keeps in-game players for good.
+- Tests: `coopSession.test.ts`, « a player who reloads the page takes their seat back » (5: key during a
+  pause, a reload before the drop is seen, pseudo from another device and never over a connected player,
+  the lobby's second tab, the end card). Checked end to end on the real server with two `@colyseus/sdk`
+  clients: the cut connection's seat is taken back 1 s later, the level resumes with the renamed seat.
+- Race spikes `^` in co-op levels are drawn with teeth only as tall as their deadly strip
+  (`ObjectViews(scene, { coopSpikesDepth: COOP_RACE_SPIKES_DEPTH })`, a thin plate under them): a body no
+  longer sinks into the teeth before dying. The race scenes keep main's art. Checked on a screenshot of
+  coop09 (`?coopLocal=2&level=coop09`).
 
 Traps from level 5 on (2026-12-01, asked by Dorian: « des pièges pour rendre plus difficile la progression »):
 

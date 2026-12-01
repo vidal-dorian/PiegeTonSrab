@@ -68,6 +68,12 @@ export const COOP_STAMP_AHEAD = COOP_HZ / 2;
 
 interface Player {
   id: string;
+  /**
+   * Random key the player's browser keeps (localStorage `pts.playerKey`, sent when joining), so a
+   * player who reloads the page takes their seat back at once; "" when another player of the room
+   * already has it (a second tab of the same browser).
+   */
+  key: string;
   name: string;
   color: number;
   connected: boolean;
@@ -130,15 +136,29 @@ export class CoopSession {
 
   // --- Players ------------------------------------------------------------------------------
 
-  /** Returns an error message (French, shown to the player) or null if the player joined. */
-  addPlayer(id: string, rawName: string, version: unknown): string | null {
+  /**
+   * Returns an error message (French, shown to the player) or null if the player joined.
+   * `rawKey`: the browser's key; a player of this room coming back (page reloaded, tab closed,
+   * connection lost) takes their place back under the new connection, see returningPlayer.
+   */
+  addPlayer(id: string, rawName: string, version: unknown, rawKey: unknown = ""): string | null {
     if (version !== COOP_PROTOCOL_VERSION) return "Nouvelle version du jeu : recharge la page.";
+    const key = cleanKey(rawKey);
+    const back = this.returningPlayer(rawName, key);
+    if (back) {
+      this.takeOver(back, id);
+      return null;
+    }
     if (this.players.size >= COOP.maxPlayers) return `Le salon est plein (${COOP.maxPlayers} joueurs).`;
     const used = new Set([...this.players.values()].map((p) => p.color));
     const color = Array.from({ length: COOP.maxPlayers }, (_, i) => i).find((c) => !used.has(c)) ?? 0;
     const name = cleanName(rawName) || `Joueur ${this.players.size + 1}`;
+    // One key per room: two tabs of one browser share it, and a comeback must find the right
+    // player. The second tab simply has none (it can still come back by pseudo).
+    const uniqueKey = key && ![...this.players.values()].some((q) => q.key === key) ? key : "";
     this.players.set(id, {
       id,
+      key: uniqueKey,
       name,
       color,
       connected: true,
@@ -155,6 +175,78 @@ export class CoopSession {
     this.broadcastLobby();
     if (this.phase === "level" || this.phase === "intro") this.resync(id);
     return null;
+  }
+
+  /**
+   * The player of this room a newcomer is, if any, in this order:
+   * 1. a disconnected player with the same browser key;
+   * 2. the only disconnected player with the same name (another device, or a second tab of the
+   *    same browser: keys are unique per room, so that tab has none);
+   * 3. outside the lobby, a player still seen connected with the same key: a reload a few seconds
+   *    ago whose old connection is not detected dead yet (the room then closes it, onTakeover).
+   *    Not in the lobby: there a second tab of the same browser is a new player, as before.
+   * A name alone never takes the place of someone still connected.
+   */
+  private returningPlayer(rawName: string, key: string): Player | null {
+    const players = [...this.players.values()];
+    const byKey = key ? players.find((p) => p.key === key) : undefined;
+    if (byKey && !byKey.connected) return byKey;
+    const name = cleanName(rawName).toLowerCase();
+    const byName = name ? players.filter((p) => !p.connected && p.name.toLowerCase() === name) : [];
+    if (byName.length === 1) return byName[0]!;
+    return this.phase !== "lobby" ? (byKey ?? null) : null;
+  }
+
+  /**
+   * Player `p` comes back under the connection `newId`: same seat, colour, role (Ruben, host) and
+   * place in the running level. Everything the session keys by player id is renamed, then the
+   * player is brought back like after a reconnection: a level paused for them resumes at once
+   * instead of waiting out the reconnection window.
+   */
+  private takeOver(p: Player, newId: string): void {
+    const old = p.id;
+    if (old === newId) return;
+    const rename = (id: string): string => (id === old ? newId : id);
+    // Its last keys belong to the old connection (a reload releases every key).
+    p.queue = [];
+    p.held = 0;
+    p.presses = 0;
+    p.lastStamp = 0;
+    p.id = newId;
+    this.players = new Map([...this.players].map(([k, v]) => [rename(k), v] as const));
+    this.hostId = rename(this.hostId);
+    if (this.rubenId !== null) this.rubenId = rename(this.rubenId);
+    if (this.pausedFor !== null) this.pausedFor = rename(this.pausedFor);
+    this.seats = this.seats.map((s) => (s.id === old ? { ...s, id: newId } : s));
+    if (this.cast) {
+      const c = this.cast;
+      this.cast = {
+        ruben: { ...c.ruben, id: rename(c.ruben.id) },
+        friends: c.friends.map((f) => ({ ...f, id: rename(f.id) })),
+      };
+    }
+    if (this.lastCleared) this.lastCleared = { ...this.lastCleared, seats: this.lastCleared.seats.map((s) => (s.id === old ? { ...s, id: newId } : s)) };
+    const inLevel = this.phase === "level" && this.world !== null && this.seats.some((s) => s.id === newId);
+    const wasPaused = this.pausedFor === newId;
+    // Like a reconnection: the lobby, the resync, and a level paused for them resumes (which sends
+    // everyone the level with its renamed seats).
+    this.setConnected(newId, true);
+    // A level that was not waiting for them (their old connection still seemed alive): the others
+    // still need the renamed seats, and the world's clock starts over from here for everyone.
+    if (inLevel && !wasPaused && !this.pausedFor) this.clockMoved();
+    if (this.phase === "intro") this.io.broadcast({ type: "coopIntroStatus", done: this.introDoneIds() });
+    this.onTakeover?.(old, newId);
+  }
+
+  /**
+   * Called after a player was taken back under a new connection (see takeOver), with the old
+   * connection id: the room closes that connection if it is still open.
+   */
+  onTakeover: ((oldId: string, newId: string) => void) | null = null;
+
+  /** Whether `id` names a player of the room (a connection taken over names nobody). */
+  hasPlayer(id: string): boolean {
+    return this.players.has(id);
   }
 
   /** The player left for good. */
@@ -617,6 +709,11 @@ export class CoopSession {
     this.ticker?.();
     this.ticker = null;
   }
+}
+
+/** Browser keys are short random strings; anything else is ignored (as in the race session). */
+function cleanKey(raw: unknown): string {
+  return typeof raw === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(raw) ? raw : "";
 }
 
 function cleanName(raw: unknown): string {
