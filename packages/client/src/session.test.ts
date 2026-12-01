@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildReachGraph,
+  createRng,
   DEFAULT_MOVEMENT,
   erasureKeepsPath,
   GameSession,
@@ -99,6 +100,11 @@ function setup(level: LevelDefinition = openField) {
   return { io, s };
 }
 
+/** The draw is random: give a player the hand a test needs (the session only checks choices against it). */
+function deal(s: GameSession, id: string, offer: CardKind[]) {
+  (s as unknown as { players: Map<string, { offer: CardKind[] }> }).players.get(id)!.offer = offer;
+}
+
 function toPlacement(io: FakeIO, s: GameSession, ids: string[]) {
   s.handle(ids[0]!, { type: "start" });
   expect(io.last("gameStart")).toBeDefined();
@@ -130,15 +136,18 @@ describe("GameSession", () => {
     s.addPlayer("b", "Bob");
     toPlacement(io, s, ["a", "b"]);
     const pa = io.last("placement", "a")!;
-    const pb = io.last("placement", "b")!;
     expect(pa.needed).toBe(3);
     // Objects are drawn, not chosen: exactly as many as must be placed.
     expect(pa.offer).toHaveLength(3);
 
-    // Each player places their first three offered objects in the air.
-    s.handle("a", { type: "placement", objects: spots(pa.offer.slice(0, 3), 4), done: true });
+    // Each player places three objects in the air; Alice's first one is the saw that kills Bob.
+    const handA: CardKind[] = ["saw", "platform", "spring"];
+    const handB: CardKind[] = ["platform", "saw", "vine"];
+    deal(s, "a", handA);
+    deal(s, "b", handB);
+    s.handle("a", { type: "placement", objects: spots(handA, 4), done: true });
     expect(io.last("placedStatus")!.done).toEqual(["a"]);
-    s.handle("b", { type: "placement", objects: spots(pb.offer.slice(0, 3), 10), done: true });
+    s.handle("b", { type: "placement", objects: spots(handB, 10), done: true });
 
     const cd = io.last("countdown", "a")!;
     expect(cd.objects).toHaveLength(6);
@@ -166,7 +175,9 @@ describe("GameSession", () => {
     for (const id of ids) s.addPlayer(id, id.toUpperCase());
     toPlacement(io, s, ids);
     const place = (id: string, x0: number) => {
-      const offer = io.last("placement", id)!.offer;
+      // The first object is the trap the tests kill with.
+      const offer: CardKind[] = ["saw", "platform", "spring"];
+      deal(s, id, offer);
       s.handle(id, { type: "placement", objects: spots(offer, x0), done: true });
     };
     place("a", 4);
@@ -414,6 +425,30 @@ describe("GameSession", () => {
     expect(io.last("score")!.verdict).toBe("nobody-finished");
   });
 
+  it("map draw: a room plays every map once before any map comes back, never twice in a row", () => {
+    const io = new FakeIO();
+    const rng = createRng(7);
+    io.random = () => rng();
+    const maps = [openField, twoLanes, { ...openField, name: "open 2" }];
+    const s = new GameSession(io, "ABCD", maps);
+    s.addPlayer("a", "Alice");
+    s.addPlayer("b", "Bob");
+    const internals = s as unknown as { scores: Map<string, number>; afterScore(): void };
+    const drawn: number[] = [];
+    for (let game = 0; game < 12; game++) {
+      s.handle("a", { type: "start" });
+      drawn.push(io.last("gameStart")!.levelIndex);
+      io.advance(TIMING.carouselSpin + TIMING.carouselHold);
+      internals.scores.set("a", 10);
+      internals.afterScore();
+      expect(io.last("over")).toBeDefined();
+    }
+    for (let pass = 0; pass < drawn.length; pass += maps.length) {
+      expect([...drawn.slice(pass, pass + maps.length)].sort()).toEqual([0, 1, 2]);
+    }
+    for (let i = 1; i < drawn.length; i++) expect(drawn[i]).not.toBe(drawn[i - 1]);
+  });
+
   it("a player reconnecting on the end screen gets the game screen with the end screen on it", () => {
     const { io, s } = setup();
     s.addPlayer("a", "Alice");
@@ -444,7 +479,9 @@ describe("GameSession", () => {
       s.addPlayer("b", "Bob", "bbbbbbbb-key");
       s.addPlayer("c", "Chloé", "cccccccc-key");
       toPlacement(io, s, ["a", "b", "c"]);
-      const offer = io.last("placement", "a")!.offer;
+      // The first object is the trap that kills Bob later.
+      const offer: CardKind[] = ["saw", "platform", "spring"];
+      deal(s, "a", offer);
       s.handle("a", { type: "placement", objects: spots(offer, 4), done: true });
       s.handle("b", { type: "placement", objects: [], done: true });
       s.handle("c", { type: "placement", objects: [], done: true });

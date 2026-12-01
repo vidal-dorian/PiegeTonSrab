@@ -73,6 +73,29 @@ export function objectsForRound(cfg: GameConfig, round: number, players: number)
   return round <= cfg.switchAfterRound ? cfg.objectsEarly : cfg.objectsLate;
 }
 
+/**
+ * Draws the next map index from a shuffle bag, so maps don't repeat until all have been played.
+ * `bag` holds the indices not drawn yet in the current pass; it is mutated. When it is empty
+ * it is refilled with 0..count-1 in random order (Fisher-Yates). `last` is the previous draw
+ * (-1 if none): a fresh bag never starts with it, so a map is not played twice in a row
+ * across two passes either.
+ */
+export function drawFromBag(bag: number[], count: number, random: () => number, last = -1): number {
+  if (count <= 0) throw new Error("drawFromBag: no maps to draw from");
+  // A bag left over from a longer list (maps removed) is dropped.
+  if (bag.some((i) => i >= count)) bag.length = 0;
+  if (bag.length === 0) {
+    for (let i = 0; i < count; i++) bag.push(i);
+    for (let i = count - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j]!, bag[i]!];
+    }
+    // The next draw is popped from the end: move `last` away from there.
+    if (count > 1 && bag[count - 1] === last) [bag[0], bag[count - 1]] = [bag[count - 1]!, bag[0]!];
+  }
+  return bag.pop()!;
+}
+
 /** Seeded random generator (mulberry32), so a draw can be reproduced from its seed. */
 export function createRng(seed: number): () => number {
   let a = seed >>> 0;
