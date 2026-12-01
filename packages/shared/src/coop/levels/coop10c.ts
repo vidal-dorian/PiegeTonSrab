@@ -1,45 +1,46 @@
 /**
- * Level 10c, "Soutenance 3/3 · La démo" (the end of the campaign's three-part finale): « Et
- * maintenant… la démo. » Ruben's revenge: the switches and the terminals of the semester, then the
- * jury's terminal, where Ruben prompts and, for the first time, it works. Winning it shows the
- * campaign's end card (« Semestre validé ! », client). Notes: docs/coop-levels/coop10c.md.
+ * Level 10c, "Soutenance 3/3 · La démo" (the end of the campaign): « Et maintenant… la démo. »
+ * Ruben's revenge. Everything the semester taught, combined, then the jury's terminal, where Ruben
+ * prompts and, for the first time, it works. Winning it shows the campaign's end card (client,
+ * `CAMPAIGN_FINALE`). Notes: docs/coop-levels/coop10c.md.
  *
- * One switch state for the whole level (A at the start). Ruben spawns at the back of the line
- * (`rubenSpawnsLeft`, as in Les Partiels): the staircase's switch must be at the back of S1, away
- * from the way out, and the jury's terminal is the first thing in the jury room. Rows are y (top
- * 0); "floor top 16" means feet at y 16.
+ * Ruben spawns at the back of the line (`rubenSpawnsLeft`) and stays there: the team walks right
+ * along floor 1 (floor top 26, then 22), bounces up at the far right, walks back left along an upper
+ * corridor (top 19), climbs onto floor 2 (top 16) and walks left to the jury. Rows are y (top 0);
+ * "floor top 26" means feet at y 26.
  *
- * 1. Le sas (x 1-15, the 2-high corridor, floor top 16): the team spawns in the airlock, the A
- *    wall a blocks the way. Someone under the switch w (x 10) jumps into it: A to B, a goes. The
- *    hit also flips the staircase ahead, in plain view: S1 appears, S2 and the bridge go. No B wall
- *    shuts behind (La BU's z): a hit with someone still at the back would shut it between two of
- *    them, the rope taut through it (skeptic: an endless bob at 5 players). Nothing can hurt.
- * 2. L'escalier (x 27-45, floor top 16; Les Partiels' staircase): everyone up onto S1 (B, top 14,
- *    x 33-38) from its left end, the ones up shuffling right; Ruben, last, stands at its left end
- *    under the switch s. « 3, 2, 1, saute ! »: they all jump, Ruben's head hits s (B to A), S1 goes
- *    and S2 (A, top 12) appears under the friends, S2h (A, top 13) under Ruben, whose jump the
- *    switch cut short. S2 and S2h are one shelf per landing column (spareHeads): a late jumper only
- *    drops himself to the floor. Then over the bridge (A, top 12) into the tunnel, away from the
- *    switch. The pit under the bridge (x 39-46) is floored, 3 under the staircase's floor (floor
- *    top 19): 7 under the tunnel (from x 47), so even a 5-tower its base walks to the pit's far wall
- *    tops 0.4 short (12.4), and nothing there kills.
- * 3. La démo (x 47-77, floor top 12): first the jury's trap question, the grille g (x 58) and its
- *    terminal q « Garde la grille fermée » (x 53-54), where the back of the line stands from 3
- *    players (at 2, Ruben steps back 2 cells): a friend's prompt changes nothing; Ruben's, inverted
- *    as always, opens it for good (`keepOn`: a friend's prompt there is then refused, so the
- *    grille never shuts again between two friends tied by the rope). Then the jury room: the
- *    jury's terminal j « Lance la démo » first (x 64-65), where Ruben stops; the friends walk on
- *    onto the projector
- *    plate p (x 69-72, need W-2: every friend, so it holds nobody back), which powers j. The plate
- *    is 3 cells from j: Ruben cannot touch both, nor dash from it to j within its 0.15 s hold. j
- *    takes only Ruben's prompt and, for once, does what it says (`rubenOnly`): the exit grille e
- *    opens, « Bravo Ruben, ça, c'est un bon prompt. ». The key is behind e on the jury's desk (75, 7),
- *    out of a jump's reach (0.35): a 2-tower under it (F0 on Ruben at 2 players), the door after.
+ * 1. Le sas (x 1-15, no death): the team spawns in the airlock; Ruben, at the back, jumps into the
+ *    switch w: A to B, the wall a goes (and the staircase ahead flips in plain view).
+ * 2. La question piège (x 21-26, no death): « Garde la grille fermée » keeps the grille g shut for a
+ *    friend; Ruben's prompt, inverted as all semester, opens it for good (`keepOn`).
+ * 3. L'escalier (x 31-50, no death; Les Partiels' staircase): everyone up onto S1 (B), Ruben under
+ *    the switch s; on a countdown everyone jumps, Ruben's head hits s, S2 appears under them. The pit
+ *    under the bridge is floored, 7 under the tunnel.
+ * 4. Les pics (x 52-75, deadly): Ruben's « Sors les pics » (terminal r, timer 5 s) puts the first
+ *    strip k away; the second strip l is out exactly while k is away. Over k onto the island, and
+ *    wait there for Claude's answer to run out: then l goes (and k comes back behind).
+ * 5. Le ressort (x 89-95, deadly): the minuterie m needs 2 (Ruben, or two friends) and holds the saw
+ *    z away from the spring's throw 1.5 s after it is left. In rope order, the one in front steps
+ *    from m onto the spring and steers left into the upper corridor while the next two hold m;
+ *    Ruben, last, holds it alone.
+ * 6. La montée (x 81-83, deadly): the train up the shaft onto floor 2 (3 up: F0 on the one behind
+ *    him), F0's jump timed against the clock saw c sweeping over the lip.
+ * 7. Les néons (x 45-80, deadly): three deadly gaps bridged by grilles on logic expressions of three
+ *    neons: X "a|b", Y "!a", Z "c&!b". A friend's prompt lights a neon; Ruben's, inverted, puts it
+ *    out: Ruben is the NOT. A, cross X, B, Ruben back to put A out (Y appears, X holds on B), cross,
+ *    C, Ruben back to put B out (Z appears), cross.
+ * 8. La démo (x 6-46, deadly; the climax): the hatch h only Ruben breaks (`heavy`): the friends walk
+ *    on in the booth (la régie, a grille floor over the stage), Ruben drops onto the stage
+ *    (l'estrade), the rope through the grille. The jury's terminal j answers Ruben only
+ *    (`rubenOnly`) and only while "projo&wifi&!maj": Ruben's « Annule la mise à jour » (u) starts
+ *    the update, which puts the bugs x away; he crosses; a friend's « Annule la mise à jour » (v,
+ *    over the gap between the bugs and the saw) stops it again; every friend on the wifi toggle p
+ *    (need W-2) lifts the saw W from the stage into the booth, behind them; Ruben runs the clock
+ *    spikes i; a friend's « Allume le projo » (o, timer 4 s) over j; and Ruben's « Lance la démo »,
+ *    for once not inverted: « Bravo Ruben, ça, c'est un bon prompt. » The booth's floor and the exit
+ *    grille e open; the key on the jury's desk (a 2-tower on Ruben), the door.
  */
 import type { CoopLevelDef } from "../levelFormat";
-
-/** Claude's answer to Ruben's trap question (the effect inverted, as all semester). */
-const TRAP = "J'ai ouvert la grille en grand. C'était bien la question ?";
 
 export const coop10c: CoopLevelDef = {
   id: "coop10c",
@@ -47,36 +48,45 @@ export const coop10c: CoopLevelDef = {
   quote: "Et maintenant… la démo.",
   rubenSpawnsLeft: true,
   rows: [
-    "################################################################################", // 0
-    "################################################################################", // 1
-    "################################################################################", // 2
-    "################################################################################", // 3
-    "################################################################################", // 4
-    "################################################################################", // 5
-    "################################################################################", // 6
-    "###############################################################...........eK..##", // 7
-    "###############################################################...........e...##", // 8
-    "###############################################################...........e...##", // 9
-    "###########################......s........................g...............e..D##", // 10
-    "###########################..........................qq...g.....jj........e..D##", // 11
-    "###########################........4567bbbbbbbb######################pppp#######", // 12
-    "###########################......23............#################################", // 13
-    "#.........w....a.................111111........#################################", // 14
-    "#.S............a...............................#################################", // 15
-    "#######################################........#################################", // 16
-    "#######################################........#################################", // 17
-    "#######################################........#################################", // 18
-    "################################################################################", // 19
+    "####################################################################################################", // 0
+    "####################################################################################################", // 1
+    "####################################################################################################", // 2
+    "####################################################################################################", // 3
+    "####################################################################################################", // 4
+    "####################################################################################################", // 5
+    "####################################################################################################", // 6
+    "####################################################################################################", // 7
+    "####################################################################################################", // 8
+    "####################################################################################################", // 9
+    "####################################################################################################", // 10
+    "#################################################################################...################", // 11
+    "#################################################################################...################", // 12
+    "#############################################..###......###.......###...............################", // 13
+    "######..K....#oo.............vv...................CC.......BB........AA.........c...################", // 14
+    "######.......#oo.............vv...................CC.......BB........AA.............################", // 15
+    "######.......#ffffffpppppFFFFFFFFFFFFFFFFFhhh##ZZZ######YYY#######XXX############...################", // 16
+    "######D......ejj......................uu.....##...######...#######...############.........zz....####", // 17
+    "######D......ejj.....iiii.W....xxxxxx.uu.....##~~~######~~~#######~~~############.........zz....####", // 18
+    "###########################################################################################.....####", // 19
+    "###############################......s..............rr..........................................####", // 20
+    "###############################.....................rr....kkkkkk......llllll....................####", // 21
+    "###############################........4567bbbbbbbb######################################mmT########", // 22
+    "###############################......23............#################################################", // 23
+    "#.........w....a.....qq...g..........111111........#################################################", // 24
+    "#.S............a.....qq...g........................#################################################", // 25
+    "###########################################........#################################################", // 26
+    "###########################################........#################################################", // 27
+    "###########################################........#################################################", // 28
+    "####################################################################################################", // 29
   ],
   legend: {
-    // 1. Le sas: the A wall ahead, the switch over the airlock's back. No B wall behind (La BU's
-    // z): the team spawns in the airlock, so a hit never shuts a wall between two of them.
+    // 1. Le sas: the A wall ahead, the switch over the airlock's back.
     w: { kind: "switch" },
     a: { kind: "shelf", group: "A" },
-    // 2. L'escalier: S1 (B) once the airlock is through; the switch s over its left end (Ruben's
-    // spot, the back of the line: the way out is on the right, so nobody walks under s after the
-    // hit); S2h (2, 3) one lower under s and S2 (4-7) one shelf per landing column, then the bridge
-    // b over the dip. They never appear on a head: a jump a moment late still lands.
+    // 2. La question piège: Ruben's prompt, inverted, opens the grille for good.
+    q: { kind: "terminal", prompt: "Garde la grille fermée", link: "question", set: "off", reply: "J'ai ouvert la grille en grand. C'était bien la question ?", keepOn: true },
+    g: { kind: "gate", link: "question" },
+    // 3. L'escalier (Les Partiels' staircase, the countdown).
     s: { kind: "switch" },
     "1": { kind: "shelf", group: "B" },
     "2": { kind: "shelf", group: "A", spareHeads: true },
@@ -86,39 +96,78 @@ export const coop10c: CoopLevelDef = {
     "6": { kind: "shelf", group: "A", spareHeads: true },
     "7": { kind: "shelf", group: "A", spareHeads: true },
     b: { kind: "shelf", group: "A", spareHeads: true },
-    // 3. La démo. The trap question: « Garde la grille fermée » keeps it shut for a friend; Ruben's
-    // prompt does the opposite and opens it, for good (`keepOn`: a friend's prompt there is then
-    // refused). A grille shut again between two friends tied by the rope could pin the far one
-    // against Ruben with their link at 5.7 (skeptic, 5 players).
-    q: { kind: "terminal", prompt: "Garde la grille fermée", link: "question", set: "off", reply: TRAP, keepOn: true },
-    g: { kind: "gate", link: "question" },
-    // The jury's terminal: only Ruben's prompt, not inverted, powered by the projector plate three
-    // cells further (every friend on it: W-2).
+    // 4. Les pics: « Sors les pics », by Ruben, puts the first strip away for a while; the second
+    // strip is out exactly while the first is away.
+    r: { kind: "terminal", prompt: "Sors les pics", link: "pics", set: "off", timer: 5, reply: "J'ai rangé les pics. Enfin, la moitié." },
+    k: { kind: "spikes", dir: "up", link: "pics" },
+    l: { kind: "spikes", dir: "up", link: "pics", inverted: true },
+    // 5. Le ressort: the saw over the upper corridor's mouth slides right into the bay while the
+    // minuterie runs (Ruben alone, or two friends).
+    m: { kind: "plate", need: 2, link: "ressort", timer: 1.5 },
+    z: { kind: "saw", dx: 3, link: "ressort" },
+    // 6. La montée: a saw sweeps over the lip on the clock.
+    c: { kind: "saw", dx: 3, period: 3 },
+    // 7. Les néons: three grilles over deadly gaps, each on a logic expression of three neons. A
+    // friend's prompt lights a neon; Ruben's, inverted as always, puts it out.
+    A: { kind: "terminal", prompt: "Allume le néon A", link: "a", set: "on", reply: "J'ai éteint le néon A. Ambiance tamisée." },
+    B: { kind: "terminal", prompt: "Allume le néon B", link: "b", set: "on", reply: "J'ai éteint le néon B. C'est plus reposant, non ?" },
+    C: { kind: "terminal", prompt: "Allume le néon C", link: "c", set: "on", reply: "J'ai éteint le néon C. Économies d'énergie !" },
+    X: { kind: "gate", link: "a|b", inverted: true },
+    Y: { kind: "gate", link: "!a", inverted: true },
+    Z: { kind: "gate", link: "c&!b", inverted: true },
+    // 8. La démo: the hatch only Ruben breaks; the booth (la régie) over the stage (l'estrade), its
+    // floor a grille (the rope passes) that opens with the demo, and never shuts again.
+    h: { kind: "fragile", heavy: true },
+    f: { kind: "gate", link: "demo" },
+    F: { kind: "gate", link: "demo" },
+    // Every friend on it flips it (W-2: Ruben is on the stage below), so it never flips under a
+    // queue walking over it; the saw goes from the stage up into the booth, behind them.
+    p: { kind: "plate", need: "W-2", toggle: true, link: "wifi" },
+    W: { kind: "saw", dy: -3, link: "wifi" },
+    // The same prompt twice: Ruben's (on the stage) starts the update, a friend's (in the booth) stops it.
+    u: { kind: "terminal", prompt: "Annule la mise à jour", link: "maj", set: "off", reply: "Mise à jour lancée ! Plus que 47 minutes." },
+    v: { kind: "terminal", prompt: "Annule la mise à jour", link: "maj", set: "off" },
+    x: { kind: "spikes", dir: "up", link: "maj" },
+    // Under the wifi plate, so no friend ever drops onto them when the booth's floor opens.
+    i: { kind: "spikes", dir: "up", period: 2.4, duty: 0.35 },
+    o: { kind: "terminal", prompt: "Allume le projo", link: "projo", set: "on", timer: 4 },
     j: {
       kind: "terminal",
       prompt: "Lance la démo",
       link: "demo",
       set: "on",
-      power: "projo",
+      power: "projo&wifi&!maj",
       rubenOnly: true,
       reply: "Bravo Ruben, ça, c'est un bon prompt.",
     },
-    p: { kind: "plate", need: "W-2", link: "projo" },
     e: { kind: "gate", link: "demo" },
   },
   signs: [
-    { x: 6, y: 12.6, text: "Soutenance : la démo de Ruben" },
-    // 1. Le sas.
-    { x: 11.5, y: 13.45, text: "Saute sous le bloc : A ↔ B" },
-    // 2. L'escalier.
-    { x: 38, y: 10.6, text: "Tous sur l'étagère," },
-    { x: 38, y: 11.45, text: "Ruben sous le bloc" },
-    { x: 42, y: 14.6, text: "« 3, 2, 1, saute ! »" },
-    // 3. La démo.
-    { x: 56, y: 9.45, text: "Question piège du jury" },
-    { x: 68.5, y: 7.6, text: "Projo : tous les potes sur la plaque" },
-    { x: 68.5, y: 8.45, text: "Ruben, c'est ta démo !" },
-    { x: 75.5, y: 9.45, text: "Clé sur le bureau :" },
-    { x: 75.5, y: 10.3, text: "courte échelle !" },
+    { x: 7, y: 22.6, text: "Soutenance : la démo de Ruben" },
+    // 1-2. Le sas, la question piège.
+    { x: 8, y: 23.45, text: "Le sas" },
+    { x: 23.5, y: 23.45, text: "Question piège du jury" },
+    // 3. L'escalier.
+    { x: 34, y: 21.2, text: "L'escalier" },
+    { x: 34, y: 22.05, text: "Ensemble ?" },
+    // 4. Les pics.
+    { x: 56, y: 19.45, text: "Les pics" },
+    { x: 66.5, y: 19.45, text: "Et quand Claude a fini ?" },
+    // 5. Le ressort.
+    { x: 87, y: 19.5, text: "Le ressort" },
+    { x: 89.5, y: 22.6, text: "Ruben pèse 2" },
+    // 6. La montée.
+    { x: 82, y: 10.45, text: "La montée" },
+    // 7. Les néons: what lights each grille.
+    { x: 62, y: 11.6, text: "Les néons" },
+    { x: 67, y: 12.45, text: "A ou B" },
+    { x: 57, y: 12.45, text: "pas A" },
+    { x: 48, y: 12.45, text: "C et pas B" },
+    // 8. La démo.
+    { x: 43, y: 12.6, text: "Ruben pèse lourd…" },
+    { x: 31, y: 12.6, text: "La régie" },
+    { x: 31, y: 19.6, text: "L'estrade" },
+    { x: 20, y: 12.6, text: "La démo : projo, Wi-Fi, pas de mise à jour" },
+    { x: 9, y: 13.0, text: "Le bureau du jury" },
   ],
 };
