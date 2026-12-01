@@ -150,31 +150,60 @@ function generale(n: number): Phase[] {
 
 // --- Beat 2: la répétition ---------------------------------------------------------------------
 /**
- * The middle floor (floor top 12), going left: the projector y on its plate n (x 37), the plate d
- * (x 22-23, need 2) far to the left, the plate t (x 6-7) under the trap's terminal U, the trap L
- * (x 1-3) over the shaft down to floor 1.
+ * The middle floor (floor top 12), going left: the projector y on its plate n (x 22, a crate stop on
+ * its left: it only goes right), the plate t far right (x 41-42, where the drop lands; a stop past
+ * it), the plate d (x 10-11, need 2) and the trap's terminal U (x 6-7) far left, the trap L (x 1-3)
+ * over the shaft down to floor 1. U answers on "a2&b2&!c2": something on d, something on t, nothing
+ * on n; t is too far from U for anyone: the projector holds it, Ruben holds d.
  */
 const crateX = (w: CoopWorld) => w.props.crates[0]!.x;
 
-/** Hold left (pushing) until the projector stands on d. */
-function pushToD(): Goal {
-  return { label: "push the projector onto d", step: (c) => (crateX(c.w) > 22.3 ? BIT_LEFT : 0), done: (c) => crateX(c.w) <= 22.3 };
+/** Hold right (pushing) until the projector stands on t. */
+function pushToT(): Goal {
+  return { label: "push the projector onto t", step: (c) => (crateX(c.w) < 41.9 ? BIT_RIGHT : 0), done: (c) => crateX(c.w) >= 41.9 };
+}
+
+/** Walk to x, jumping over the projector on the way (a run and a jump once within 1.6 of it). */
+function overCrate(x: number): Goal {
+  const w0 = walk(x, { ...never, tol: 0.15 });
+  let hold = 0;
+  return {
+    label: `over the projector to ${x}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      const cx = crateX(c.w) + 0.5;
+      const bits = w0.step(c);
+      if (hold > 0) {
+        hold--;
+        return bits | BIT_JUMP;
+      }
+      const ahead = x < b.cx ? b.cx - cx : cx - b.cx;
+      if (b.grounded && ahead > 0.9 && ahead < 1.6 && Math.abs(b.cx - x) > 1.5) {
+        hold = 40;
+        return bits | BIT_JUMP | BIT_JUMP_PRESS;
+      }
+      return bits;
+    },
+    done: (c) => w0.done!(c),
+  };
 }
 
 function repetition(n: number): Phase[] {
   const l = line(n);
-  const behindCrate = queue(l, 37.45, -1.0);
-  const atTrap = queue(l, 6.6, -1.0);
+  const landed = queue(l, 39.45, -1.0);
+  const pushers = queue([...l].reverse(), 20.55, 1.0).reverse() as Array<[Role, number]>;
+  const atTrap = queue(l, 6.6, -1.0).map(([r, x]): [Role, number] => [r, r === "R" ? Math.max(x, 10.6) : x]);
   return [
     {
-      name: "2. down the drop, the line behind the projector",
-      do: Object.fromEntries(behindCrate.map(([r, x]) => [r, seq(downTo(42, 10.9), walk(x, { ...never, tol: 0.15 }))])),
-      until: cond.all(allNear(behindCrate, 0.3), (w) => w.bodies.every((b) => b.y + b.height > 11.9)),
+      name: "2. down the drop onto the middle floor",
+      do: Object.fromEntries(landed.map(([r, x]) => [r, seq(downTo(42, 10.9), walk(x, { ...never, tol: 0.15 }))])),
+      until: cond.all(allNear(landed, 0.3), (w) => w.bodies.every((b) => b.y + b.height > 11.9)),
       timeout: 15,
     },
-    { name: "2. everyone pushes the projector left onto the plate d", do: { "*": () => pushToD() }, until: cond.all((w) => crateX(w) <= 22.3, cond.plateActive("d"), (w) => w.bodies.every((b) => Math.abs(b.vx) < 0.5)), timeout: 15 },
-    { name: "2. over the projector to the trap's terminal, F0 on t", do: goTo(atTrap, {}), until: allNear(atTrap, 0.3), timeout: 12 },
-    { name: "2. F0 prompts « Ouvre la trappe »: projector on d, someone on t, nothing on n: it opens", do: { F0: use() }, until: linkOn("trappe"), timeout: 2 },
+    { name: "2. over the projector, the line left of it, Ruben against it", do: Object.fromEntries(pushers.map(([r, x]) => [r, overCrate(x)])), until: allNear(pushers, 0.3), timeout: 12 },
+    { name: "2. Ruben (with the others behind him) pushes the projector right onto t", do: { "*": () => pushToT() }, until: cond.all((w) => crateX(w) >= 41.9, cond.plateActive("t"), (w) => w.bodies.every((b) => Math.abs(b.vx) < 0.5)), timeout: 15 },
+    { name: "2. back left to the trap: F0 at its terminal, Ruben on d", do: goTo(atTrap, {}), until: allNear(atTrap, 0.3), timeout: 15 },
+    { name: "2. F0 prompts « Ouvre la trappe »: projector on t, Ruben on d, nothing on n: it opens", do: { F0: use() }, until: linkOn("trappe"), timeout: 2 },
   ];
 }
 
@@ -184,39 +213,62 @@ function downTo(x: number, feet: number): Goal {
   return { label: `down at ${x}`, step: (c) => w0.step(c), done: (c) => c.w.bodies[c.i]!.y + c.w.bodies[c.i]!.height >= feet && c.w.bodies[c.i]!.grounded };
 }
 
-// --- Beat 3: la question piège -----------------------------------------------------------------
-/** Floor 1 (floor top 22): the trap question's grille g (x 26) and its terminal q (x 21-22). */
-const AT_GRILLE = 25.55;
-/** The furthest right Ruben's centre touches q from (its box ends at 23). */
-const ON_Q = 22.4;
+// --- Beat 3: l'escalier -----------------------------------------------------------------------
+/**
+ * Floor 1: the corridor (floor top 26) from the shaft's foot to the approach (x 31-36), S1 (A, x
+ * 37-42, top 24), the switch s over x 37, S2h (B, x 37-38, top 23), S2 (B, x 39-42, top 22), the
+ * bridge (B, x 43-50, top 22).
+ */
+const UNDER_S = 37.5;
+const CLIMB_FROM = 36.4;
+/** Seat order on S1, left to right: Ruben under the switch, then his neighbour... F0 at the right. */
+const s1Spots = (n: number) => queue([...line(n)].reverse(), UNDER_S, -1.0).reverse() as Array<[Role, number]>;
 
-function toQuestion(n: number): Phase[] {
-  const spots = queue(line(n), AT_GRILLE, 0.95).map(([r, x]): [Role, number] => [r, r === "R" ? Math.min(x, ON_Q) : x]);
+/** Down the shaft into the corridor, along it to the staircase, then up onto S1 one by one (Ruben last, under the switch). */
+function toStaircase(n: number): Phase[] {
+  const l = line(n);
+  const approach = queue(l, 35.6);
+  const spots = s1Spots(n);
+  const phases: Phase[] = [
+    {
+      name: "3. down the shaft into floor 1's corridor, along it to the staircase",
+      // Front first: each one steps into the shaft once the one before him hangs in it.
+      do: Object.fromEntries(approach.map(([r, x], k) => [r, seq(when((w) => k === 0 || feetOf(w, approach[k - 1]![0]) > 13.5, downTo(2, 25.9)), walk(x, { ...never, tol: 0.15 }))])),
+      until: allNear(approach, 0.3),
+      timeout: 15,
+    },
+  ];
+  l.forEach((r, k) => {
+    const up: Array<[Role, number]> = spots.slice(0, k + 1).map(([q, x]) => [q, x - 1.0 * (n - 1 - k)]);
+    const behind: Phase["do"] = goTo(queue(l.slice(k + 1), CLIMB_FROM - 0.9));
+    phases.push({
+      name: `3. ${r} up onto S1`,
+      do: { ...behind, ...goTo(up.slice(0, k)), [r]: seq(walk(CLIMB_FROM, { ...never, tol: 0.15 }), jumpTo(UNDER_S, { rise: 0.15 }), walk(UNDER_S, { ...never, tol: 0.1 })) },
+      until: cond.all(cond.standsAbove(r, 24), allNear(up, 0.15)),
+      timeout: 6,
+    });
+  });
+  return phases;
+}
+
+/** « 3, 2, 1, saute ! »: everyone on S1 jumps at once; Ruben's head (under the switch) hits it. */
+function countdown(): Phase[] {
   return [
     {
-      name: "3. down the shaft onto floor 1, along it to the trap question",
-      // Front first: each one steps into the shaft once the one before him hangs in it.
-      do: Object.fromEntries(
-        spots.map(([r, x], k) => [
-          r,
-          seq(
-            when((w) => k === 0 || feetOf(w, spots[k - 1]![0]) > 13.5, downTo(2, 21.9)),
-            walk(x, { ...never, tol: 0.15 }),
-          ),
-        ]),
-      ),
-      until: allNear(spots, 0.3),
-      timeout: 15,
+      name: "3. the countdown: everyone jumps, Ruben's head hits the switch: S1 goes, S2 appears under them",
+      do: { "*": () => hop() },
+      until: cond.all((w) => w.props.active === "B", cond.allAbove(23)),
+      timeout: 4,
     },
   ];
 }
 
-function question(): Phase[] {
-  return [{ name: "3. Ruben prompts « Garde la grille fermée »: Claude does the opposite, the grille opens", do: { R: use() }, until: cond.gateOpen("g"), timeout: 2 }];
+function escalier(n: number): Phase[] {
+  return [...toStaircase(n), ...countdown()];
 }
 
 /** The opening, up to the spikes. */
-const opening = (n: number): Phase[] => [...generale(n), ...repetition(n), ...toQuestion(n), ...question()];
+const opening = (n: number): Phase[] => [...generale(n), ...repetition(n), ...escalier(n)];
 
 // --- Beat 4: les pics -------------------------------------------------------------------------
 /** Ruben's terminal r (x 52-53), the first strip k (x 58-63), the island (x 64-69), the second strip l (x 70-75). */
@@ -457,7 +509,7 @@ function laDemo(n: number): Phase[] {
 export const solution: CoopSolution = (n) => [...opening(n), ...toPics(n), ...pics(n), ...ressort(n), ...montee(n), ...neons(n), ...laDemo(n)];
 
 /** The solution's pieces, for probes and tests. */
-export const parts = { generale, repetition, toQuestion, question, toPics, pics, ressort, montee, neons, toHatch, demo, desk };
+export const parts = { generale, repetition, toStaircase, countdown, toPics, pics, ressort, montee, neons, toHatch, demo, desk };
 
 // --- Shortcuts that must fail -----------------------------------------------------------------
 
