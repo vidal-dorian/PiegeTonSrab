@@ -148,19 +148,19 @@ function hopAll(order: Role[], to: (k: number) => number, past: number): Phase["
 
 /** Beat 1: the draft starts on plate b (x 8), plate a (x 12-13, exactly 2, latched), the door at x 20. */
 const DRAFT_ON_A = 12;
-/** Beat 2a: the draft's pan k (x 26; the draft stops on it), the bridge n (x 27-28), the far floor x 29-34. */
+/** Beat 2: the draft's pan k (x 26; the draft stops on it), the bridge n (x 27-28), the far floor x 29-34. */
 const DRAFT_ON_K = 26;
 const PAST_N = 29.45;
-/** Beat 2b: the bridge r (x 35-36), the jury's pan l right after it (x 37-41, the jury at x 41). */
+/** Beat 3: the bridge r (x 35-36), the jury's pan l right after it (x 37-41, the jury at x 41). */
 const BEFORE_R = 34.4;
 const NB_ON_L = 38.8;
 const R_ON_L = 37.85;
 const NB_BACK = 36.0;
-/** Beat 3: the timer plate t (x 49-54), the project (x 57), the mouth (last floor cell x 76), the bridge (x 77-83). */
+/** Beat 4: the timer plate t (x 49-54), the project (x 57), the mouth (last floor cell x 76), the bridge (x 77-83). */
 const T_SPOT = (k: number) => 53.5 - k;
 const MOUTH_CRATE = 76.25;
 const ACROSS = 84.5;
-/** Beat 4: the room under the desk (x 90-94, plate H), the mouth (x 95, plate M), pad A (x 96). */
+/** Beat 5: the room under the desk (x 90-94, plate H), the mouth (x 95, plate M), pad A (x 96). */
 const CRATE_STOP = 90;
 const MOUTH = 95.5;
 const PAD_A = 96.5;
@@ -170,13 +170,16 @@ const KEY = 94.5;
 const H_SPOT = (k: number) => 94.3 - 0.85 * k;
 /** The hauls: the ones up walk left on the desk (top 10) to here. */
 const HAUL_TO = 88;
-/** Beat 6 (on the desk): plate g (x 70-74), the spikes (x 75-76), two free cells (x 77-78), plate e (x 79-83). */
-const SPIKES_EDGE = 77.9;
-const E_SPOT = (k: number) => 79.5 + 0.85 * k;
+/** Beat 6 (on the desk): plate g (x 73-77), the spikes (x 78-79), two free cells (x 80-81), plate e (x 82-86). */
+const SPIKES_EDGE = 80.9;
+const E_SPOT = (k: number) => 82.5 + 0.85 * k;
 /** Ruben first stops on g's right end (his rope to the friend on e), then makes room at its left end. */
-const G_FIRST = 74.4;
-const G_RUBEN = 70.5;
-const G_SPOT = (k: number) => 71.35 + 0.85 * k;
+const G_FIRST = 77.4;
+const G_RUBEN = 73.5;
+const G_SPOT = (k: number) => 74.35 + 0.85 * k;
+/** Beat 7: plate x (x 67-71, exactly W-1), the saw (x 64-65), the door (x 58). */
+const X_SPOT = (k: number) => 67.5 + 0.85 * k;
+const OFF_X = 72.5;
 const DOOR = 58.5;
 
 // --- Phases ----------------------------------------------------------------------------------
@@ -188,11 +191,11 @@ function pesee(n: number): Phase[] {
   order.slice(1).forEach((r, k) => (follow[r] = go((w) => body(w, "R").cx - 0.85 * (k + 1), 0.2, true)));
   return [
     { name: "1. Ruben pushes the draft off plate b onto plate a: exactly 2, the door opens", do: follow, until: cond.all((w) => draft(w).x >= DRAFT_ON_A - 1e-6, gateOpen("G")), timeout: 10 },
-    { name: "2a. Ruben pushes the draft on through the door onto pan k", do: follow, until: (w) => draft(w).x >= DRAFT_ON_K - 1e-6, timeout: 12 },
+    { name: "2. Ruben pushes the draft on through the door onto pan k", do: follow, until: (w) => draft(w).x >= DRAFT_ON_K - 1e-6, timeout: 12 },
   ];
 }
 
-/** Beat 2a: the draft on pan k holds the bridge n for 2 at a time: everyone crosses, one by one. */
+/** Beat 2: the draft on pan k holds the bridge n for 2 at a time: everyone crosses, one by one. */
 function brouillon(n: number): Phase[] {
   const order = line(n);
   const d: Phase["do"] = {};
@@ -201,22 +204,22 @@ function brouillon(n: number): Phase[] {
     const ahead = order[k - 1];
     d[r] = ahead ? when((w) => body(w, ahead).cx > PAST_N + 0.3 && body(w, ahead).grounded, g) : g;
   });
-  return [{ name: "2a. one by one over the draft and the bridge n, Ruben first", do: d, until: cond.all(...order.map((r, k) => cond.near(r, BEFORE_R - 0.85 * k, 0.25))), timeout: 20 }];
+  return [{ name: "2. one by one over the draft and the bridge n, Ruben first", do: d, until: cond.all(...order.map((r, k) => cond.near(r, BEFORE_R - 0.85 * k, 0.25))), timeout: 20 }];
 }
 
-/** Beat 2b: the neighbour crosses the bridge r first and stands on the jury's pan; then Ruben; then he steps back behind Ruben. */
+/** Beat 3: the neighbour crosses the bridge r first and stands on the jury's pan; then Ruben; then he steps back behind Ruben. */
 function balance(n: number): Phase[] {
   const order = line(n);
   const nb = order[1]!;
   return [
-    { name: `2b. ${nb} hops over Ruben`, do: { [nb]: hopOver(BEFORE_R + 0.9) }, until: (w) => body(w, nb).cx > body(w, "R").cx + 0.5 && body(w, nb).grounded, timeout: 6 },
-    { name: `2b. ${nb} crosses alone and stands on the jury's pan`, do: { [nb]: go(() => NB_ON_L, 0.15, true) }, until: cond.near(nb, NB_ON_L, 0.2), timeout: 6 },
-    { name: "2b. Ruben crosses alone onto the jury's pan", do: { R: go(() => R_ON_L, 0.15, true) }, until: cond.near("R", R_ON_L, 0.2), timeout: 6 },
-    { name: `2b. ${nb} hops back over Ruben onto the bridge (the jury's pan holds him now)`, do: { [nb]: seq(hopOver(NB_BACK), go(() => NB_BACK, 0.15, true)) }, until: cond.near(nb, NB_BACK, 0.2), timeout: 6 },
+    { name: `3. ${nb} hops over Ruben`, do: { [nb]: hopOver(BEFORE_R + 0.9) }, until: (w) => body(w, nb).cx > body(w, "R").cx + 0.5 && body(w, nb).grounded, timeout: 6 },
+    { name: `3. ${nb} crosses alone and stands on the jury's pan`, do: { [nb]: go(() => NB_ON_L, 0.15, true) }, until: cond.near(nb, NB_ON_L, 0.2), timeout: 6 },
+    { name: "3. Ruben crosses alone onto the jury's pan", do: { R: go(() => R_ON_L, 0.15, true) }, until: cond.near("R", R_ON_L, 0.2), timeout: 6 },
+    { name: `3. ${nb} hops back over Ruben onto the bridge (the jury's pan holds him now)`, do: { [nb]: seq(hopOver(NB_BACK), go(() => NB_BACK, 0.15, true)) }, until: cond.near(nb, NB_BACK, 0.2), timeout: 6 },
   ];
 }
 
-/** Beat 3: the project to the mouth first; everyone on the timer; then the project across in time. */
+/** Beat 4: the project to the mouth first; everyone on the timer; then the project across in time. */
 function minuterie(n: number): Phase[] {
   const order = line(n);
   const toMouth: Phase["do"] = { R: go((w) => (projet(w).x >= MOUTH_CRATE ? body(w, "R").cx : 99), 0.2) };
@@ -226,13 +229,13 @@ function minuterie(n: number): Phase[] {
   const rush: Phase["do"] = { R: hold(1) };
   order.slice(1).forEach((r, k) => (rush[r] = go((w) => body(w, "R").cx - 0.85 * (k + 1), 0.3, true)));
   return [
-    { name: "3. Ruben pushes the project up to the bridge's mouth", do: toMouth, until: (w) => projet(w).x >= MOUTH_CRATE, timeout: 20 },
-    { name: "3. everyone back onto the timer plate", do: onT, until: cond.all(...order.map((r, k) => cond.near(r, T_SPOT(k), 0.25))), timeout: 15 },
-    { name: "3. off the plate: Ruben runs to the project and pushes it over the bridge in time", do: rush, until: (w) => projet(w).x >= CRATE_STOP - 1e-6 && w.bodies.every((b) => b.cx > ACROSS && b.grounded), timeout: 15 },
+    { name: "4. Ruben pushes the project up to the bridge's mouth", do: toMouth, until: (w) => projet(w).x >= MOUTH_CRATE, timeout: 20 },
+    { name: "4. everyone back onto the timer plate", do: onT, until: cond.all(...order.map((r, k) => cond.near(r, T_SPOT(k), 0.25))), timeout: 15 },
+    { name: "4. off the plate: Ruben runs to the project and pushes it over the bridge in time", do: rush, until: (w) => projet(w).x >= CRATE_STOP - 1e-6 && w.bodies.every((b) => b.cx > ACROSS && b.grounded), timeout: 15 },
   ];
 }
 
-/** Beat 4: the project on plate H with the friends, the neighbour in the mouth, Ruben on pad A. */
+/** Beat 5: the project on plate H with the friends, the neighbour in the mouth, Ruben on pad A. */
 function catapulte(n: number): Phase[] {
   const order = line(n);
   const nb = order[1]!;
@@ -240,13 +243,13 @@ function catapulte(n: number): Phase[] {
   over.R = seq(hopOver(CRATE_STOP + 2.5), walk(PAD_A, { drop: true, jump: "never", tol: 0.15 }));
   return [
     {
-      name: "4. Ruben hops over the project and steps down onto pad A; the others hop over it onto plate H",
+      name: "5. Ruben hops over the project and steps down onto pad A; the others hop over it onto plate H",
       do: over,
       until: cond.all(cond.near("R", PAD_A, 0.25), (w) => feet(w, "R") > 14.55, ...order.slice(1).map((r, k) => cond.near(r, H_SPOT(k), 0.25))),
       timeout: 14,
     },
-    { name: `4. ${nb} steps into the mouth: the question falls, Ruben flies onto the desk`, do: { [nb]: go(() => MOUTH, 0.15, true), R: fly(LANDING, 11.2) }, until: cond.all(cond.standsAbove("R", 10), (w) => body(w, "R").cx < 95.9), timeout: 8 },
-    { name: "4. Ruben picks up the key", do: { R: walk(KEY, never) }, until: cond.keyTaken, timeout: 4 },
+    { name: `5. ${nb} steps into the mouth: the question falls, Ruben flies onto the desk`, do: { [nb]: go(() => MOUTH, 0.15, true), R: fly(LANDING, 11.2) }, until: cond.all(cond.standsAbove("R", 10), (w) => body(w, "R").cx < 95.9), timeout: 8 },
+    { name: "5. Ruben picks up the key", do: { R: walk(KEY, never) }, until: cond.keyTaken, timeout: 4 },
   ];
 }
 
@@ -260,7 +263,7 @@ function hisse(n: number): Phase[] {
     const d: Phase["do"] = { [h]: hold(1) };
     up.forEach((r, k) => (d[r] = walk(HAUL_TO - 0.85 * (j - 1 - k), never)));
     order.slice(j + 1).forEach((r, k) => (d[r] = go(() => MOUTH - 1 - 0.85 * k, 0.3, true)));
-    phases.push({ name: `4. ${order[j - 1]} hauls ${h} up onto the desk`, do: d, until: cond.all(cond.standsAbove(h, 10), (w) => body(w, h).cx < 96.2), timeout: 12 });
+    phases.push({ name: `5. ${order[j - 1]} hauls ${h} up onto the desk`, do: d, until: cond.all(cond.standsAbove(h, 10), (w) => body(w, h).cx < 96.2), timeout: 12 });
   }
   return phases;
 }
@@ -277,11 +280,24 @@ function relais(n: number): Phase[] {
     { name: "6. the friends onto plate e, Ruben at the spikes' edge", do: onE, until: cond.all(cond.near("R", SPIKES_EDGE, 0.15), ...fs.map((r, k) => cond.near(r, E_SPOT(k), 0.2))), timeout: 15 },
     { name: "6. the spikes go: Ruben crosses onto plate g", do: { R: go(() => G_FIRST, 0.15, true) }, until: cond.near("R", G_FIRST, 0.2), timeout: 6 },
     { name: "6. Ruben holds plate g: the friends cross", do: cross, until: cond.all(cond.near("R", G_RUBEN, 0.2), ...fs.map((r, k) => cond.near(r, G_SPOT(k), 0.2))), timeout: 12 },
-    { name: "6. everyone through the door", do: { "*": () => seq(go(() => DOOR, 0.3), enter()) }, until: cond.won, timeout: 30 },
   ];
 }
 
-export const solution: CoopSolution = (n) => [...pesee(n), ...brouillon(n), ...balance(n), ...minuterie(n), ...catapulte(n), ...hisse(n), ...relais(n)];
+/** Beat 7: everyone but the last friend on plate x (exactly W-1): the saw goes up; then through the door before it comes back. */
+function scie(n: number): Phase[] {
+  const order = line(n);
+  const on = order.slice(0, -1);
+  const last = order[order.length - 1]!;
+  const d: Phase["do"] = { [last]: go(() => OFF_X, 0.15, true) };
+  on.forEach((r, k) => (d[r] = go(() => X_SPOT(k), 0.15, true)));
+  const sawUp = (w: CoopWorld) => w.props.saws[0]!.p >= 1 - 1e-6;
+  return [
+    { name: `7. everyone but ${last} onto plate x (exactly W-1): the saw goes up`, do: d, until: cond.all(sawUp, cond.near(last, OFF_X, 0.2), ...on.map((r, k) => cond.near(r, X_SPOT(k), 0.2))), timeout: 12 },
+    { name: "7. everyone through the door before the saw comes back", do: { "*": () => seq(go(() => DOOR, 0.3), enter()) }, until: cond.won, timeout: 20 },
+  ];
+}
+
+export const solution: CoopSolution = (n) => [...pesee(n), ...brouillon(n), ...balance(n), ...minuterie(n), ...catapulte(n), ...hisse(n), ...relais(n), ...scie(n)];
 
 
 // --- Shortcuts that must fail --------------------------------------------------------------
@@ -374,10 +390,10 @@ function catapultWithoutProject(n: number): Phase[] {
   const over: Phase["do"] = hopAll(order, (k) => (k === 0 ? 92.5 : H_SPOT(k - 1)), 89.8);
   over.R = seq(hopOver(92.5), walk(PAD_A, { drop: true, jump: "never", tol: 0.15 }));
   return [
-    ...cut(n, "3. off the plate"),
-    { name: "3. off the plate: the project only as far as the far floor", do: rush, until: (w) => projet(w).x >= 88.7 && allPast(ACROSS)(w), timeout: 15 },
+    ...cut(n, "4. off the plate"),
+    { name: "4. off the plate: the project only as far as the far floor", do: rush, until: (w) => projet(w).x >= 88.7 && allPast(ACROSS)(w), timeout: 15 },
     {
-      name: "4. Ruben onto pad A, the friends over the project onto plate H",
+      name: "5. Ruben onto pad A, the friends over the project onto plate H",
       do: over,
       until: cond.all(cond.near("R", PAD_A, 0.25), (w) => feet(w, "R") > 14.55, ...order.slice(1).map((r, k) => cond.near(r, H_SPOT(k), 0.25))),
       timeout: 16,
@@ -388,21 +404,21 @@ function catapultWithoutProject(n: number): Phase[] {
 export const shortcuts: Record<string, CoopSolution> = {
   /** Beat 2: the draft left on plate a; the bridge n carries more than its empty pan k, whoever steps on it. */
   "Ruben crosses the draft's bridge with nothing on its pan": (n) => [
-    ...cut(n, "2a. Ruben pushes"),
+    ...cut(n, "2. Ruben pushes"),
     { name: "the draft stays on plate a; the team walks to the bridge n, Ruben in front", do: { R: go(() => 25.4, 0.15), ...followRuben(n) }, until: cond.near("R", 25.4, 0.2), timeout: 10 },
     { name: "ATTEMPT: Ruben walks across the bridge n", do: { R: go(() => 31, 0.15, true) }, until: (w) => body(w, "R").cx > PAST_N && body(w, "R").grounded && feet(w, "R") < 14.05, timeout: 6 },
   ],
   /** Beat 2: under the 2-high ceiling a jump rises 1.1 and carries about 1.7: it never clears the 2-wide bridge, and the bridge counts a body in the air over it. */
   "a friend runs and jumps over the draft's bridge": (n) => [
-    ...cut(n, "2a. Ruben pushes"),
+    ...cut(n, "2. Ruben pushes"),
     { name: "the draft stays on plate a; F0 to the corridor, the others behind", do: { F0: go(() => 22.5, 0.15), R: go(() => 21.4, 0.2), ...Object.fromEntries(line(n).slice(1, -1).map((r, k) => [r, go(() => 20.6 - 0.85 * k, 0.3)])) }, until: cond.near("F0", 22.5, 0.2), timeout: 12 },
     { name: "ATTEMPT: F0 runs and jumps over the bridge n", do: { F0: runAndJump(26.3, 1) }, until: (w) => body(w, "F0").cx > PAST_N && body(w, "F0").grounded && feet(w, "F0") < 14.05, timeout: 4 },
   ],
   /** Beat 3: the jury weighs 1, Ruben 2: Ruben first sinks the bridge r. */
-  "Ruben crosses the jury's bridge first": (n) => [...cut(n, "2b."), { name: "ATTEMPT: Ruben walks across the bridge r onto the jury's pan", do: { R: go(() => R_ON_L, 0.15, true) }, until: cond.near("R", R_ON_L, 0.2), timeout: 6 }],
+  "Ruben crosses the jury's bridge first": (n) => [...cut(n, "3. "), { name: "ATTEMPT: Ruben walks across the bridge r onto the jury's pan", do: { R: go(() => R_ON_L, 0.15, true) }, until: cond.near("R", R_ON_L, 0.2), timeout: 6 }],
   /** Beat 3: the same jump, the same 2-high ceiling. */
   "Ruben runs and jumps over the jury's bridge": (n) => [
-    ...cut(n, "2b."),
+    ...cut(n, "3. "),
     { name: "Ruben backs up", do: { R: go(() => 31.6, 0.15), ...Object.fromEntries(line(n).slice(1).map((r, k) => [r, go(() => 30.75 - 0.85 * k, 0.3)])) }, until: cond.near("R", 31.6, 0.2), timeout: 8 },
     { name: "ATTEMPT: Ruben runs and jumps over the bridge r", do: { R: runAndJump(34.3, 1) }, until: (w) => body(w, "R").cx > 37.4 && body(w, "R").grounded && feet(w, "R") < 14.05, timeout: 4 },
   ],
@@ -412,7 +428,7 @@ export const shortcuts: Record<string, CoopSolution> = {
     const onT: Phase["do"] = {};
     order.forEach((r, k) => (onT[r] = go(() => T_SPOT(k), 0.2)));
     return [
-      ...cut(n, "3. Ruben pushes the project up"),
+      ...cut(n, "4. Ruben pushes the project up"),
       { name: "everyone onto the timer plate first (the project at home)", do: onT, until: cond.all(...order.map((r, k) => cond.near(r, T_SPOT(k), 0.25))), timeout: 15 },
       { name: "ATTEMPT: off the plate, Ruben pushes the project from its home over the bridge", do: { R: hold(1), ...followRuben(n, false) }, until: (w) => projet(w).x >= 84 && allPast(ACROSS)(w), timeout: 20 },
     ];
@@ -447,6 +463,22 @@ export const shortcuts: Record<string, CoopSolution> = {
       { name: "ATTEMPT: everyone walks to the door, close behind Ruben", do: { R: go(() => DOOR, 0.3, true), ...followRuben(n, false) }, until: (w) => w.bodies.every((b) => b.cx < 69.5 && b.grounded), timeout: 12 },
     ];
   },
+  /** Beat 7: the whole team on plate x is W, not W-1: the saw stays down in the corridor. */
+  "everyone on plate x: the saw stays down": (n) => {
+    const order = line(n);
+    const d: Phase["do"] = {};
+    order.forEach((r, k) => (d[r] = go(() => X_SPOT(k), 0.15, true)));
+    return [
+      ...cut(n, "7. everyone but"),
+      { name: "everyone onto plate x", do: d, until: cond.all(...order.map((r, k) => cond.near(r, X_SPOT(k), 0.2))), timeout: 12 },
+      { name: "ATTEMPT: the saw goes up", do: {}, until: (w) => w.props.saws[0]!.p >= 1 - 1e-6, timeout: 4 },
+    ];
+  },
+  /** Beat 7: walking over plate x hits exactly W-1 only for a moment; the slow saw barely lifts and cuts the first one there. */
+  "the team walks over plate x straight into the saw": (n) => [
+    ...cut(n, "7. everyone but"),
+    { name: "ATTEMPT: everyone walks to the door without stopping", do: { R: go(() => DOOR, 0.3, true), ...followRuben(n, false) }, until: (w) => w.bodies.every((b) => b.cx < 63.4 && b.grounded), timeout: 10 },
+  ],
 };
 
 // --- Recoveries that must finish -----------------------------------------------------------
@@ -462,11 +494,11 @@ export const recoveries: Record<string, CoopSolution> = {
     const back: Phase["do"] = {};
     order.forEach((r, k) => (back[r] = goOver(() => 55.5 - 0.85 * k)));
     return [
-      ...cut(n, "3. Ruben pushes the project up"),
+      ...cut(n, "4. Ruben pushes the project up"),
       { name: "everyone onto the timer plate (the project at home)", do: onT, until: cond.all(...order.map((r, k) => cond.near(r, T_SPOT(k), 0.25))), timeout: 15 },
       { name: "everyone over the bridge without the project, onto the twin plate Y", do: toY, until: cond.all(...order.map((r, k) => cond.near(r, 88.5 - 0.85 * k, 0.25))), timeout: 15 },
       { name: "off Y: back over the bridge, behind the project", do: back, until: cond.all(...order.map((r, k) => cond.near(r, 55.5 - 0.85 * k, 0.3))), timeout: 20 },
-      ...from(n, "3. Ruben pushes the project up"),
+      ...from(n, "4. Ruben pushes the project up"),
     ];
   },
   /** Beat 4: the project pushed onto the bridge as the timer runs out falls into the pit and is back home; again. */
@@ -475,24 +507,24 @@ export const recoveries: Record<string, CoopSolution> = {
     const back: Phase["do"] = {};
     order.forEach((r, k) => (back[r] = goOver(() => 55.5 - 0.85 * k)));
     return [
-      ...cut(n, "3. off the plate"),
+      ...cut(n, "4. off the plate"),
       { name: "off the plate: everyone to the mouth, the project still on it", do: { R: go(() => MOUTH_CRATE - 0.85, 0.1, true), ...followRuben(n, false) }, until: cond.near("R", MOUTH_CRATE - 0.85, 0.15), timeout: 8 },
       { name: "a moment too long", do: {}, until: timer(4), timeout: 6 },
       { name: "Ruben pushes the project onto the bridge, and stops at the mouth", do: { R: go((w) => (projet(w).x < 77.25 ? 99 : body(w, "R").cx), 0.1, true) }, until: (w) => projet(w).x >= 77.25 || projet(w).atHome, timeout: 6 },
       { name: "the bridge goes: the project falls, back home", do: {}, until: (w) => projet(w).atHome, timeout: 10 },
       { name: "everyone back behind the project", do: back, until: cond.all(...order.map((r, k) => cond.near(r, 55.5 - 0.85 * k, 0.3))), timeout: 20 },
-      ...from(n, "3. Ruben pushes the project up"),
+      ...from(n, "4. Ruben pushes the project up"),
     ];
   },
   /** Beat 5: Ruben does not steer and falls back onto pad A; his neighbour steps out of the mouth, the question comes back, again. */
   "Ruben misses the desk: the question comes back, the shot again": (n) => {
     const nb = line(n)[1]!;
     return [
-      ...cut(n, "4. " + nb + " steps into the mouth"),
+      ...cut(n, "5. " + nb + " steps into the mouth"),
       { name: `${nb} steps into the mouth; Ruben does not steer and falls back onto pad A`, do: { [nb]: go(() => MOUTH, 0.15, true) }, until: cond.all(timer(1.2), (w) => body(w, "R").grounded && feet(w, "R") > 14.2), timeout: 5 },
       { name: `${nb} steps back onto plate H: the question comes back`, do: { [nb]: go(() => H_SPOT(0), 0.15, true) }, until: (w) => question(w).atHome && cond.near(nb, H_SPOT(0), 0.2)(w), timeout: 8 },
       { name: "pad A settles under Ruben (a step back in now would drop a question that throws nobody)", do: {}, until: timer(1), timeout: 2 },
-      ...from(n, "4. " + nb + " steps into the mouth"),
+      ...from(n, "5. " + nb + " steps into the mouth"),
     ];
   },
   /** Beat 5: Ruben jumps as the question falls: it throws nobody, and comes back once someone steps off. */
@@ -500,11 +532,11 @@ export const recoveries: Record<string, CoopSolution> = {
     const nb = line(n)[1]!;
     const jump: Goal = { label: "jump", step: (c) => (c.t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : c.t < 50 ? BIT_JUMP : 0), done: (c) => c.t > 8 && c.w.bodies[c.i]!.grounded };
     return [
-      ...cut(n, "4. " + nb + " steps into the mouth"),
+      ...cut(n, "5. " + nb + " steps into the mouth"),
       { name: `${nb} steps into the mouth as Ruben jumps on pad A`, do: { [nb]: go(() => MOUTH, 0.15, true), R: seq(wait(0.15), jump) }, until: cond.all(timer(1.5), (w) => body(w, "R").grounded && feet(w, "R") > 14.2), timeout: 5 },
       { name: `${nb} steps back onto plate H: the question comes back`, do: { [nb]: go(() => H_SPOT(0), 0.15, true) }, until: (w) => question(w).atHome && cond.near(nb, H_SPOT(0), 0.2)(w), timeout: 8 },
       { name: "pad A settles under Ruben (a step back in now would drop a question that throws nobody)", do: {}, until: timer(1), timeout: 2 },
-      ...from(n, "4. " + nb + " steps into the mouth"),
+      ...from(n, "5. " + nb + " steps into the mouth"),
     ];
   },
 };
