@@ -776,7 +776,7 @@ describe("the key, the door and the terminals", () => {
     expect(terminalQuip("Ouvre la grille", true, false, 3, "Non.", true)).toMatch(/plaque/);
     // The level checker wants a plate on a power link.
     const bad = def(rows2, { ...legend, p: { kind: "plate", need: 2, link: "Q" } });
-    expect(coopLevelProblems(bad, 2).some((p) => p.includes('power link "P"'))).toBe(true);
+    expect(coopLevelProblems(bad, 2).some((p) => p.includes("terminal power of") && p.includes('link "P"'))).toBe(true);
     expect(coopLevelProblems(def(rows2, legend), 2).filter((p) => p.includes("power"))).toEqual([]);
   });
 
