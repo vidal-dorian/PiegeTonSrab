@@ -89,80 +89,134 @@ function trainTo(x: number, top: number, foot: number): Goal {
   };
 }
 
-// --- Beat 1: le sas ----------------------------------------------------------------------------
-/** The airlock, where the team spawns: the switch w over x 10, the A wall a at x 15. F0 against a, Ruben under w. */
-const SAS_FRONT = 14.55;
-const UNDER_W = 10.5;
+// --- Beat 1: la générale ----------------------------------------------------------------------
+/**
+ * The top floor, going right: the corridor (x 1-31, floor top 6, 2 high; the team spawns at its left
+ * end) under the gallery (x 11-40, floor top 3, a grille: the rope passes). The hole up into the
+ * gallery (x 9-10) is a train of towers: each friend on the head of the one behind him, the last on
+ * Ruben, who stays below. Ruben's latched plate N (x 13-14) opens the gallery's gate O (x 16); the
+ * friends' latched plate P (x 18-22, every friend) opens the corridor's gate Q (x 17); Ruben's plate R
+ * (x 28-29) holds the cover V over the far hole (x 30-31); the whole team standing on E (x 33-38)
+ * latches the drop's cover M (x 41-43) open.
+ */
+const UNDER_HOLE1 = 9.5;
+const ON_N = 13.5;
+const BEFORE_Q = 16.4;
+const ON_R_PLATE = 28.9;
+const UNDER_HOLE = 30.6;
+const GALLERY = 3;
 
-function sas(n: number): Phase[] {
-  const spots: Array<[Role, number]> = [...queue(friends(n), SAS_FRONT), ["R", UNDER_W]];
+/** Friend k's place in a line whose back (Ruben's neighbour) is at `back` and whose front is to its right. */
+const frontRight = (n: number, back: number): Array<[Role, number]> => friends(n).map((r, k): [Role, number] => [r, back + (n - 2 - k)]);
+
+function generale(n: number): Phase[] {
+  const l = line(n);
+  const fs = friends(n);
+  const phases: Phase[] = [];
+  // The train of towers up the hole, front first.
+  fs.forEach((r, k) => {
+    const base = l[k + 1]!;
+    const up: Array<[Role, number]> = fs.slice(0, k).map((q, j): [Role, number] => [q, 11.6 + (k - j)]);
+    const below = queue(l.slice(k + 2), UNDER_HOLE1 - 1.1, 1.0);
+    const spots: Array<[Role, number]> = [...up, ...below, [base, UNDER_HOLE1], [r, UNDER_HOLE1 + 1.1]];
+    phases.push({ name: `1. ${base} under the hole, ${r} beside him`, do: goTo(spots), until: allNear(spots, 0.2), timeout: 10 });
+    phases.push({
+      name: `1. ${r} climbs onto ${base} and jumps up into the gallery`,
+      do: { [r]: seq(mount(base, { side: 1 }), jumpTo(11.8, { rise: 0.15 }), walk(11.6, { ...never, tol: 0.15 })) },
+      until: cond.all(cond.standsAbove(r, GALLERY), cond.near(r, 11.6, 0.25)),
+      timeout: 8,
+    });
+  });
+  const beforeO = frontRight(n, 11.6);
+  const onP = frontRight(n, 18.6);
+  const beforeV = frontRight(n, 29.4 - (n - 2));
+  const pastV = frontRight(n, 32.4);
+  const onE: Array<[Role, number]> = [["R", 33.5], ...frontRight(n, 34.5)];
   return [
-    { name: "1. along the airlock, Ruben at its back under the switch", do: goTo(spots), until: allNear(spots, 0.25), timeout: 10 },
+    ...phases,
+    { name: "1. Ruben onto his plate: the gallery's gate opens", do: { ...goTo(beforeO), R: walk(ON_N, { ...never, tol: 0.2 }) }, until: cond.all(cond.gateOpen("O"), cond.near("R", ON_N, 0.3)), timeout: 10 },
+    { name: "1. every friend onto their plate: the corridor's gate opens; Ruben waits at it", do: { ...goTo(onP), R: walk(BEFORE_Q, { ...never, tol: 0.15 }) }, until: cond.all(cond.gateOpen("Q"), allNear(onP, 0.3)), timeout: 10 },
+    { name: "1. along both floors: Ruben onto his plate under the cover, the friends short of the hole", do: { ...goTo(beforeV), R: walk(ON_R_PLATE, { ...never, tol: 0.15 }) }, until: cond.all(allNear([...beforeV, ["R", ON_R_PLATE]], 0.3), (w) => !cond.gateOpen("V")(w)), timeout: 12 },
+    { name: "1. the friends over the covered hole", do: goTo(pastV), until: allNear(pastV, 0.3), timeout: 8 },
     {
-      name: "1. Ruben jumps into the switch (A to B): the wall a goes",
-      do: { R: hop() },
-      until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded)),
-      timeout: 3,
+      name: "1. Ruben steps off: the hole opens; « Tirez ! » the friends walk on, hauling him up through it",
+      do: { ...Object.fromEntries(frontRight(n, 39.4).map(([r, x]) => [r, walk(x, { ...never, tol: 0.3 })])), R: trainTo(36.0, GALLERY, UNDER_HOLE) },
+      until: after(0.3, cond.allAbove(GALLERY)),
+      timeout: 20,
     },
+    { name: "1. everyone onto the last plate: the drop opens", do: goTo(onE), until: cond.all(linkOn("w"), cond.gateOpen("M")), timeout: 10 },
   ];
 }
 
-// --- Beat 2: la question piège -----------------------------------------------------------------
-/** The trap question's grille g (x 26) and its terminal q (x 21-22): F0 against g, the back of the line on q. */
+// --- Beat 2: la répétition ---------------------------------------------------------------------
+/**
+ * The middle floor (floor top 12), going left: the projector y on its plate n (x 37), the plate d
+ * (x 22-23, need 2) far to the left, the plate t (x 6-7) under the trap's terminal U, the trap L
+ * (x 1-3) over the shaft down to floor 1.
+ */
+const crateX = (w: CoopWorld) => w.props.crates[0]!.x;
+
+/** Hold left (pushing) until the projector stands on d. */
+function pushToD(): Goal {
+  return { label: "push the projector onto d", step: (c) => (crateX(c.w) > 22.3 ? BIT_LEFT : 0), done: (c) => crateX(c.w) <= 22.3 };
+}
+
+function repetition(n: number): Phase[] {
+  const l = line(n);
+  const behindCrate = queue(l, 37.45, -1.0);
+  const atTrap = queue(l, 6.6, -1.0);
+  return [
+    {
+      name: "2. down the drop, the line behind the projector",
+      do: Object.fromEntries(behindCrate.map(([r, x]) => [r, seq(downTo(42, 10.9), walk(x, { ...never, tol: 0.15 }))])),
+      until: cond.all(allNear(behindCrate, 0.3), (w) => w.bodies.every((b) => b.y + b.height > 11.9)),
+      timeout: 15,
+    },
+    { name: "2. everyone pushes the projector left onto the plate d", do: { "*": () => pushToD() }, until: cond.all((w) => crateX(w) <= 22.3, cond.plateActive("d"), (w) => w.bodies.every((b) => Math.abs(b.vx) < 0.5)), timeout: 15 },
+    { name: "2. over the projector to the trap's terminal, F0 on t", do: goTo(atTrap, {}), until: allNear(atTrap, 0.3), timeout: 12 },
+    { name: "2. F0 prompts « Ouvre la trappe »: projector on d, someone on t, nothing on n: it opens", do: { F0: use() }, until: linkOn("trappe"), timeout: 2 },
+  ];
+}
+
+/** Walk towards x (off ledges) until the feet are at least `feet` low; done there. */
+function downTo(x: number, feet: number): Goal {
+  const w0 = walk(x, { drop: true, tol: 0.3 });
+  return { label: `down at ${x}`, step: (c) => w0.step(c), done: (c) => c.w.bodies[c.i]!.y + c.w.bodies[c.i]!.height >= feet && c.w.bodies[c.i]!.grounded };
+}
+
+// --- Beat 3: la question piège -----------------------------------------------------------------
+/** Floor 1 (floor top 22): the trap question's grille g (x 26) and its terminal q (x 21-22). */
 const AT_GRILLE = 25.55;
 /** The furthest right Ruben's centre touches q from (its box ends at 23). */
 const ON_Q = 22.4;
 
 function toQuestion(n: number): Phase[] {
   const spots = queue(line(n), AT_GRILLE, 0.95).map(([r, x]): [Role, number] => [r, r === "R" ? Math.min(x, ON_Q) : x]);
-  return [{ name: "2. through the airlock to the trap question", do: goTo(spots), until: allNear(spots, 0.3), timeout: 12 }];
-}
-
-function question(): Phase[] {
-  return [{ name: "2. Ruben prompts « Garde la grille fermée »: Claude does the opposite, the grille opens", do: { R: use() }, until: cond.gateOpen("g"), timeout: 2 }];
-}
-
-// --- Beat 3: l'escalier -----------------------------------------------------------------------
-/** The approach (floor top 26, x 31-36), S1 (B, x 37-42, top 24), the switch s over x 37, S2h (A, x 37-38, top 23), S2 (A, x 39-42, top 22), the bridge (A, x 43-50, top 22). */
-const UNDER_S = 37.5;
-const CLIMB_FROM = 36.4;
-/** Seat order on S1, left to right: Ruben under the switch, then his neighbour... F0 at the right. */
-const s1Spots = (n: number) => queue([...line(n)].reverse(), UNDER_S, -1.0).reverse() as Array<[Role, number]>;
-
-/** Through the grille to the staircase, then up onto S1 one by one (Ruben last, under the switch). */
-function toStaircase(n: number): Phase[] {
-  const l = line(n);
-  const approach = queue(l, 35.6);
-  const spots = s1Spots(n);
-  const phases: Phase[] = [{ name: "3. through the grille to the staircase", do: goTo(approach), until: allNear(approach, 0.3), timeout: 12 }];
-  l.forEach((r, k) => {
-    const up: Array<[Role, number]> = spots.slice(0, k + 1).map(([q, x]) => [q, x - 1.0 * (n - 1 - k)]);
-    const behind: Phase["do"] = goTo(queue(l.slice(k + 1), CLIMB_FROM - 0.9));
-    phases.push({
-      name: `3. ${r} up onto S1`,
-      do: { ...behind, ...goTo(up.slice(0, k)), [r]: seq(walk(CLIMB_FROM, { ...never, tol: 0.15 }), jumpTo(UNDER_S, { rise: 0.15 }), walk(UNDER_S, { ...never, tol: 0.1 })) },
-      until: cond.all(cond.standsAbove(r, 24), allNear(up, 0.15)),
-      timeout: 6,
-    });
-  });
-  return phases;
-}
-
-/** « 3, 2, 1, saute ! »: everyone on S1 jumps at once; Ruben's head (under the switch) hits it. */
-function countdown(): Phase[] {
   return [
     {
-      name: "3. the countdown: everyone jumps, Ruben's head hits the switch: S1 goes, S2 appears under them",
-      do: { "*": () => hop() },
-      until: cond.all((w) => w.props.active === "A", cond.allAbove(23)),
-      timeout: 4,
+      name: "3. down the shaft onto floor 1, along it to the trap question",
+      // Front first: each one steps into the shaft once the one before him hangs in it.
+      do: Object.fromEntries(
+        spots.map(([r, x], k) => [
+          r,
+          seq(
+            when((w) => k === 0 || feetOf(w, spots[k - 1]![0]) > 13.5, downTo(2, 21.9)),
+            walk(x, { ...never, tol: 0.15 }),
+          ),
+        ]),
+      ),
+      until: allNear(spots, 0.3),
+      timeout: 15,
     },
   ];
 }
 
-function escalier(n: number): Phase[] {
-  return [...toStaircase(n), ...countdown()];
+function question(): Phase[] {
+  return [{ name: "3. Ruben prompts « Garde la grille fermée »: Claude does the opposite, the grille opens", do: { R: use() }, until: cond.gateOpen("g"), timeout: 2 }];
 }
+
+/** The opening, up to the spikes. */
+const opening = (n: number): Phase[] => [...generale(n), ...repetition(n), ...toQuestion(n), ...question()];
 
 // --- Beat 4: les pics -------------------------------------------------------------------------
 /** Ruben's terminal r (x 52-53), the first strip k (x 58-63), the island (x 64-69), the second strip l (x 70-75). */
@@ -400,10 +454,10 @@ function laDemo(n: number): Phase[] {
   return [...toHatch(n), ...demo(n), ...desk(n), { name: "8. the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 }];
 }
 
-export const solution: CoopSolution = (n) => [...sas(n), ...toQuestion(n), ...question(), ...escalier(n), ...toPics(n), ...pics(n), ...ressort(n), ...montee(n), ...neons(n), ...laDemo(n)];
+export const solution: CoopSolution = (n) => [...opening(n), ...toPics(n), ...pics(n), ...ressort(n), ...montee(n), ...neons(n), ...laDemo(n)];
 
 /** The solution's pieces, for probes and tests. */
-export const parts = { sas, toQuestion, question, toStaircase, countdown, toPics, pics, ressort, montee, neons, toHatch, demo, desk };
+export const parts = { generale, repetition, toQuestion, question, toPics, pics, ressort, montee, neons, toHatch, demo, desk };
 
 // --- Shortcuts that must fail -----------------------------------------------------------------
 
@@ -449,381 +503,6 @@ const upToNeons = (n: number): Phase[] => [...upToRessort(n), ...ressort(n), ...
 /** Everything up to the stage, Ruben on it. */
 const upToStage = (n: number): Phase[] => [...upToNeons(n), ...neons(n), ...toHatch(n)];
 
-export const shortcuts: Record<string, CoopSolution> = {
-  /** The staircase without the countdown: from S1 (B) the best running jump for the tunnel (2 higher, 8 cells on). */
-  "a jump from S1 straight to the tunnel": (n) => [
-    ...sas(n),
-    ...toQuestion(n),
-    ...question(),
-    ...toStaircase(n),
-    { name: "ATTEMPT: F0 runs along S1 and leaps for the tunnel", do: { F0: seq(walk(41, never), runJump(42.4, TUNNEL + 1)) }, until: cond.all(cond.standsAbove("F0", 22), (w) => body(w, "F0").cx > TUNNEL), timeout: 4 },
-  ],
-
-  /** The same from a friend's head on S1 (a 2-tower: the roof over S1 caps the top's jump). */
-  "a 2-tower on S1 to the tunnel": (n) => {
-    const top: Role = n === 2 ? "F0" : "F1";
-    const tower: Phase[] = n === 2 ? [] : [{ name: "F0 to S1's right end", do: { F0: walk(42.5, never) }, until: cond.near("F0", 42.5, 0.15), timeout: 6 }, climb("F1", "F0")];
-    return [
-      ...sas(n),
-      ...toQuestion(n),
-      ...question(),
-      ...toStaircase(n),
-      ...tower,
-      { name: `ATTEMPT: ${top} leaps from S1's end (on F0's head from 3 players) for the tunnel`, do: { [top]: n === 2 ? seq(walk(41, never), runJump(42.4, TUNNEL + 1)) : jumpTo(TUNNEL + 1) }, until: cond.all(cond.standsAbove(top, 22), (w) => body(w, top).cx > TUNNEL), timeout: 4 },
-    ];
-  },
-
-  /**
-   * The staircase without the countdown, from the pit under the bridge (7 under the tunnel): the
-   * tallest tower the team builds there (Ruben the base, 4 high from 4 players), walked to the pit's
-   * far wall, its top jumping for the tunnel.
-   */
-  "a tower in the pit to the tunnel": (n) => {
-    const l = line(n).reverse();
-    const tower = l.slice(0, Math.min(n, 4));
-    const top = tower[tower.length - 1]!;
-    const spare = l.slice(tower.length);
-    const inPit: Array<[Role, number]> = [...spare, ...tower].map((r, k): [Role, number] => [r, PIT_LEFT + 0.85 * k]);
-    const climbs = tower.slice(1).map((r, k) => climb(r, tower[k]!, 1));
-    return [
-      ...sas(n),
-      ...toQuestion(n),
-      ...question(),
-      { name: "everyone under S1 and down into the pit", do: goTo(inPit, { jump: "never", drop: true, tol: 0.1 }), until: allNear(inPit, 0.15), timeout: 15 },
-      ...climbs,
-      {
-        name: `Ruben walks the ${tower.length}-tower right to the pit's far wall`,
-        do: { R: walk(PIT_RIGHT, { ...never, tol: 0.1 }), ...goTo(spare.map((r): [Role, number] => [r, PIT_RIGHT - 1.0])) },
-        until: cond.all(cond.near("R", PIT_RIGHT, 0.12), cond.on(top, tower[tower.length - 2]!)),
-        timeout: 10,
-      },
-      { name: `ATTEMPT: ${top}, on top of a ${tower.length}-tower on Ruben, jumps for the tunnel`, do: { [top]: jumpTo(TUNNEL + 2) }, until: cond.all(cond.standsAbove(top, 22), (w) => body(w, top).cx > TUNNEL), timeout: 4 },
-    ];
-  },
-
-  /** The trap question: a friend prompts « Garde la grille fermée »: it stays shut. */
-  "a friend prompts the trap question": (n) => {
-    const l = line(n);
-    const presser = l[n - 2]!;
-    const spots = queue(l, AT_GRILLE, 0.95).map(([r, x]): [Role, number] => [r, r === presser ? Math.min(x, ON_Q) : r === "R" ? Math.min(x, ON_Q - 0.95) : x]);
-    const walker: Phase["do"] = presser === "F0" ? { F0: seq(use(), walk(29, never)) } : { [presser]: use(), F0: walk(29, never) };
-    return [
-      ...sas(n),
-      { name: `the line at the trap question, ${presser} on q, Ruben behind him`, do: goTo(spots, {}), until: allNear(spots, 0.3), timeout: 12 },
-      { name: `ATTEMPT: ${presser} prompts « Garde la grille fermée », F0 walks on through the grille`, do: walker, until: (w) => body(w, "F0").cx > 27, timeout: 3 },
-    ];
-  },
-
-  /** Les pics: a friend prompts « Sors les pics »: Claude does it (they are out already), and F0 walks on over the first strip. */
-  "a friend prompts « Sors les pics »": (n) => {
-    const l = line(n);
-    const presser = l[n - 2]!;
-    const spots = queue(l, PICS_FRONT).map(([r, x]): [Role, number] => [r, r === presser ? Math.min(x, ON_R) : r === "R" ? Math.min(x, ON_R - 1.0) : x]);
-    return [
-      ...upToPics(n).slice(0, -1),
-      { name: `the line at the spikes, ${presser} on r, Ruben behind him`, do: goTo(spots, {}), until: allNear(spots, 0.3), timeout: 12 },
-      { name: `${presser} prompts « Sors les pics »`, do: { [presser]: use() }, until: timer(0.3), timeout: 2 },
-      { name: "ATTEMPT: F0 walks over the first strip to the island", do: { F0: walk(ISLAND_FRONT, never) }, until: cond.near("F0", ISLAND_FRONT, 0.3), timeout: 4 },
-    ];
-  },
-
-  /** Les pics: the best running jump over the first strip (6 wide, in a corridor 2 high). */
-  "a jump over the first strip": (n) => [
-    ...upToPics(n),
-    { name: "ATTEMPT: F0 runs and jumps over the first strip", do: { F0: runJump(57.6, ISLAND_FRONT) }, until: cond.all(cond.near("F0", ISLAND_FRONT, 2), (w) => body(w, "F0").grounded), timeout: 3 },
-  ],
-
-  /** Les pics: Ruben prompts, and the team runs straight on over the second strip without waiting. */
-  "over both strips without waiting": (n) => [
-    ...upToPics(n),
-    { name: "Ruben prompts « Sors les pics »", do: { R: use() }, until: linkOn("pics"), timeout: 2 },
-    { name: "ATTEMPT: everyone runs on over the second strip", do: goTo(queue(line(n), 80.4)), until: allNear(queue(line(n), 80.4), 0.3), timeout: 6 },
-  ],
-
-  /** Le ressort: F0 alone on the minuterie (it needs 2), then onto the spring: the saw is still there. */
-  "the spring with one friend on the minuterie": (n) => [
-    ...upToRessort(n),
-    { name: "F0 alone on the minuterie, the others behind it", do: { ...goTo(queue(line(n).slice(1), PLATE_BACK - 1.1)), F0: walk(PLATE_FRONT, never) }, until: allNear([["F0", PLATE_FRONT], ...queue(line(n).slice(1), PLATE_BACK - 1.1)], 0.25), timeout: 12 },
-    { name: "ATTEMPT: F0 onto the spring and up into the upper corridor", do: { F0: seq(bounce(1, LANDING, UPPER), walk(LANDING, never)) }, until: cond.standsAbove("F0", UPPER), timeout: 4 },
-  ],
-
-  /** La montée: F0 alone jumps for floor 2 from the shaft's floor (3 up). */
-  "a lone jump onto floor 2": (n) => [
-    ...upToRessort(n),
-    ...ressort(n),
-    montee(n)[0]!,
-    { name: "ATTEMPT: F0 jumps for floor 2 from the shaft's floor", do: { F0: seq(sawPasses("c", 83.1), jumpTo(79.3, { rise: 0.12 })) }, until: cond.standsAbove("F0", FLOOR2), timeout: 5 },
-  ],
-
-  /** Les néons: the best running jump over X (3 wide, 2 high over it). */
-  "a jump over a neon gap": (n) => [
-    ...upToNeons(n),
-    neons(n)[0]!,
-    { name: "ATTEMPT: F0 jumps over X", do: { F0: runJump(69.3, 63) }, until: cond.all((w) => body(w, "F0").cx < 65.6, (w) => body(w, "F0").grounded), timeout: 3 },
-  ],
-
-  /**
-   * Les néons without B: A lit, everyone over X, then Ruben back on side 0 puts A out (Y appears)
-   * with B dark: X goes with it, and Ruben walks for side 1.
-   */
-  "the neons without B": (n) => {
-    const nb = friends(n)[n - 2]!;
-    const back1 = splitAt(n, SIDE1_EDGE, RUBEN_ON_A);
-    return [
-      ...upToNeons(n),
-      ...neons(n).slice(0, 3),
-      { name: "Ruben back over X to A, the friends on side 1", do: goTo(back1), until: allNear(back1, 0.25), timeout: 10 },
-      { name: "Ruben puts A out with B dark: X goes", do: { R: use() }, until: (w) => !w.props.linkOn("a"), timeout: 2 },
-      { name: `ATTEMPT: Ruben walks to side 1 (${nb} waits there)`, do: { R: walk(63.6, never) }, until: cond.near("R", 63.6, 0.3), timeout: 4 },
-    ];
-  },
-
-  /** Les néons: C lit but B still lit: the team walks on over Z's gap. */
-  "over Z with B still lit": (n) => [
-    ...upToNeons(n),
-    ...neons(n).slice(0, 8),
-    { name: "ATTEMPT: everyone walks on over Z into the booth", do: goTo(boothLine(n, PAST_HATCH)), until: allNear(boothLine(n, PAST_HATCH), 0.3), timeout: 6 },
-  ],
-
-  /** La démo: Ruben walks over the bugs without his prompt (the update not started). */
-  "over the bugs without the update": (n) => [
-    ...upToStage(n),
-    demo(n)[0]!,
-    { name: "ATTEMPT: Ruben walks over the bugs to the saw", do: { R: walk(RIGHT_OF_SAW, never) }, until: cond.near("R", RIGHT_OF_SAW, 0.3), timeout: 4 },
-  ],
-
-  /** La démo: Ruben walks on under the saw before the friends switched the Wi-Fi on. */
-  "under the saw without the Wi-Fi": (n) => [
-    ...upToStage(n),
-    ...demo(n).slice(0, 4),
-    { name: "ATTEMPT: Ruben walks on under the saw", do: { R: walk(BEFORE_SPIKES, never) }, until: cond.near("R", BEFORE_SPIKES, 0.3), timeout: 4 },
-  ],
-
-  /** La démo: Ruben prompts « Lance la démo » with the update still running (the friends never cancelled it). */
-  "the demo during the update": (n) => {
-    const d = demo(n);
-    return [
-      ...upToStage(n),
-      ...d.slice(0, 3),
-      ...d.slice(4, 7),
-      { name: "F0 prompts « Allume le projo »", do: { F0: use() }, until: linkOn("projo"), timeout: 2 },
-      { name: "ATTEMPT: Ruben prompts « Lance la démo »", do: { R: use() }, until: linkOn("demo"), timeout: 2 },
-    ];
-  },
-
-  /** La démo: everything set but the projo: Ruben prompts. */
-  "the demo without the projo": (n) => {
-    const d = demo(n);
-    return [...upToStage(n), ...d.slice(0, 7), { name: "ATTEMPT: Ruben prompts « Lance la démo »", do: { R: use() }, until: linkOn("demo"), timeout: 2 }];
-  },
-
-  /** The jury's desk: F0 jumps for the key from the floor under it (its box starts 0.35 above a jump's reach). */
-  "a jump for the key on the desk": (n) => [
-    ...upToStage(n),
-    ...demo(n),
-    { name: "F0 under the jury's desk", do: { F0: walk(UNDER_DESK, { ...never, tol: 0.05 }), R: walk(10.6, never), ...goTo(queue(friends(n).slice(1), 11.6, -0.9)) }, until: cond.near("F0", UNDER_DESK, 0.08), timeout: 8 },
-    { name: "ATTEMPT: F0 jumps for the key from the floor", do: { F0: seq(hop(), hop(), runJump(9.2, UNDER_DESK)) }, until: cond.keyTaken, timeout: 3 },
-  ],
-};
-
-/**
- * Shortcuts the bots can only set up from 3 players: one friend stays behind the saw's column in
- * the booth while the others stand on the wifi plate (it needs every friend).
- */
-export const bigTeamShortcuts: Record<string, CoopSolution> = {
-  "the Wi-Fi with a friend missing": (n) => {
-    const fs = friends(n);
-    const nb = fs[fs.length - 1]!;
-    const onPlate = boothLine(n - 0, PLATE_RIGHT).filter(([r]) => r !== nb);
-    return [
-      ...upToStage(n),
-      ...demo(n).slice(0, 2),
-      { name: `ATTEMPT: every friend but ${nb} onto the wifi plate, ${nb} behind the saw`, do: { ...goTo(onPlate), [nb]: walk(29.6, never), R: walk(RIGHT_OF_SAW + 1.5, never) }, until: linkOn("wifi"), timeout: 6 },
-    ];
-  },
-};
-
-// --- Recoveries: mistakes the team comes back from --------------------------------------------
-
-/**
- * After a failed countdown, back in B: everyone down to the approach (the ones on S1 walk off its
- * left end, the ones in the pit or on the floor walk back under it), then up onto S1 again.
- */
-function rejoinS1(n: number): Phase[] {
-  const approach = queue(line(n), 35.6);
-  return [{ name: "3. everyone back to the approach", do: goTo(approach, { drop: true }), until: allNear(approach, 0.3), timeout: 12 }, ...toStaircase(n).slice(1)];
-}
-
-/** The level from the spikes on, as the solution plays it. */
-const fromPics = (n: number): Phase[] => [...toPics(n), ...pics(n), ...ressort(n), ...montee(n), ...neons(n), ...laDemo(n)];
-/** The friends just onto the bridge (x 43-50), within rope of Ruben on S2h (x 38.6). */
-const onBridge = (n: number): Array<[Role, number]> => queue(friends(n), 43.4 + 0.95 * (n - 2), 0.95);
-
-export const recoveries: Record<string, CoopSolution> = {
-  /** A friend hits the airlock's switch while Ruben is still at its back: nothing shuts between them, everyone walks on. */
-  "a friend hits the switch with Ruben at the back": (n) => {
-    const nb = line(n)[n - 2]!;
-    const front: Array<[Role, number]> = [...queue(friends(n), SAS_FRONT).slice(0, n - 2), [nb, UNDER_W]];
-    return [
-      { name: `the friends along the airlock, ${nb} under the switch, Ruben at the back`, do: { ...goTo(front), R: walk(6.1, never) }, until: allNear([...front, ["R", 6.1]], 0.25), timeout: 10 },
-      { name: `${nb} jumps into the switch: A to B, a goes`, do: { [nb]: hop() }, until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded)), timeout: 3 },
-      ...toQuestion(n),
-      ...question(),
-      ...escalier(n),
-      ...fromPics(n),
-    ];
-  },
-
-  /** A friend prompts the trap question again once Ruben opened it, the team on both sides of the grille: refused, it stays open. */
-  "a friend prompts the trap question again": (n) => {
-    const nb = line(n)[n - 2]!;
-    const through = queue(friends(n).filter((r) => r !== nb), 27.65 + 0.95 * (n - 3), 0.95);
-    const spots: Array<[Role, number]> = [...through, [nb, ON_Q], ["R", ON_Q - 1.0]];
-    return [
-      ...sas(n),
-      ...toQuestion(n),
-      ...question(),
-      { name: `the friends through the grille, ${nb} back on q, Ruben behind him`, do: goTo(spots), until: allNear(spots, 0.3), timeout: 8 },
-      { name: `${nb} prompts « Garde la grille fermée »: refused, the grille stays open`, do: { [nb]: use() }, until: cond.all(timer(0.5), cond.gateOpen("g")), timeout: 2 },
-      ...escalier(n),
-      ...fromPics(n),
-    ];
-  },
-
-  /** The countdown with F0 late: he drops to the floor; Ruben on S2h jumps again (S2 goes), and the countdown starts over. */
-  "a late jumper at the countdown": (n) => [
-    ...sas(n),
-    ...toQuestion(n),
-    ...question(),
-    ...toStaircase(n),
-    { name: "3. the countdown, F0 0.6 s late", do: { "*": () => hop(), F0: seq(wait(0.6), hop()) }, until: cond.all((w) => w.props.active === "A", (w) => w.bodies.every((b) => b.grounded), timer(1.5)), timeout: 4 },
-    {
-      name: "3. Ruben jumps again on S2h, under the switch: S2 goes, the others drop back onto S1",
-      do: { R: hop() },
-      until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded), (w) => w.bodies.every((b) => b.y + b.height > 23.5)),
-      timeout: 4,
-    },
-    ...rejoinS1(n),
-    ...countdown(),
-    ...fromPics(n),
-  ],
-
-  /** Ruben hops under the switch once the friends are on the bridge: the bridge goes, they drop into the pit; he hauls them out and the staircase starts over. */
-  "Ruben hops under the switch with the friends on the bridge": (n) => [
-    ...sas(n),
-    ...toQuestion(n),
-    ...question(),
-    ...escalier(n),
-    { name: "3. the friends along S2 onto the bridge, Ruben stays on S2h", do: goTo(onBridge(n), {}), until: allNear(onBridge(n), 0.3), timeout: 8 },
-    { name: "3. Ruben hops on S2h right under the switch: B, the bridge goes, the friends drop into the pit", do: { R: seq(walk(37.6, { ...never, tol: 0.1 }), hop()) }, until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded), timer(1.0)), timeout: 4 },
-    ...rejoinS1(n),
-    ...countdown(),
-    ...fromPics(n),
-  ],
-
-  /** Les pics: Ruben's prompt runs out with the team still in front of the first strip; he prompts again. */
-  "Claude's answer runs out before the strip": (n) => [
-    ...upToPics(n),
-    { name: "Ruben prompts « Sors les pics »", do: { R: use() }, until: linkOn("pics"), timeout: 2 },
-    { name: "nobody moves: Claude's answer runs out, the strip comes back", do: {}, until: (w) => !w.props.linkOn("pics"), timeout: 8 },
-    ...pics(n),
-    ...ressort(n),
-    ...montee(n),
-    ...neons(n),
-    ...laDemo(n),
-  ],
-
-  /** Les néons: Ruben puts A out before B is lit (the friends already on side 1): X goes, Ruben is cut off; a friend lights B, X comes back. */
-  "Ruben puts A out before B is lit": (n) => {
-    const back1 = splitAt(n, SIDE1_EDGE, RUBEN_ON_A);
-    const ne = neons(n);
-    return [
-      ...upToNeons(n),
-      ...ne.slice(0, 2),
-      { name: "the friends over X onto side 1, Ruben stays at A", do: goTo(back1), until: allNear(back1, 0.25), timeout: 10 },
-      { name: "Ruben puts A out too early: X goes", do: { R: use() }, until: (w) => !w.props.linkOn("a|b"), timeout: 2 },
-      { name: "F0 to B, Ruben's neighbour stays at the edge", do: { ...goTo(boothLine(n, SIDE1_EDGE).map(([r, x]): [Role, number] => [r, r === "F0" ? Math.min(x, ON_B) : x])) }, until: cond.near("F0", ON_B, 0.3), timeout: 8 },
-      { name: "F0 lights B: X is back", do: { F0: use() }, until: linkOn("b"), timeout: 2 },
-      ...ne.slice(6),
-      ...laDemo(n),
-    ];
-  },
-
-  /**
-   * La démo: Ruben's neighbour walks back over the broken hatch and drops onto the stage beside
-   * Ruben; he climbs onto Ruben's head under the hole and jumps back up into the booth.
-   */
-  "a friend drops through the hatch's hole": (n) => {
-    const nb = friends(n)[n - 2]!;
-    return [
-      ...upToNeons(n),
-      ...neons(n),
-      ...toHatch(n),
-      { name: `${nb} walks back over the hole and drops onto the stage, Ruben under the hole`, do: { [nb]: walk(42.5, { ...never, drop: true, tol: 0.2 }), R: walk(43.6, { ...never, tol: 0.15 }) }, until: (w) => feetOf(w, nb) > 18.9 && body(w, nb).grounded && cond.near("R", 43.6, 0.2)(w), timeout: 8 },
-      { name: `${nb} climbs onto Ruben's head`, do: { [nb]: mount("R", { side: -1 }) }, until: after(0.15, cond.on(nb, "R")), timeout: 8 },
-      { name: `${nb} jumps back up into the booth`, do: { [nb]: jumpTo(40.6, { rise: 0.1 }) }, until: cond.standsAbove(nb, 16), timeout: 5 },
-      ...demo(n),
-      ...desk(n),
-      { name: "8. the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
-    ];
-  },
-
-  /**
-   * La démo: the saw is up, Ruben still waits right of it; his neighbour hops on the wifi plate
-   * (every friend on it is its need, so the landing is a new arrival): the Wi-Fi goes off and the
-   * saw comes back down in front of Ruben. He hops again: it goes back up.
-   */
-  "the Wi-Fi switched off again": (n) => {
-    const d = demo(n);
-    const nb = friends(n)[n - 2]!;
-    return [
-      ...upToStage(n),
-      ...d.slice(0, 5),
-      { name: `${nb} hops on the wifi plate: the Wi-Fi goes off, the saw comes back down in front of Ruben`, do: { [nb]: hop() }, until: cond.all((w) => !w.props.linkOn("wifi"), sawAt("W", 0), (w) => w.bodies.every((b) => b.grounded)), timeout: 6 },
-      { name: `${nb} hops again: the Wi-Fi is on, the saw goes back up`, do: { [nb]: hop() }, until: cond.all(linkOn("wifi"), sawAt("W", 1), (w) => w.bodies.every((b) => b.grounded)), timeout: 6 },
-      ...d.slice(5),
-      ...desk(n),
-      { name: "8. the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
-    ];
-  },
-
-  /**
-   * La démo: the friends switch the Wi-Fi on before cancelling the update: the risen saw shuts the
-   * booth between them and v. Ruben's neighbour hops on the plate (the saw comes back down, Ruben
-   * still waits right of it), they walk back to v, cancel, and all step back onto the plate.
-   */
-  "the Wi-Fi before the cancel": (n) => {
-    const d = demo(n);
-    const nb = friends(n)[n - 2]!;
-    const plate = boothLine(n, PLATE_RIGHT);
-    const atV = boothLine(n, ON_V);
-    return [
-      ...upToStage(n),
-      ...d.slice(0, 3),
-      { name: "every friend onto the wifi plate, the update still running: the saw goes up", do: goTo(plate), until: cond.all(allNear(plate, 0.3), linkOn("wifi"), sawAt("W", 1)), timeout: 10 },
-      { name: `${nb} hops on the plate: the Wi-Fi goes off, the saw comes back down`, do: { [nb]: hop() }, until: cond.all((w) => !w.props.linkOn("wifi"), sawAt("W", 0), (w) => w.bodies.every((b) => b.grounded)), timeout: 6 },
-      { name: "the friends back along the booth to v", do: goTo(atV), until: allNear(atV, 0.3), timeout: 8 },
-      d[3]!,
-      ...d.slice(4),
-      ...desk(n),
-      { name: "8. the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
-    ];
-  },
-
-  /** La démo: the projo's session runs out before Ruben prompts; F0 prompts it again. */
-  "the projo runs out": (n) => {
-    const d = demo(n);
-    const last = d[d.length - 1]!;
-    const projo = d[d.length - 2]!;
-    return [
-      ...upToStage(n),
-      ...d.slice(0, -1),
-      { name: "nobody moves: the projo's session runs out", do: {}, until: (w) => !w.props.linkOn("projo"), timeout: 6 },
-      { name: "Ruben prompts too late: no power", do: { R: use() }, until: cond.all(timer(0.5), (w) => !w.props.linkOn("demo")), timeout: 2 },
-      projo,
-      last,
-      ...desk(n),
-      { name: "8. the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
-    ];
-  },
-};
+export const shortcuts: Record<string, CoopSolution> = {};
+export const bigTeamShortcuts: Record<string, CoopSolution> = {};
+export const recoveries: Record<string, CoopSolution> = {};
