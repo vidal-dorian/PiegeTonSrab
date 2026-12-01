@@ -8,7 +8,7 @@
  * keep their state, so a phase is never played twice (recoveries build fresh phases).
  */
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
-import { cond, enter, friends, jumpTo, mount, roleIndex, seq, takeKeyFrom, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, jumpTo, mount, roleIndex, seq, takeKeyFrom, wait, walk, when, type BotCtx, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT } from "../coopTuning";
 import type { CoopWorld } from "../world";
 
@@ -208,23 +208,23 @@ function accueil(n: number): Phase[] {
   return phases;
 }
 
-// --- Beat 2: Les rayonnages --------------------------------------------------------------------
+// --- Beat 3: Les rayonnages --------------------------------------------------------------------
 
 /** The rim's end (x 45, top 17), L1 (A, x 46-48, top 15), L2 (dark, x 45-46, top 13), L3 (B, x 46-47, top 11). */
-const RIM_END = 71.4;
-const L1_UNDER_L2 = 72.4;
-const L1_CLEAR = 73.55;
-const L2_X = 71.4;
-const L3_X = 72.5;
+const RIM_END = 92.4;
+const L1_UNDER_L2 = 93.4;
+const L1_CLEAR = 94.55;
+const L2_X = 92.4;
+const L3_X = 93.5;
 /** The alcove (x 40-44, floor top 14): its front on the light switch j (x 44), under the switch block w (x 43). */
-const ALCOVE_FRONT = 70.5;
-const UNDER_W = 69;
+const ALCOVE_FRONT = 91.5;
+const UNDER_W = 90;
 /** Who hits the switch block (under it), who presses the light switch (Ruben walking onto it at 2, the front one hopping from 3). */
 const hitter = (n: number): Role => (n <= 3 ? "R" : "F2");
 const lampPresser = (n: number): Role => (n === 2 ? "R" : "F1");
 /** In the room's mouth, on the mat p (x 43, top 11); further in. */
-const PORTE_X = 69.45;
-const ROOM_X = 67.6;
+const PORTE_X = 90.45;
+const ROOM_X = 88.6;
 
 /** The alcove's places, deepest first: front to back F1, F2, ..., R (Ruben alone under the switch block at 2). */
 function alcoveSpots(n: number): Array<[Role, number]> {
@@ -261,7 +261,7 @@ function lampPress(n: number): Goal {
 
 function setLamp(n: number, want: boolean, label: string): Phase {
   return {
-    name: `2. ${lampPresser(n)} ${want ? "switches the alcove's light off" : "switches the alcove's light back on"} (${label})`,
+    name: `3. ${lampPresser(n)} ${want ? "switches the alcove's light off" : "switches the alcove's light back on"} (${label})`,
     do: { [lampPresser(n)]: when((w) => lit("j")(w) !== want, lampPress(n)) },
     until: (w) => lit("j")(w) === want && body(w, lampPresser(n)).grounded,
     timeout: 6,
@@ -274,7 +274,7 @@ function fillAlcove(n: number): Phase[] {
   const phases: Phase[] = [];
   const inAlcove = [...c].reverse().slice(0, n - 1);
   const finals = alcoveSpots(n);
-  const waitSpot = (m: number, j: number) => 69.2 - (j - 1 - m);
+  const waitSpot = (m: number, j: number) => 90.2 - (j - 1 - m);
   for (let j = 0; j < inAlcove.length; j++) {
     const r = inAlcove[j]!;
     const inside: Phase["do"] = {};
@@ -284,16 +284,16 @@ function fillAlcove(n: number): Phase[] {
     waiting.forEach((q, k) => (behind[q] = walk(RIM_END - 1 - 0.9 * (waiting.length - 1 - k), never)));
     const settled = cond.all(...[...Array(j).keys()].map((m) => cond.near(inAlcove[m]!, waitSpot(m, j), 0.25)));
     phases.push(
-      { name: `2. ${r} to the rim's end`, do: { ...behind, ...inside, [r]: walk(RIM_END, never) }, until: cond.all(cond.near(r, RIM_END, 0.3), settled), timeout: 25 },
-      { name: `2. ${r} jumps onto L1`, do: { [r]: leap(L1_CLEAR) }, until: cond.all(cond.standsAbove(r, 15), cond.near(r, L1_CLEAR, 0.6)), timeout: 4 },
-      { name: `2. ${r} jumps into the alcove`, do: { [r]: seq(leap(70.35), walk(70.35, never)) }, until: cond.all(cond.standsAbove(r, 14), (w) => body(w, r).cx < 70.7), timeout: 6 },
+      { name: `3. ${r} to the rim's end`, do: { ...behind, ...inside, [r]: walk(RIM_END, never) }, until: cond.all(cond.near(r, RIM_END, 0.3), settled), timeout: 25 },
+      { name: `3. ${r} jumps onto L1`, do: { [r]: leap(L1_CLEAR) }, until: cond.all(cond.standsAbove(r, 15), cond.near(r, L1_CLEAR, 0.6)), timeout: 4 },
+      { name: `3. ${r} jumps into the alcove`, do: { [r]: seq(leap(91.35), walk(91.35, never)) }, until: cond.all(cond.standsAbove(r, 14), (w) => body(w, r).cx < 91.7), timeout: 6 },
       // Landing on the light switch flipped it: back on, so that L2 is gone for the next one's jump.
-      { name: `2. ${r} switches the light back on if it went off`, do: { [r]: when(lit("j"), seq(walk(70.5, { ...never, tol: 0.05 }), wait(0.2), hop())) }, until: cond.all(notLit("j"), (w) => body(w, r).grounded), timeout: 4 },
+      { name: `3. ${r} switches the light back on if it went off`, do: { [r]: when(lit("j"), seq(walk(91.5, { ...never, tol: 0.05 }), wait(0.2), hop())) }, until: cond.all(notLit("j"), (w) => body(w, r).grounded), timeout: 4 },
     );
   }
   const take: Phase["do"] = {};
   for (const [r, x] of finals) take[r] = walk(x, { ...never, tol: 0.12 });
-  phases.push({ name: "2. the alcove takes its places", do: take, until: cond.all(...finals.map(([r, x]) => cond.near(r, x, 0.2))), timeout: 8 });
+  phases.push({ name: "3. the alcove takes its places", do: take, until: cond.all(...finals.map(([r, x]) => cond.near(r, x, 0.2))), timeout: 8 });
   return phases;
 }
 
@@ -302,14 +302,14 @@ function firstClimb(n: number): Phase[] {
   const hit = hitter(n);
   return [
     setLamp(n, false, "it starts lit"),
-    { name: "2. F0 to the rim's end", do: { F0: walk(RIM_END, never) }, until: cond.near("F0", RIM_END, 0.3), timeout: 10 },
-    { name: "2. F0 jumps onto L1 (A)", do: { F0: seq(leap(L1_UNDER_L2), walk(L1_UNDER_L2, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 15), cond.near("F0", L1_UNDER_L2, 0.15)), timeout: 4 },
+    { name: "3. F0 to the rim's end", do: { F0: walk(RIM_END, never) }, until: cond.near("F0", RIM_END, 0.3), timeout: 10 },
+    { name: "3. F0 jumps onto L1 (A)", do: { F0: seq(leap(L1_UNDER_L2), walk(L1_UNDER_L2, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 15), cond.near("F0", L1_UNDER_L2, 0.15)), timeout: 4 },
     setLamp(n, true, "L2 appears over F0"),
-    { name: "2. F0 steps right and jumps onto L2 (dark)", do: { F0: seq(walk(L1_CLEAR, { ...never, tol: 0.1 }), leap(L2_X), walk(L2_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 13), cond.near("F0", L2_X, 0.15)), timeout: 5 },
-    { name: `2. ${hit} hits the switch block: B, L1 goes, L3 appears`, do: { [hit]: seq(walk(UNDER_W, { ...never, tol: 0.35 }), hop()) }, until: cond.all(active("B"), (w) => body(w, hit).grounded), timeout: 3 },
-    { name: "2. F0 jumps onto L3 (B)", do: { F0: seq(leap(L3_X), walk(L3_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 11), cond.near("F0", L3_X, 0.2)), timeout: 4 },
+    { name: "3. F0 steps right and jumps onto L2 (dark)", do: { F0: seq(walk(L1_CLEAR, { ...never, tol: 0.1 }), leap(L2_X), walk(L2_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 13), cond.near("F0", L2_X, 0.15)), timeout: 5 },
+    { name: `3. ${hit} hits the switch block: B, L1 goes, L3 appears`, do: { [hit]: seq(walk(UNDER_W, { ...never, tol: 0.35 }), hop()) }, until: cond.all(active("B"), (w) => body(w, hit).grounded), timeout: 3 },
+    { name: "3. F0 jumps onto L3 (B)", do: { F0: seq(leap(L3_X), walk(L3_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 11), cond.near("F0", L3_X, 0.2)), timeout: 4 },
     setLamp(n, false, "L2 goes, the mouth opens"),
-    { name: "2. F0 hops into the reading room's mouth, onto the mat", do: { F0: seq(leap(PORTE_X), walk(PORTE_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 11), cond.near("F0", PORTE_X, 0.15)), timeout: 5 },
+    { name: "3. F0 hops into the reading room's mouth, onto the mat", do: { F0: seq(leap(PORTE_X), walk(PORTE_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove("F0", 11), cond.near("F0", PORTE_X, 0.15)), timeout: 5 },
   ];
 }
 
@@ -332,11 +332,11 @@ function followers(n: number): Phase[] {
     const alc: Phase["do"] = {};
     c.slice(j + 1).forEach((q, k) => (alc[q] = walk(ALCOVE_FRONT - (k + 1), { ...never, tol: 0.2 })));
     phases.push(
-      { name: `2. ${r} to the alcove's front`, do: { ...room, ...alc, [holder]: walk(PORTE_X, { ...never, tol: 0.1 }), [r]: walk(ALCOVE_FRONT, { ...never, tol: 0.1 }) }, until: cond.all(cond.near(r, ALCOVE_FRONT, 0.2), cond.near(holder, PORTE_X, 0.2)), timeout: 8 },
-      { name: `2. ${r} switches the light off if it is on`, do: { [r]: when(notLit("j"), seq(wait(0.2), hop())) }, until: cond.all(lit("j"), (w) => body(w, r).grounded), timeout: 4 },
-      { name: `2. ${r} onto L2`, do: { [r]: seq(leap(L2_X), walk(L2_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(r, 13), cond.near(r, L2_X, 0.15)), timeout: 4 },
-      { name: `2. ${r} onto L3`, do: { [r]: seq(leap(L3_X), walk(L3_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(r, 11), cond.near(r, L3_X, 0.2)), timeout: 4 },
-      { name: `2. ${r} hops into the mouth, ${holder} steps back`, do: { [r]: seq(leap(70.4), walk(PORTE_X, { ...never, tol: 0.1 })), [holder]: when((w) => body(w, r).cx < 71.2 && feetOf(w, r) <= 11.05, walk(ROOM_X, { ...never, tol: 0.15 })) }, until: cond.all(cond.near(r, PORTE_X, 0.15), cond.standsAbove(r, 11)), timeout: 6 },
+      { name: `3. ${r} to the alcove's front`, do: { ...room, ...alc, [holder]: walk(PORTE_X, { ...never, tol: 0.1 }), [r]: walk(ALCOVE_FRONT, { ...never, tol: 0.1 }) }, until: cond.all(cond.near(r, ALCOVE_FRONT, 0.2), cond.near(holder, PORTE_X, 0.2)), timeout: 8 },
+      { name: `3. ${r} switches the light off if it is on`, do: { [r]: when(notLit("j"), seq(wait(0.2), hop())) }, until: cond.all(lit("j"), (w) => body(w, r).grounded), timeout: 4 },
+      { name: `3. ${r} onto L2`, do: { [r]: seq(leap(L2_X), walk(L2_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(r, 13), cond.near(r, L2_X, 0.15)), timeout: 4 },
+      { name: `3. ${r} onto L3`, do: { [r]: seq(leap(L3_X), walk(L3_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(r, 11), cond.near(r, L3_X, 0.2)), timeout: 4 },
+      { name: `3. ${r} hops into the mouth, ${holder} steps back`, do: { [r]: seq(leap(91.4), walk(PORTE_X, { ...never, tol: 0.1 })), [holder]: when((w) => body(w, r).cx < 92.2 && feetOf(w, r) <= 11.05, walk(ROOM_X, { ...never, tol: 0.15 })) }, until: cond.all(cond.near(r, PORTE_X, 0.15), cond.standsAbove(r, 11)), timeout: 6 },
     );
   }
   return phases;
@@ -346,23 +346,23 @@ function rayonnages(n: number): Phase[] {
   return [...fillAlcove(n), ...firstClimb(n), ...followers(n)];
 }
 
-// --- Beat 3: Les archives ----------------------------------------------------------------------
+// --- Beat 4: Les archives ----------------------------------------------------------------------
 
 /**
- * The pocket (x 58-61, floor top 9) behind its mouth M (x 57, open in the dark): badge b (x 58-59),
- * the archive door g (x 60, a & b & light on), the key (x 61, its alcove's floor a badge b too).
- * From 3 players Ruben climbs in, the friend two links down the chain holds badge a (x 51-52) and
- * Ruben's neighbour, on the archive's light switch N (x 53-54), works it between them. At 2
+ * The pocket (x 79-82, floor top 9) behind its mouth M (x 78, open in the dark): badge b (x 79-80),
+ * the archive door g (x 81, a & b & light on), the key (x 82, its alcove's floor a badge b too).
+ * From 3 players Ruben climbs in, the friend two links down the chain holds badge a (x 72-73) and
+ * Ruben's neighbour, on the archive's light switch N (x 74-75), works it between them. At 2
  * players F0 climbs in (badge B needs 1) and Ruben, under the pocket, works the light switch n
- * (x 59-60) and holds badge A (x 57-58).
+ * (x 80-81) and holds badge A (x 78-79).
  */
-const JUMP_IN = 55.6;
-const IN_POCKET = 58.3;
-const A_X = 51.5;
-const N_X = 54.4;
-const N_OFF = 52.6;
-const A2_X = 57.5;
-const N2_X = 60;
+const JUMP_IN = 76.6;
+const IN_POCKET = 79.3;
+const A_X = 72.5;
+const N_X = 75.4;
+const N_OFF = 73.6;
+const A2_X = 78.5;
+const N2_X = 81;
 const climber = (n: number): Role => (n === 2 ? "F0" : "R");
 /** At 2 players Ruben works the lights and holds the badge; from 3 the friend two links from Ruben holds badge a. */
 const aHolder = (n: number): Role => (n === 2 ? "R" : (`F${n - 3}` as Role));
@@ -374,7 +374,7 @@ function setArchive(n: number, want: boolean, label: string): Phase {
   const [on, back] = n === 2 ? [N2_X, A2_X] : [N_X, N_OFF];
   const char = n === 2 ? "n" : "N";
   return {
-    name: `3. ${r} ${want ? "switches the archive's light off" : "switches the archive's light back on"} (${label}), then back on the badge`,
+    name: `4. ${r} ${want ? "switches the archive's light off" : "switches the archive's light back on"} (${label}), then back on the badge`,
     do: { [r]: seq(when((w) => lit(char)(w) !== want, pressPlate(char, on, back)), walk(n === 2 ? back : on, { ...never, tol: 0.12 })) },
     until: (w) => lit(char)(w) === want && cond.near(r, n === 2 ? back : on, 0.15)(w),
     timeout: 6,
@@ -395,32 +395,190 @@ function archives(n: number): Phase[] {
   const go: Phase["do"] = {};
   for (const [r, x] of spots) go[r] = walk(x, { ...never, tol: 0.15 });
   const phases: Phase[] = [
-    { name: "3. along the tunnel under the pocket into the archives", do: go, until: cond.all(...spots.map(([r, x]) => cond.near(r, x, 0.25))), timeout: 15 },
+    { name: "4. along the tunnel under the pocket into the archives", do: go, until: cond.all(...spots.map(([r, x]) => cond.near(r, x, 0.25))), timeout: 15 },
     setArchive(n, true, "the pocket's mouth opens"),
-    { name: `3. ${up} jumps into the pocket, onto badge b`, do: { [up]: seq(leap(IN_POCKET, { rise: 0.15 }), walk(IN_POCKET, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(up, 9), cond.near(up, IN_POCKET, 0.15)), timeout: 5 },
+    { name: `4. ${up} jumps into the pocket, onto badge b`, do: { [up]: seq(leap(IN_POCKET, { rise: 0.15 }), walk(IN_POCKET, { ...never, tol: 0.1 })) }, until: cond.all(cond.standsAbove(up, 9), cond.near(up, IN_POCKET, 0.15)), timeout: 5 },
   ];
   phases.push(
     setArchive(n, false, `the mouth shuts on ${up}, the door opens`),
-    { name: `3. ${up} steps into the door for the key, and back`, do: { [up]: seq(walk(60.8, { ...never, tol: 0.08 }), walk(IN_POCKET, { ...never, tol: 0.15 })) }, until: cond.all(cond.keyTaken, cond.near(up, IN_POCKET, 0.25)), timeout: 6 },
+    { name: `4. ${up} steps into the door for the key, and back`, do: { [up]: seq(walk(81.8, { ...never, tol: 0.08 }), walk(IN_POCKET, { ...never, tol: 0.15 })) }, until: cond.all(cond.keyTaken, cond.near(up, IN_POCKET, 0.25)), timeout: 6 },
     setArchive(n, true, `the mouth opens for ${up}`),
-    { name: `3. ${up} drops out of the pocket`, do: { [up]: walk(n === 2 ? 54.6 : 56.4, { tol: 0.2, drop: true }) }, until: (w) => body(w, up).grounded && feetOf(w, up) > 10.9, timeout: 5 },
+    { name: `4. ${up} drops out of the pocket`, do: { [up]: walk(n === 2 ? 75.6 : 77.4, { tol: 0.2, drop: true }) }, until: (w) => body(w, up).grounded && feetOf(w, up) > 10.9, timeout: 5 },
   );
   return phases;
 }
 
-// --- Beat 4: La réserve ----------------------------------------------------------------------
+// --- Counters: light switches the whole team walks over ---------------------------------------
+
+/** Whether nobody stands on any of these plates and none still counts as pressed. */
+const platesFree = (chars: string) => (w: CoopWorld) => w.props.plates.filter((p) => chars.includes(p.thing.char)).every((p) => p.on.length === 0 && p.hold <= 0);
+/** Whether the counted bridge (any of these gate chars) is there (shut gate: solid floor). */
+const gateOpen = (char: string) => (w: CoopWorld) => w.props.gates.some((g) => g.thing.char === char && g.open);
+const bridgeThere = (chars: string) => (w: CoopWorld) => w.props.gates.some((g) => chars.includes(g.thing.char) && !g.open);
 
 /**
- * Three floors over a deadly pit, right to left: seg2 (A, x 38-43), seg3 (in the dark, x 32-37),
- * seg4 (B, x 26-31); the right bank (x 44-47) has the light switch t (x 46) beside the switch
- * block k (x 45); the switch block f hangs over seg3 (x 34). The team arrives in B: lights off,
- * A (seg2 and seg3 both there), everyone onto seg3, B from seg3 (seg2 goes from under nobody,
- * seg4 comes), and on to the left bank.
+ * The team crosses a counter (one or two light switches in a row, `chars`) one body at a time, in
+ * `order`: each lands at `land` just past it, the ones already over shifting on by one cell, the
+ * ones still to cross queuing from `queue` back. A separate arrival each: n clicks per switch.
  */
-const BANK_X = 44.5;
-const T_X = 46.6;
-const SEG3_X = 32.7;
-const F_HITTER_X = 34.6;
+function overTheCounter(order: Role[], chars: string, land: number, queue: number, dir: 1 | -1, label: string): Phase[] {
+  const phases: Phase[] = [];
+  order.forEach((r, k) => {
+    const d: Phase["do"] = {};
+    for (let j = 0; j < k; j++) d[order[j]!] = walk(land + dir * (k - j), { ...never, tol: 0.15 });
+    d[r] = walk(land, { ...never, tol: 0.12 });
+    for (let m = k + 1; m < order.length; m++) d[order[m]!] = walk(queue - dir * (m - k - 1), { ...never, tol: 0.2 });
+    phases.push({
+      name: `${label}: ${r} over the counter (crossing ${k + 1})`,
+      do: d,
+      until: cond.all(cond.near(r, land, 0.2), platesFree(chars), ...order.slice(0, k).map((q, j) => cond.near(q, land + dir * (k - j), 0.3))),
+      timeout: 8,
+    });
+  });
+  return phases;
+}
+
+// --- Beat 2: Le portillon (the corridor) ---------------------------------------------------------
+
+/**
+ * The counter u (x 24) on the corridor's floor, the waiting room x 25-30, the counted bridge (x
+ * 31-36) over a 6-deep catch pit: on "!compte" for an even team, "compte" for an odd one, so
+ * after the whole team crossed the counter, one click each, it is missing: count, and the last one
+ * over steps back onto the counter once. The team goes right, Ruben in front.
+ */
+/** `who` steps back onto the counter (from `home`, just past it) until the bridge is there. */
+function portillonRecount(who: Role, home: number, name: string): Phase {
+  let inner: Goal | null = null;
+  let t0 = 0;
+  return {
+    name,
+    do: {
+      [who]: {
+        label: "recount",
+        step(cx: BotCtx) {
+          if (inner && inner.done?.({ ...cx, t: cx.t - t0 })) inner = null;
+          if (!inner) {
+            if (bridgeThere("GH")(cx.w)) return walk(home, { ...never, tol: 0.12 }).step({ ...cx, t: 0 });
+            inner = seq(walk(24.5, { ...never, tol: 0.15 }), wait(0.3), walk(home, { ...never, tol: 0.12 }), wait(0.3));
+            t0 = cx.t;
+          }
+          return inner.step({ ...cx, t: cx.t - t0 });
+        },
+      },
+    },
+    until: cond.all(bridgeThere("GH"), cond.near(who, home, 0.2), platesFree("u")),
+    timeout: 12,
+  };
+}
+
+function portillon(n: number): Phase[] {
+  const order = [...chain(n)].reverse();
+  const last = order[n - 1]!;
+  return [
+    ...overTheCounter(order, "u", 25.6, 23.2, 1, "2. le portillon"),
+    portillonRecount(last, 25.6, `2. the bridge is missing: ${last} steps back onto the counter, once`),
+  ];
+}
+
+// --- Beat 2b: La borne lourde ---------------------------------------------------------------
+
+/**
+ * The heavy light switch L (x 42-43, need 2: Ruben, or two friends at once) and the gate past it
+ * (x 48) on "!lourd". Ruben, in front, clicks it on the way: the gate shuts. He steps back onto it
+ * (a second click: open), and the friends cross one at a time (alone, a friend does not click it).
+ */
+function borneLourde(n: number): Phase[] {
+  const c = chain(n);
+  const friendsBack = c.slice(0, n - 1);
+  const wait: Phase["do"] = {};
+  friendsBack.forEach((r, k) => (wait[r] = walk(40.4 - (n - 2 - k), { ...never, tol: 0.2 })));
+  const phases: Phase[] = [
+    { name: "2b. R over the heavy light switch: the gate shuts", do: { ...wait, R: walk(44.6, { ...never, tol: 0.15 }) }, until: cond.all(cond.near("R", 44.6, 0.2), lit("L"), platesFree("L")), timeout: 8 },
+    { name: "2b. R steps back onto it: the gate opens", do: { ...wait, R: when(lit("L"), seq(walk(42.6, { ...never, tol: 0.15 }), walk(44.6, { ...never, tol: 0.15 }))) }, until: cond.all(notLit("L"), cond.near("R", 44.6, 0.2), platesFree("L")), timeout: 6 },
+  ];
+  // The friends over it one at a time, the one already over moving on.
+  const order = [...friendsBack].reverse();
+  order.forEach((r, k) => {
+    const d: Phase["do"] = { R: walk(45.6 + k, { ...never, tol: 0.2 }) };
+    for (let j = 0; j < k; j++) d[order[j]!] = walk(44.6 + (k - j), { ...never, tol: 0.15 });
+    d[r] = walk(44.6, { ...never, tol: 0.12 });
+    for (let m = k + 1; m < order.length; m++) d[order[m]!] = walk(40.4 - (m - k - 1), { ...never, tol: 0.2 });
+    phases.push({ name: `2b. ${r} over it alone (no click)`, do: d, until: cond.all(cond.near(r, 44.6, 0.2), platesFree("L"), notLit("L")), timeout: 8 });
+  });
+  return phases;
+}
+
+// --- Beat 5: Les néons ----------------------------------------------------------------------------
+
+/**
+ * Two counters crossed one after the other from the archives, r (x 67) then s (x 66), the waiting
+ * room x 59-65, and the grille J (x 58) on "neon1&!neon2": open only with r on and s off. Everyone
+ * crossing both leaves them equal; an even team is at (off, off) and needs one more click on r (out
+ * over s and back: s twice, r once), an odd team at (on, on) needs one more on s. Ruben, last over,
+ * does it.
+ */
+/**
+ * Ruben, past the counters, clicks until the grille opens: with r off, out onto r and back over
+ * s (r once, s twice); with r on, onto s and back (s once). From a wrong state it takes two goes.
+ */
+function neonsRecount(name: string): Phase {
+  let inner: Goal | null = null;
+  let t0 = 0;
+  return {
+    name,
+    do: {
+      R: {
+        label: "recount",
+        step(cx) {
+          if (inner && inner.done?.({ ...cx, t: cx.t - t0 })) inner = null;
+          if (!inner) {
+            if (gateOpen("J")(cx.w)) return walk(65.4, { ...never, tol: 0.12 }).step({ ...cx, t: 0 });
+            inner = lit("r")(cx.w) ? seq(walk(66.5, { ...never, tol: 0.12 }), wait(0.3), walk(65.4, { ...never, tol: 0.12 }), wait(0.3)) : seq(walk(67.5, { ...never, tol: 0.12 }), wait(0.3), walk(65.4, { ...never, tol: 0.12 }), wait(0.3));
+            t0 = cx.t;
+          }
+          return inner.step({ ...cx, t: cx.t - t0 });
+        },
+      },
+    },
+    until: cond.all(gateOpen("J"), cond.near("R", 65.4, 0.2)),
+    timeout: 12,
+  };
+}
+
+/** The wrong fix: the counter the bridge does not need (lazily chosen from the lights' state). */
+function wrongNeon(): Goal {
+  let inner: Goal | null = null;
+  return {
+    label: "the wrong counter",
+    step(cx) {
+      inner ??= lit("r")(cx.w) ? seq(walk(67.5, { ...never, tol: 0.12 }), wait(0.3), walk(65.4, { ...never, tol: 0.12 }), wait(0.3)) : seq(walk(66.5, { ...never, tol: 0.12 }), wait(0.3), walk(65.4, { ...never, tol: 0.12 }), wait(0.3));
+      return inner.step(cx);
+    },
+    done: (cx) => inner?.done?.(cx) === true,
+  };
+}
+
+function neons(n: number): Phase[] {
+  const c = chain(n);
+  return [
+    ...overTheCounter(c, "rs", 65.4, 68.7, -1, "5. les néons"),
+    neonsRecount("5. the grille stays shut: R clicks the counter it needs (r if both are off, s if both are on)"),
+  ];
+}
+
+// --- Beat 6: La réserve ----------------------------------------------------------------------
+
+/**
+ * Three floors over a deadly pit, right to left: seg2 (A, x 45-50), seg3 (in the dark, x 39-44),
+ * seg4 (B, x 33-38); the right bank (x 51-57) has the light switch t (x 53) beside the switch
+ * block k (x 52); the switch block f hangs over seg3 (x 41). The team arrives in B: lights off,
+ * A (seg2 and seg3 both there), everyone onto seg3, B from seg3 (seg2 goes from under nobody,
+ * seg4 comes), and on to the emergency strip.
+ */
+
+const T_X = 53.6;
+const SEG3_X = 39.7;
+const F_HITTER_X = 41.6;
 
 function passKey(n: number): Phase[] {
   const c = chain(n);
@@ -428,7 +586,7 @@ function passKey(n: number): Phase[] {
   for (let k = n - 1; k > 0; k--) {
     const from = c[k]!;
     const to = c[k - 1]!;
-    out.push({ name: `3. ${to} takes the key from ${from}`, do: { [to]: takeKeyFrom(from), [from]: walk(body2x(k), { ...never, tol: 0.2 }) }, until: (w) => w.props.keyCarrier === roleIndex(to, n), timeout: 6 });
+    out.push({ name: `4. ${to} takes the key from ${from}`, do: { [to]: takeKeyFrom(from), [from]: walk(body2x(k), { ...never, tol: 0.2 }) }, until: (w) => w.props.keyCarrier === roleIndex(to, n), timeout: 6 });
   }
   return out;
 }
@@ -437,7 +595,8 @@ function reserve(n: number): Phase[] {
   const c = chain(n);
   // On the right bank (x 44-47) and the archive's floor behind it, front first: the second one
   // under the switch block k, the third one on the light switch t (at 2 players Ruben does both).
-  const bankX = (k: number) => BANK_X + 1.05 * k;
+  // Clear of the one-cell light switch t (x 53) but for the third one, who stands on it.
+  const bankX = (k: number) => [51.3, 52.3, 53.5, 54.7, 55.8][k]!;
   const go: Phase["do"] = {};
   c.forEach((r, k) => (go[r] = walk(bankX(k), { ...never, tol: 0.15 })));
   const presser: Role = n === 2 ? "R" : c[2]!;
@@ -446,32 +605,64 @@ function reserve(n: number): Phase[] {
   const onSeg3: Phase["do"] = {};
   c.forEach((r, k) => (onSeg3[r] = walk(SEG3_X + 1.05 * k, { ...never, tol: 0.12 })));
   const fHitter = c.reduce((best, _r, k) => (Math.abs(SEG3_X + 1.05 * k - F_HITTER_X) < Math.abs(SEG3_X + 1.05 * best - F_HITTER_X) ? k : best), 0);
-  const toBank: Phase["do"] = {};
-  c.forEach((r, k) => (toBank[r] = walk(S0_X + k, { ...never, tol: 0.1 })));
   return [
-    { name: "4. everyone onto the réserve's bank", do: go, until: cond.all(...c.map((r, k) => cond.near(r, bankX(k), 0.25))), timeout: 12 },
+    { name: "6. everyone onto the réserve's bank", do: go, until: cond.all(...c.map((r, k) => cond.near(r, bankX(k), 0.25))), timeout: 12 },
     {
-      name: `4. ${presser} switches the réserve's light off (the middle floor appears)`,
+      name: `6. ${presser} switches the réserve's light off (the middle floor appears)`,
       do: { [presser]: when(notLit("t"), press) },
       until: cond.all(lit("t"), (w) => body(w, presser).grounded, cond.near(presser, n === 2 ? bankX(1) : bankX(2), 0.3)),
       timeout: 6,
     },
-    { name: `4. ${kHitter} hits the switch block over the bank: A, the first floor appears`, do: { [kHitter]: when(active("B"), hop()) }, until: cond.all(active("A"), (w) => w.bodies.every((b) => b.grounded)), timeout: 4 },
-    { name: "4. everyone onto the middle floor (in the dark)", do: onSeg3, until: cond.all(...c.map((r, k) => cond.near(r, SEG3_X + 1.05 * k, 0.2))), timeout: 10 },
-    { name: `4. ${c[fHitter]} hits the switch block over it: B, the first floor goes, the last one comes`, do: { [c[fHitter]!]: hop() }, until: cond.all(active("B"), (w) => body(w, c[fHitter]!).grounded), timeout: 3 },
-    { name: "4. everyone across to the portique", do: toBank, until: cond.all(...c.map((r, k) => cond.near(r, S0_X + k, 0.2))), timeout: 12 },
+    { name: `6. ${kHitter} hits the switch block over the bank: A, the first floor appears`, do: { [kHitter]: when(active("B"), hop()) }, until: cond.all(active("A"), (w) => w.bodies.every((b) => b.grounded)), timeout: 4 },
+    { name: "6. everyone onto the middle floor (in the dark)", do: onSeg3, until: cond.all(...c.map((r, k) => cond.near(r, SEG3_X + 1.05 * k, 0.2))), timeout: 10 },
+    { name: `6. ${c[fHitter]} hits the switch block over it: B, the first floor goes, the last one comes`, do: { [c[fHitter]!]: hop() }, until: cond.all(active("B"), (w) => body(w, c[fHitter]!).grounded), timeout: 3 },
+    ...secours(n),
   ];
 }
 
-// --- Beat 5: Le portique ---------------------------------------------------------------------
+// --- Beat 7: L'issue de secours ----------------------------------------------------------------
 
 /**
- * The anti-theft gate: three strips that come out together for the first half of each 2.4 s, P (x
+ * The strip E (x 25-26) is out unless the light switch q (x 31) is on, and q flips with every
+ * new arrival: one body on it, the others jump over it (a file tight enough to keep it pressed is
+ * one arrival too). The team lines up on the last floor (B, x
+ * 33-38); front first, each jumps over q into the room before the strip (x 27-30), the ones
+ * already there shifting left; Ruben, last, steps onto q (E goes in), everyone crosses, and he
+ * steps off it (leaving it changes nothing).
+ */
+const Q_JUMP_FROM = 32.5;
+const Q_LAND = 30.3;
+const Q_ON = 31.5;
+
+function secours(n: number): Phase[] {
+  const c = chain(n);
+  const phases: Phase[] = [];
+  const line: Phase["do"] = {};
+  c.forEach((r, k) => (line[r] = walk(Q_JUMP_FROM + 1.05 * k, { ...never, tol: 0.15 })));
+  phases.push({ name: "7. everyone along the last floor to the emergency strip's switch", do: line, until: cond.all(...c.map((r, k) => cond.near(r, Q_JUMP_FROM + 1.05 * k, 0.25))), timeout: 10 });
+  for (let k = 0; k < n - 1; k++) {
+    const d: Phase["do"] = {};
+    for (let j = 0; j < k; j++) d[c[j]!] = walk(Q_LAND - (k - j), { ...never, tol: 0.15 });
+    d[c[k]!] = seq(walk(Q_JUMP_FROM, { ...never, tol: 0.12 }), leap(Q_LAND), walk(Q_LAND, { ...never, tol: 0.12 }));
+    for (let m = k + 1; m < n; m++) d[c[m]!] = walk(Q_JUMP_FROM + 1.05 * (m - k), { ...never, tol: 0.2 });
+    phases.push({ name: `7. ${c[k]} jumps over the switch`, do: d, until: cond.all(cond.near(c[k]!, Q_LAND, 0.2), ...c.slice(0, k).map((r, j) => cond.near(r, Q_LAND - (k - j), 0.3))), timeout: 8 });
+  }
+  phases.push({ name: "7. R steps onto the switch: the strip goes in", do: { R: walk(Q_ON, { ...never, tol: 0.12 }) }, until: cond.all(lit("q"), cond.near("R", Q_ON, 0.2)), timeout: 6 });
+  const across: Phase["do"] = {};
+  c.forEach((r, k) => (across[r] = walk(S0_X + k, { ...never, tol: 0.1 })));
+  phases.push({ name: "7. everyone across the strip to the portique", do: across, until: cond.all(...c.map((r, k) => cond.near(r, S0_X + k, 0.2))), timeout: 12 });
+  return phases;
+}
+
+// --- Beat 8: Le portique ---------------------------------------------------------------------
+
+/**
+ * The anti-theft gate: three strips that come out together for the first half of each 3 s, P (x
  * 18-19), Q (x 12-13) and R (x 6-7), with two islands between them (x 14-17 and x 8-11, three fit
  * on each) and the door past R (x 2).
  */
-const PERIOD = 2.4;
-const S0_X = 20.6;
+const PERIOD = 3;
+const S0_X = 20.5;
 const ISLES = [14.6, 8.6];
 const ISLE_STEP = 1.3;
 const PAST_X = 5.4;
@@ -536,15 +727,20 @@ function portique(n: number): Phase[] {
       done: (cx) => cx.w.inside[cx.i] === true,
     };
   });
-  return [{ name: "5. the portique, in rhythm, and through the door", do: goals, until: cond.won, timeout: 40 }];
+  return [{ name: "8. the portique, in rhythm, and through the door", do: goals, until: cond.won, timeout: 40 }];
 }
 
 /** Where body k of the chain waits for the key to come down the line (in the archives, left of the pocket). */
 function body2x(k: number): number {
-  return 48.5 + k;
+  return 69.5 + k;
 }
 
-export const solution: CoopSolution = (n) => [...accueil(n), ...rayonnages(n), ...archives(n), ...passKey(n), ...reserve(n), ...portique(n)];
+/** The corridor between the hall and the staircase: le portillon and la borne lourde. */
+function corridor(n: number): Phase[] {
+  return [...portillon(n), ...borneLourde(n)];
+}
+
+export const solution: CoopSolution = (n) => [...accueil(n), ...corridor(n), ...rayonnages(n), ...archives(n), ...passKey(n), ...neons(n), ...reserve(n), ...portique(n)];
 
 // --- Shortcuts that must fail ------------------------------------------------------------------
 
@@ -578,10 +774,54 @@ function hallLit(n: number): Phase[] {
 
 /** Beat 2 up to F0 standing on L2 in the dark (the alcove filled, L1 still there). */
 function upToL2(n: number): Phase[] {
-  return [...accueil(n), ...fillAlcove(n), ...firstClimb(n).slice(0, 5)];
+  return [...accueil(n), ...corridor(n), ...fillAlcove(n), ...firstClimb(n).slice(0, 5)];
 }
 
 export const shortcuts: Record<string, CoopSolution> = {
+  /** Beat 2 by walking: the whole team over the counter, one click each, then onto the bridge: it is missing (the team's own parity), the front one falls into the catch pit. */
+  "the portillon's bridge without counting": (n) => {
+    const front = [...chain(n)].reverse()[0]!;
+    return [
+      ...accueil(n),
+      ...overTheCounter([...chain(n)].reverse(), "u", 25.6, 23.2, 1, "2. le portillon"),
+      { name: `ATTEMPT: ${front} walks on across the bridge`, do: { [front]: walk(39.5, { ...never, tol: 0.2 }) }, until: cond.all(cond.standsAbove(front, 17), (w) => body(w, front).cx > 37.2), timeout: 6 },
+      ...borneLourde(n),
+      ...rayonnages(n),
+      ...archives(n),
+      ...passKey(n),
+      ...neons(n),
+      ...reserve(n),
+      ...portique(n),
+    ];
+  },
+
+  /** La borne lourde: Ruben clicks it once on the way (the gate shuts) and walks on to the gate anyway. */
+  "the heavy switch's gate after one click": (n) => [
+    ...accueil(n),
+    ...portillon(n),
+    { name: "2b. R over the heavy light switch: the gate shuts", do: { R: walk(44.6, { ...never, tol: 0.15 }) }, until: cond.all(cond.near("R", 44.6, 0.2), lit("L")), timeout: 8 },
+    { name: "ATTEMPT: R walks on through the gate", do: { R: walk(50, { ...never, tol: 0.2 }) }, until: (w) => body(w, "R").cx > 49.2, timeout: 5 },
+    ...rayonnages(n),
+    ...archives(n),
+    ...passKey(n),
+    ...neons(n),
+    ...reserve(n),
+    ...portique(n),
+  ],
+
+  /** Beat 5 by walking: everyone over both counters, then on to the grille: r and s are equal, it stays shut. */
+  "the néons' grille without counting": (n) => [
+    ...accueil(n),
+    ...corridor(n),
+    ...rayonnages(n),
+    ...archives(n),
+    ...passKey(n),
+    ...overTheCounter(chain(n), "rs", 65.4, 68.7, -1, "5. les néons"),
+    { name: "ATTEMPT: F0 walks on through the grille", do: { F0: walk(53, { ...never, tol: 0.2 }) }, until: cond.all(cond.standsAbove("F0", 11), (w) => body(w, "F0").cx < 54.8), timeout: 6 },
+    ...reserve(n),
+    ...portique(n),
+  ],
+
   /** Beat 1 without the dark shelves: the tallest tower under the chimney, its top jumps for the corridor (a 7-high wall). */
   "a tower over the hall's wall, lights on": (n) => {
     const tower = towerOf(n);
@@ -590,9 +830,11 @@ export const shortcuts: Record<string, CoopSolution> = {
       ...hallLit(n),
       ...buildTower(n, 15.6, "1. a tower under the chimney"),
       { name: `ATTEMPT: ${top} jumps from the tower for the corridor`, do: { [top]: seq(leap(18.2, { rise: 0.2 }), wait(0.3), leap(18.2, { rise: 0.35 })) }, until: cond.all(cond.standsAbove(top, 17), (w) => body(w, top).cx > 17.3), timeout: 6 },
+      ...corridor(n),
       ...rayonnages(n),
       ...archives(n),
       ...passKey(n),
+      ...neons(n),
       ...reserve(n),
       ...portique(n),
     ];
@@ -604,13 +846,14 @@ export const shortcuts: Record<string, CoopSolution> = {
     {
       name: "ATTEMPT: F0 jumps for the room's mouth from L2: full jumps and short hops",
       do: { F0: seq(leap(PORTE_X), walk(L2_X, { ...never, tol: 0.15 }), leap(PORTE_X, { holdFor: 0.2 }), walk(L2_X, { ...never, tol: 0.15 }), leap(PORTE_X, { rise: 0.25 })) },
-      until: cond.all(cond.standsAbove("F0", 11), (w) => body(w, "F0").cx < 70.2),
+      until: cond.all(cond.standsAbove("F0", 11), (w) => body(w, "F0").cx < 91.2),
       timeout: 8,
     },
     ...firstClimb(n).slice(5),
     ...followers(n),
     ...archives(n),
     ...passKey(n),
+    ...neons(n),
     ...reserve(n),
     ...portique(n),
   ],
@@ -620,13 +863,15 @@ export const shortcuts: Record<string, CoopSolution> = {
     const fc = firstClimb(n);
     return [
       ...accueil(n),
+    ...corridor(n),
       ...fillAlcove(n),
       ...fc.slice(0, 7),
-      { name: "ATTEMPT: F0 hops for the room's mouth in the dark", do: { F0: seq(leap(PORTE_X), walk(L3_X, { ...never, tol: 0.15 }), leap(PORTE_X, { holdFor: 0.25 }), walk(L3_X, { ...never, tol: 0.15 }), leap(PORTE_X, { rise: 0.2 })) }, until: cond.all(cond.standsAbove("F0", 11), (w) => body(w, "F0").cx < 70.2), timeout: 8 },
+      { name: "ATTEMPT: F0 hops for the room's mouth in the dark", do: { F0: seq(leap(PORTE_X), walk(L3_X, { ...never, tol: 0.15 }), leap(PORTE_X, { holdFor: 0.25 }), walk(L3_X, { ...never, tol: 0.15 }), leap(PORTE_X, { rise: 0.2 })) }, until: cond.all(cond.standsAbove("F0", 11), (w) => body(w, "F0").cx < 91.2), timeout: 8 },
       ...fc.slice(7),
       ...followers(n),
       ...archives(n),
       ...passKey(n),
+      ...neons(n),
       ...reserve(n),
       ...portique(n),
     ];
@@ -638,12 +883,14 @@ export const shortcuts: Record<string, CoopSolution> = {
     const a = archives(n);
     return [
       ...accueil(n),
+    ...corridor(n),
       ...rayonnages(n),
       a[0]!,
       setArchive(n, false, "it stays lit"),
-      { name: `ATTEMPT: ${up} jumps for the pocket in the light`, do: { [up]: seq(leap(IN_POCKET, { rise: 0.15 }), walk(JUMP_IN, { ...never, tol: 0.2 }), leap(IN_POCKET, { rise: 0.05 })) }, until: cond.all(cond.standsAbove(up, 9), (w) => body(w, up).cx > 57.1), timeout: 6 },
+      { name: `ATTEMPT: ${up} jumps for the pocket in the light`, do: { [up]: seq(leap(IN_POCKET, { rise: 0.15 }), walk(JUMP_IN, { ...never, tol: 0.2 }), leap(IN_POCKET, { rise: 0.05 })) }, until: cond.all(cond.standsAbove(up, 9), (w) => body(w, up).cx > 78.1), timeout: 6 },
       ...a.slice(2),
       ...passKey(n),
+      ...neons(n),
       ...reserve(n),
       ...portique(n),
     ];
@@ -661,12 +908,14 @@ export const shortcuts: Record<string, CoopSolution> = {
     const k = a.findIndex((ph) => ph.name.includes("jumps into the pocket"));
     return [
       ...accueil(n),
+    ...corridor(n),
       ...rayonnages(n),
       ...a.slice(0, k + 1),
       setArchive(n, false, "the door would open with both badges"),
       { name: `ATTEMPT: ${nb}, ${up}'s neighbour, heads for the far badge`, do: { [nb]: walk(A_X, { ...never, tol: 0.15 }) }, until: (w) => w.props.gates.some((g) => g.thing.char === "g" && g.open), timeout: 6 },
       ...a.slice(k + 1),
       ...passKey(n),
+      ...neons(n),
       ...reserve(n),
       ...portique(n),
     ];
@@ -678,17 +927,19 @@ export const shortcuts: Record<string, CoopSolution> = {
     const kHit = chain(n)[1]!;
     return [
       ...accueil(n),
+    ...corridor(n),
       ...rayonnages(n),
       ...archives(n),
       ...passKey(n),
+      ...neons(n),
       r[0]!,
-      { name: "4. the réserve's light stays on", do: { [n === 2 ? "R" : chain(n)[2]!]: when(lit("t"), n === 2 ? pressPlate("t", T_X, BANK_X + 1.05) : seq(wait(0.15), hop())) }, until: notLit("t"), timeout: 6 },
+      { name: "4. the réserve's light stays on", do: { [n === 2 ? "R" : chain(n)[2]!]: when(lit("t"), n === 2 ? pressPlate("t", T_X, 52.3) : seq(wait(0.15), hop())) }, until: notLit("t"), timeout: 6 },
       { name: `4. ${kHit} hits the switch block over the bank: A`, do: { [kHit]: when(active("B"), hop()) }, until: cond.all(active("A"), (w) => w.bodies.every((b) => b.grounded)), timeout: 4 },
-      { name: "4. F0 onto the first floor's far end", do: { F0: walk(38.5, { ...never, tol: 0.15 }) }, until: cond.near("F0", 38.5, 0.25), timeout: 6 },
+      { name: "4. F0 onto the first floor's far end", do: { F0: walk(45.5, { ...never, tol: 0.15 }) }, until: cond.near("F0", 45.5, 0.25), timeout: 6 },
       {
         name: `ATTEMPT: F0 jumps for the last floor, ${kHit} hits B while he is in the air`,
-        do: { F0: leap(29), [kHit]: when((w) => !body(w, "F0").grounded, hop()) },
-        until: cond.all(cond.standsAbove("F0", 11), (w) => body(w, "F0").cx < 32.2),
+        do: { F0: leap(36), [kHit]: when((w) => !body(w, "F0").grounded, hop()) },
+        until: cond.all(cond.standsAbove("F0", 11), (w) => body(w, "F0").cx < 39.2),
         timeout: 4,
       },
       ...r.slice(3),
@@ -699,9 +950,11 @@ export const shortcuts: Record<string, CoopSolution> = {
   /** Beat 5 at a run: everyone through the portique without waiting for the spikes. */
   "the portique at a run": (n) => [
     ...accueil(n),
+    ...corridor(n),
     ...rayonnages(n),
     ...archives(n),
     ...passKey(n),
+    ...neons(n),
     ...reserve(n),
     { name: "5. waiting for the spikes to come out", do: {}, until: (w) => clock(w) > 0.02 && clock(w) < 0.1, timeout: 4 },
     { name: "ATTEMPT: everyone runs for the door", do: { "*": () => enter() }, until: cond.won, timeout: 10 },
@@ -711,23 +964,63 @@ export const shortcuts: Record<string, CoopSolution> = {
 // --- Recoveries: a mistake, then the way back ---------------------------------------------------
 
 export const recoveries: Record<string, CoopSolution> = {
+  /** Beat 2: the front one walks onto the missing bridge and falls into the catch pit; he climbs out by its steps, and the count is done. */
+  "into the portillon's pit": (n) => {
+    const order = [...chain(n)].reverse();
+    const front = order[0]!;
+    const rest: Phase["do"] = {};
+    order.slice(1).forEach((r, j) => (rest[r] = walk(28.6 - j, { ...never, tol: 0.2 })));
+    return [
+      ...accueil(n),
+      ...overTheCounter(order, "u", 25.6, 23.2, 1, "2. le portillon"),
+      { name: `2. MISTAKE: ${front} walks onto the missing bridge, into the pit`, do: { ...rest, [front]: walk(34.5, { ...never, tol: 0.3, drop: true }) }, until: (w) => feetOf(w, front) > 18.5, timeout: 6 },
+      // The rope holds him on the pit's top step: the others give him slack and he jumps back out.
+      { name: `2. ${front} jumps back out of the pit from its step`, do: { ...Object.fromEntries(order.slice(1).map((r, j) => [r, walk(30.3 - j, { ...never, tol: 0.2 })])), [front]: seq(wait(0.5), leap(29.4), leap(29.4), leap(29.4)) }, until: cond.all(cond.standsAbove(front, 17), (w) => body(w, front).cx < 31.1), timeout: 12 },
+      { name: "2. back in line past the counter", do: Object.fromEntries(order.map((r, j) => [r, walk(25.6 + (n - 1 - j), { ...never, tol: 0.2 })])), until: cond.all(...order.map((r, j) => cond.near(r, 25.6 + (n - 1 - j), 0.3))), timeout: 10 },
+      portillonRecount(order[n - 1]!, 25.6, `2. the count again: ${order[n - 1]} clicks the counter until the bridge is there`),
+      ...borneLourde(n),
+      ...rayonnages(n),
+      ...archives(n),
+      ...passKey(n),
+      ...neons(n),
+      ...reserve(n),
+      ...portique(n),
+    ];
+  },
+
+  /** Beat 5: Ruben clicks the wrong counter first (s with both off, r with both on); the next clicks mend it. */
+  "the néons' wrong counter": (n) => [
+    ...accueil(n),
+    ...corridor(n),
+    ...rayonnages(n),
+    ...archives(n),
+    ...passKey(n),
+    ...overTheCounter(chain(n), "rs", 65.4, 68.7, -1, "5. les néons"),
+    { name: "5. MISTAKE: R clicks the other counter (s with both off, r with both on)", do: { R: wrongNeon() }, until: (w) => !gateOpen("J")(w) && cond.near("R", 65.4, 0.2)(w) && platesFree("rs")(w), timeout: 8 },
+    neonsRecount("5. R counts again until the bridge is there"),
+    ...reserve(n),
+    ...portique(n),
+  ],
+
   /** Beat 2, the old habit: the switch block hit before the light. L1 goes from under F0, who drops into the dip; he hops back to the rim's end, the switch block again (A), and the climb goes on. */
   "the switch block before the light": (n) => {
     const hit = hitter(n);
     const fc = firstClimb(n);
     return [
       ...accueil(n),
+    ...corridor(n),
       ...fillAlcove(n),
       ...fc.slice(0, 3),
       { name: "2. F0 settles on L1", do: {}, until: cond.all(cond.standsAbove("F0", 15), (w) => body(w, "F0").grounded), timeout: 3 },
       { name: `2. MISTAKE: ${hit} hits the switch block first: L1 goes, F0 drops into the dip`, do: { [hit]: seq(walk(UNDER_W, { ...never, tol: 0.35 }), hop()) }, until: cond.all(active("B"), (w) => body(w, "F0").grounded && feetOf(w, "F0") > 16.9), timeout: 4 },
-      { name: "2. F0 hops back onto the rim's end", do: { F0: seq(walk(72.2, { ...never, tol: 0.2 }), leap(RIM_END), walk(RIM_END, { ...never, tol: 0.15 })) }, until: cond.near("F0", RIM_END, 0.3), timeout: 6 },
+      { name: "2. F0 hops back onto the rim's end", do: { F0: seq(walk(93.2, { ...never, tol: 0.2 }), leap(RIM_END), walk(RIM_END, { ...never, tol: 0.15 })) }, until: cond.near("F0", RIM_END, 0.3), timeout: 6 },
       { name: `2. ${hit} hits it again: A, L1 is back`, do: { [hit]: seq(walk(UNDER_W, { ...never, tol: 0.35 }), hop()) }, until: cond.all(active("A"), (w) => body(w, hit).grounded), timeout: 3 },
       // Fresh goals: the bots' goals keep their state, a phase is played once.
       ...firstClimb(n).slice(1),
       ...followers(n),
       ...archives(n),
       ...passKey(n),
+      ...neons(n),
       ...reserve(n),
       ...portique(n),
     ];
@@ -745,20 +1038,22 @@ export const recoveries: Record<string, CoopSolution> = {
     let t0 = -1;
     return [
       ...accueil(n),
+    ...corridor(n),
       ...rayonnages(n),
       ...a.slice(0, k),
       {
         name: `3. MISTAKE: ${up} walks on into the key's alcove`,
-        do: { [up]: walk(61.6, { ...never, tol: 0.1 }) },
+        do: { [up]: walk(82.6, { ...never, tol: 0.1 }) },
         until: (w) => {
           if (t0 < 0) t0 = w.tick;
-          return cond.keyTaken(w) && (cond.near(up, 61.5, 0.2)(w) || w.tick - t0 > Math.round(2 / COOP_DT));
+          return cond.keyTaken(w) && (cond.near(up, 82.5, 0.2)(w) || w.tick - t0 > Math.round(2 / COOP_DT));
         },
         timeout: 6,
       },
       { name: `3. ${up} walks back onto badge b`, do: { [up]: walk(IN_POCKET, { ...never, tol: 0.15 }) }, until: cond.near(up, IN_POCKET, 0.25), timeout: 6 },
       ...a.slice(k + 1),
       ...passKey(n),
+      ...neons(n),
       ...reserve(n),
       ...portique(n),
     ];
