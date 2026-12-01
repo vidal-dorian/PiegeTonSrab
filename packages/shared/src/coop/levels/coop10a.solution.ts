@@ -82,7 +82,7 @@ const sawBetween = (char: string, lo: number, hi: number) => (w: CoopWorld) => {
   return lo <= hi ? p >= lo && p <= hi : p >= lo || p <= hi;
 };
 
-/** Wait at x on the floor whose top is `top`; once lifted off it (hauled), let the rope do the rest. */
+/** Wait at x on the floor whose top is `top`; once lifted off it (hauled), push towards the lip (right). */
 function untilLifted(x: number, top: number): Goal {
   const w0 = walk(x, { ...never, tol: 0.1 });
   let lifted = false;
@@ -91,7 +91,7 @@ function untilLifted(x: number, top: number): Goal {
     step(c) {
       const b = c.w.bodies[c.i]!;
       if (b.y + b.height < top - 0.1) lifted = true;
-      return lifted ? 0 : w0.step(c);
+      return lifted ? BIT_RIGHT : w0.step(c);
     },
     done: () => false,
   };
@@ -293,7 +293,7 @@ const FLOOR3 = 16;
 const BASE4 = 9.6;
 const TOP4 = 10.6;
 /** The next one to be hauled waits here, in the notch, clear of the spikes. */
-const NEXT4 = 10.0;
+const NEXT4 = 10.3;
 /** Where the k-th one up ends on the block (F0 furthest, by the well). */
 const block = (k: number) => 19.4 - 0.85 * k;
 /** When the spikes have just gone back in (they are out for the first half of their 4 s). */
@@ -306,7 +306,7 @@ const SPIKES_GO = { lo: 0.4, hi: 0.45 };
  * spikes go back in, hauling the next one up the spiked face, in rope order, Ruben last (he rises at
  * 1.2 cells/s: most of the window).
  */
-function spikedWall(n: number): Phase[] {
+function spikedWall(n: number, keyDrop = true): Phase[] {
   const order = chain(n);
   const base = order[1]!;
   const rest = order.slice(2);
@@ -331,15 +331,18 @@ function spikedWall(n: number): Phase[] {
   for (let k = 0; k < n - 1; k++) {
     const hauler = order[k]!;
     const hauled = order[k + 1]!;
+    // From 3 players, during the last haul F0 (by the pit) drops into it: everyone shifts one place
+    // along the block, and the last hauler (Ruben's neighbour) has room to bring Ruben over the lip.
+    const last = keyDrop && n >= 3 && k === n - 2;
+    const spot = (j: number) => (last ? block(j - 1) : block(j));
     const d: Phase["do"] = {};
-    // The ones up before the hauler stay at their places; the hauled one waits at the foot.
-    for (let j = 0; j < k; j++) d[order[j]!] = walk(block(j), { ...never, tol: 0.3 });
-    d[hauler] = waitAt(13.0, spikesBetween("p", SPIKES_GO.lo, SPIKES_GO.hi), walk(block(k), { ...never, tol: 0.3 }));
+    for (let j = 0; j < k; j++) d[order[j]!] = last && j === 0 ? walk(PIT5, { ...never, drop: true, tol: 0.15 }) : walk(spot(j), { ...never, tol: 0.3 });
+    d[hauler] = waitAt(13.0, cond.all(spikesBetween("p", SPIKES_GO.lo, SPIKES_GO.hi), k > 0 ? cond.near(hauled, NEXT4, 0.3) : () => true), walk(spot(k), { ...never, tol: 0.3 }));
     if (k > 0) d[hauled] = untilLifted(NEXT4, FLOOR2);
     phases.push({
-      name: `4. « Tire ! » as the spikes go in, ${hauler} hauls ${hauled} up the spiked face`,
+      name: `4. « Tire ! » as the spikes go in, ${hauler} hauls ${hauled} up the spiked face${last ? " (F0, by the pit, drops into it for the key)" : ""}`,
       do: d,
-      until: after(0.2, cond.standsAbove(hauled, FLOOR3)),
+      until: after(0.2, last ? cond.all(cond.standsAbove(hauled, FLOOR3), (w) => w.props.keyCarrier === 0) : cond.standsAbove(hauled, FLOOR3)),
       timeout: 12,
     });
   }
@@ -378,6 +381,32 @@ function lastBridge(n: number): Phase[] {
   const order = chain(n);
   const fr = order.slice(0, -1);
   const phases: Phase[] = [];
+  if (n === 5) {
+    // At 5 players the train ends with F2 and F3 standing on the plate (it needs 2): the bridge is
+    // already there. F1 leads over the pit hauling F0 up; then the two step off and everyone runs.
+    const over: Phase["do"] = { R: walk(HATCH_X0 - 0.45, { tol: 0.1 }) };
+    fr.forEach((r, k) => (over[r] = walk(deadEnd(fr.length - 1 - k), { tol: 0.1 })));
+    return [
+      {
+        name: "6. the last bridge is there: F2 and F3 on the plate by the pit (it needs 2)",
+        do: { F2: walk(18.5, { ...never, tol: 0.15 }), F3: walk(17.6, { ...never, tol: 0.15 }) },
+        until: after(0.2, (w) => !cond.gateOpen("c")(w)),
+        timeout: 8,
+      },
+      {
+        name: "6. « Tire ! » F1 leads over the pit onto the bridge, hauling F0 and the key up the pillar",
+        do: { F0: idle(), F1: walk(26.5, { tol: 0.2 }) },
+        until: after(0.2, (w) => cond.standsAbove("F0", FLOOR3)(w) && body(w, "F0").cx > 21.4),
+        timeout: 15,
+      },
+      {
+        name: "6. « On y va ! » F2 and F3 step off: everyone over the bridge before it opens, the friends over the hatch to the dead end, Ruben last",
+        do: over,
+        until: after(0.2, (w) => whole("h")(w) && fr.every((r) => pastHatch(r)(w)) && beforeHatch("R")(w)),
+        timeout: 15,
+      },
+    ];
+  }
   // The friends other than F0 step clear of the plate (left of it, F1 nearest the pit... at the pit's edge).
   const clear: Phase["do"] = { R: walk(PLATE6, { tol: 0.1 }) };
   fr.slice(1).forEach((r, m) => (clear[r] = m === 0 ? walk(19.35, { tol: 0.1 }) : walk(16.8 - 1.0 * (m - 1), { tol: 0.15 })));
@@ -537,6 +566,9 @@ const upTo = (beat: number) => (n: number) => {
   return beats.slice(0, beat).flatMap((b) => b(n));
 };
 
+/** Beats 1-4 with F0 staying on the block (not dropping into the key's pit during the last haul). */
+const upToWallNoKey = (n: number) => [...[hall, bridge, sawWell].flatMap((b) => b(n)), ...spikedWall(n, false)];
+
 export const shortcuts: Record<string, CoopSolution> = {
   /** Beat 1: Ruben types the hall's terminal: his prompt does the opposite, the temporary floor never comes. */
   "Ruben types the hall's terminal": (n) => [
@@ -674,7 +706,7 @@ export const shortcuts: Record<string, CoopSolution> = {
 
   /** Beat 6: from the pillar, F0 jumps for floor 4 over the well's top (7 wide): too far. */
   "a friend jumps over the well's top (no bridge)": (n) => [
-    ...upTo(4)(n),
+    ...upToWallNoKey(n),
     {
       name: "everyone but F0 off the plate, back along the block; the bridge goes",
       do: Object.fromEntries(chain(n).slice(1).map((r, m) => [r, walk(16.4 - 0.9 * m, { tol: 0.15 })])),
@@ -792,7 +824,7 @@ export const recoveries: Record<string, CoopSolution> = {
     const back: Phase["do"] = { R: walk(backR, { tol: 0.2 }) };
     fr.forEach((r, k) => (back[r] = walk(block(k), { tol: 0.2 })));
     return [
-      ...upTo(4)(n),
+      ...upToWallNoKey(n),
       // From 4 players two friends stand on the plate after the spiked face (it needs 2): the bridge is already there.
       ...(n <= 3
         ? [
