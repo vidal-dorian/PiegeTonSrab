@@ -25,10 +25,11 @@
  *    projector y starts). The aha: the projector (a crate, need 2) goes onto t, pushed right (it
  *    cannot go left), and Ruben's weight holds d. A friend's prompt opens it; Ruben's, inverted,
  *    keeps it shut.
- * 3. L'escalier (floor 1, x 1-50, no death; Les Partiels' staircase): down the shaft into the
- *    corridor; everyone up onto S1 (A), Ruben under the switch s; on a countdown everyone jumps,
- *    Ruben's head hits s, S2 (B) appears under them. The pit under the bridge is floored, 7 under the
- *    tunnel.
+ * 3. Le compte à rebours (floor 1, x 1-50, no death): down the shaft into the corridor. The first
+ *    step S1 (gate I) is solid only while the minuterie g runs (Ruben alone, or two friends, and 4 s
+ *    after it is left). The friends climb onto S1 while Ruben holds g; then he leaves it, climbs
+ *    under the switch s and jumps: his head hits s, S2 and the bridge (B) appear under them. The pit
+ *    under the bridge is floored, 7 under the tunnel.
  * 4. Les pics (x 52-75, deadly): Ruben's « Sors les pics » (terminal r, timer 6 s) puts the first
  *    strip k away; the second strip l is out exactly while k is away. Over k onto the island, and
  *    wait there for Claude's answer to run out: then l goes (and k comes back behind).
@@ -38,7 +39,7 @@
  *    Ruben, last, holds it alone.
  * 6. La montée (x 81-83, deadly): the train up the shaft onto floor 2 (3 up: F0 on the one behind
  *    him), F0's jump timed against the clock saw c sweeping over the lip.
- * 7. Les néons (x 45-80, deadly): three deadly gaps bridged by grilles on logic expressions of three
+ * 7. Le tableau électrique (x 45-80, deadly): three deadly gaps bridged by grilles on logic expressions of three
  *    neons: X "a|b", Y "!a", Z "c&!b". A friend's prompt lights a neon; Ruben's, inverted, puts it
  *    out: Ruben is the NOT. A, cross X, B, Ruben back to put A out (Y appears, X holds on B), cross,
  *    C, Ruben back to put B out (Z appears), cross.
@@ -109,7 +110,7 @@ export const coop10c: CoopLevelDef = {
     // friend hanging there (both falling with the rope still wrapped round the lip held them in the
     // air for good).
     J: { kind: "grip" },
-    // 2. La répétition: the jury's own condition, rehearsed: the trap opens on "a&b&!c", from a
+    // 2. La répétition: the jury's own condition, rehearsed: the trap opens on "a2&b2&!c2", from a
     // friend's prompt only (Ruben's, inverted, keeps it shut), and never shuts again.
     y: { kind: "crate", need: 2, weight: 2, label: "Projo" },
     n: { kind: "plate", need: 1, link: "c2" },
@@ -135,13 +136,13 @@ export const coop10c: CoopLevelDef = {
     r: { kind: "terminal", prompt: "Sors les pics", link: "pics", set: "off", timer: 6, reply: "J'ai rangé les pics. Enfin, la moitié." },
     k: { kind: "spikes", dir: "up", link: "pics" },
     l: { kind: "spikes", dir: "up", link: "pics", inverted: true },
-    // 5. Le ressort: the saw over the upper corridor's mouth slides right into the bay while the
-    // minuterie runs (Ruben alone, or two friends).
+    // 5. Le ressort: the saw over the upper corridor's mouth slides right across the bay into its far
+    // wall while the minuterie runs (Ruben alone, or two friends), out of a thrown body's drift.
     m: { kind: "plate", need: 2, link: "ressort", timer: 1.5 },
-    z: { kind: "saw", dx: 3, link: "ressort" },
+    z: { kind: "saw", dx: 6, link: "ressort" },
     // 6. La montée: a saw sweeps over the lip on the clock.
     c: { kind: "saw", dx: 3, period: 3 },
-    // 7. Les néons: three grilles over deadly gaps, each on a logic expression of three neons. A
+    // 7. Le tableau électrique: three grilles over deadly gaps, each on a logic expression of three neons. A
     // friend's prompt lights a neon; Ruben's, inverted as always, puts it out.
     A: { kind: "terminal", prompt: "Allume le néon A", link: "a", set: "on", reply: "J'ai éteint le néon A. Ambiance tamisée." },
     B: { kind: "terminal", prompt: "Allume le néon B", link: "b", set: "on", reply: "J'ai éteint le néon B. C'est plus reposant, non ?" },
@@ -177,35 +178,36 @@ export const coop10c: CoopLevelDef = {
     e: { kind: "gate", link: "demo" },
   },
   signs: [
-    { x: 6, y: 0.6, text: "Soutenance : la démo de Ruben" },
+    // Off plates' rows, the players' name labels and the top HUD (the first two rows).
+    { x: 4.5, y: 2.6, text: "Soutenance : la démo de Ruben" },
     // 1. La générale.
-    { x: 22, y: 0.6, text: "La générale : en haut, en bas" },
-    { x: 13.5, y: 6.6, text: "Ruben pèse 2" },
-    { x: 36, y: 0.6, text: "Toute l'équipe ?" },
+    { x: 4.5, y: 7.2, text: "La générale : en haut, en bas" },
+    { x: 15, y: 7.2, text: "Ruben pèse lourd…" },
+    { x: 36, y: 4.8, text: "Toute l'équipe ?" },
     // 2. La répétition.
-    { x: 26, y: 7.6, text: "La répétition" },
-    { x: 8, y: 7.6, text: "Comme au jury : deux poids, et pas le troisième" },
-    // 3. L'escalier.
-    { x: 34, y: 21.2, text: "L'escalier" },
-    { x: 34, y: 22.05, text: "Ensemble ?" },
+    { x: 28, y: 7.2, text: "La répétition" },
+    { x: 8.5, y: 13.5, text: "Deux oui, un non" },
+    // 3. Le compte à rebours.
+    { x: 33.5, y: 27.0, text: "Le compte à rebours" },
+    { x: 33.5, y: 27.85, text: "Qui tient la minuterie ?" },
     // 4. Les pics.
-    { x: 56, y: 19.45, text: "Les pics" },
-    { x: 66.5, y: 19.45, text: "Et quand Claude a fini ?" },
+    { x: 56, y: 23.4, text: "Les pics" },
+    { x: 66.5, y: 23.4, text: "Et quand Claude a fini ?" },
     // 5. Le ressort.
-    { x: 87, y: 19.5, text: "Le ressort" },
-    { x: 89.5, y: 22.6, text: "Ruben pèse 2" },
+    { x: 85, y: 23.4, text: "Le ressort" },
+    { x: 91.5, y: 23.4, text: "Ruben pèse lourd…" },
     // 6. La montée.
-    { x: 82, y: 10.45, text: "La montée" },
-    // 7. Les néons: what lights each grille.
-    { x: 62, y: 11.6, text: "Les néons" },
+    { x: 86.5, y: 13.5, text: "La montée" },
+    // 7. Le tableau électrique: what lights each grille.
+    { x: 62, y: 11.6, text: "Le tableau électrique" },
     { x: 67, y: 12.45, text: "A ou B" },
     { x: 57, y: 12.45, text: "pas A" },
     { x: 48, y: 12.45, text: "C et pas B" },
     // 8. La démo.
-    { x: 43, y: 12.6, text: "Ruben pèse lourd…" },
     { x: 31, y: 12.6, text: "La régie" },
     { x: 31, y: 19.6, text: "L'estrade" },
-    { x: 20, y: 12.6, text: "La démo : projo, Wi-Fi, pas de mise à jour" },
-    { x: 9, y: 13.0, text: "Le bureau du jury" },
+    { x: 9.3, y: 15.0, text: "Le bureau du jury" },
+    { x: 9.3, y: 15.8, text: "Projo, Wi-Fi," },
+    { x: 9.3, y: 16.6, text: "pas de mise à jour" },
   ],
 };
