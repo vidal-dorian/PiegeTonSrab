@@ -1684,7 +1684,7 @@ pièges où l'on peut mourir, piques, scies, ressorts »):
   constraints at once. Springs cover the "thrown" idea instead, and the rope still holds a thrown body.
 - Levels 6 to 10c: redesigned in parallel (one designer each, then a second pass on Le RU, La BU and
   La démo, then an independent adversarial review). Hints-only signs, 5 to 8 beats each, each new
-  mechanic introduced safely before it can kill. Bot times at 2 players went from 11-32 s to 48-82 s
+  mechanic introduced safely before it can kill. Bot times at 2 players went from 11-32 s to 42-85 s
   (table and notes in `docs/coop-levels.md`, "The second half redesigned"). The old maps are frozen in
   `levels/legacy/` for the engine regression tests. The time cap in `coopLevels.test.ts` is now 150 s.
 - Not done: no human playtest of the new levels; every timer margin is tuned on the bots.

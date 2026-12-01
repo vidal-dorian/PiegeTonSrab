@@ -243,13 +243,13 @@ closed and accepted, deadly moments, Ruben's moment, communication moment.
 | 3 | L'Amphi | relay plates and gates, Ruben weighs 2 | 16.2 / 21.9 s | [coop03.md](coop-levels/coop03.md) |
 | 4 | La Salle de TP | crates (one sacrificed) | 20.9 / 26.5 s | [coop04.md](coop-levels/coop04.md) |
 | 5 | La Salle | the pulley pans, the seesaw catapult, a switch | 15.7 / 23.5 s | [coop05.md](coop-levels/coop05.md) |
-| 6 | Le RU | timer plates, springs, saws as traps | 60.3 / 98.5 s | [coop06.md](coop-levels/coop06.md) |
-| 7 | La BU | toggles (light switches), AND / NOT, counting clicks | 47.6 / 68.5 s | [coop07.md](coop-levels/coop07.md) |
+| 6 | Le RU | timer plates, springs, saws as traps | 59.2 / 97.5 s | [coop06.md](coop-levels/coop06.md) |
+| 7 | La BU | toggles (light switches), AND / NOT, counting clicks | 50.6 / 71.5 s | [coop07.md](coop-levels/coop07.md) |
 | 8 | Le Prompt | timed terminals driving spikes and saws | 52.6 / 61.9 s | [coop08.md](coop-levels/coop08.md) |
-| 9 | Les Partiels | clock saws, all of 6-8 under the DEADLINE wall | 47.5 / 56.9 s | [coop09.md](coop-levels/coop09.md) |
-| 10a | Soutenance 1/3 · La montée | a vertical climb under clock hazards | 59.2 / 84.9 s | [coop10a.md](coop-levels/coop10a.md) |
-| 10b | Soutenance 2/3 · Les questions du jury | weights meet logic | 51.4 / 62.4 s | [coop10b.md](coop-levels/coop10b.md) |
-| 10c | Soutenance 3/3 · La démo | everything | 82.2 / 96.6 s | [coop10c.md](coop-levels/coop10c.md) |
+| 9 | Les Partiels | clock saws, all of 6-8 under the DEADLINE wall | 41.5 / 56.9 s | [coop09.md](coop-levels/coop09.md) |
+| 10a | Soutenance 1/3 · La montée | a vertical climb under clock hazards | 47.2 / 78.5 s | [coop10a.md](coop-levels/coop10a.md) |
+| 10b | Soutenance 2/3 · Les questions du jury | weights meet logic | 57.0 / 81.1 s | [coop10b.md](coop-levels/coop10b.md) |
+| 10c | Soutenance 3/3 · La démo | everything | 84.6 / 96.6 s | [coop10c.md](coop-levels/coop10c.md) |
 
 ### The second half redesigned (2026-11-30 to 12-01)
 
@@ -263,10 +263,28 @@ turned around, then combined. The old maps and their solutions are frozen in
 geometry keep running. Each level has its own `<id>Redesign.test.ts` and a rewritten sheet.
 
 Bot times at 2 players went from 22 / 13 / 11 / 24 / 32 / 11 / 15 s to 60 / 48 / 53 / 48 / 59 / 51 /
-82 s (perfect play: every "aha" found instantly). They stay below the brief's targets (60 to 150 s)
+85 s, then 59 / 51 / 53 / 42 / 47 / 57 / 85 s after the review's fix round (perfect play: every
+"aha" found instantly). Every level is also proven at a 1.5x slower pace at 2 and 5 players (its
+`<id>Redesign.test.ts`). They stay below the brief's targets (60 to 150 s)
 on purpose rather than padded with longer clocks; Les Partiels cannot grow without slowing its
 wall, which already catches a team playing 2.5 times slower than the bots. No human team has played
 the new levels yet: every timer margin is the bots'.
+
+**Independent review and fix round (2026-12-01).** One skeptic per level and one cross-level critic
+probed the merged levels; each finding was re-run by a second, independent verifier. Confirmed and
+fixed: five beat-skipping shortcuts (Le RU's group throw took the key, La BU's emergency strip could
+be jumped, Le Prompt's carried tower beat a friend's timed « Range », La montée's key was reachable
+from floor 1, the jury's question 2 let the friends pull Ruben across), a 2-player soft-lock in Les
+Partiels (the PC pushed back into the ditch) and its decorative relay plate, a "safe" saw that still
+killed in Le Prompt, a one-cell gap that killed La montée's team, signs hidden under plates, name
+labels or the HUD, and signs that gave the answer. Design changes from the critic: La montée's two
+opening beats (copies of Le RU's) became terminal puzzles; La démo's staircase (a copy of Les
+Partiels') became « Le compte à rebours »; the first terminal saws (Le Prompt), retractable spikes
+(La BU) and static saw (Le RU) are now shown safely behind glass first; La BU's switches read ON when
+lit. Each closed hole has an `ATTEMPT:` shortcut or a regression test. Left open: Le Prompt's
+terminal puzzles mostly resolve as "Ruben types the opposite"; La démo's montée is still a haul
+train under a clock saw like La montée's; Les questions du jury has no toggle; nothing on screen
+darkens La BU when its light is off (a zone tint would need a format and client change).
 
 ### What the designer of Soutenance 2/3 returned (M5 wave D3, 2026-11-29)
 
