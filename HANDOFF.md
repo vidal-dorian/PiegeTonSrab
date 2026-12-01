@@ -638,6 +638,27 @@ Prediction wired (M4, 2026-11-26):
   than a blended step into a wall, drawn links over the copy's by more than 0.1 cell in under 0.1 % of frames). Replaying 20 steps of
   a 5-player level: 0.3-1.2 ms (median, levels 1-5). The per-snapshot corrections are kept only when
   `CoopPredictor.record` is on (the bench); the screen keeps none.
+- The replay's budget runs alone (2026-12-01): "replays 20 steps of a 5-player level in under 2 ms
+  (median)" moved from `coopPredictBench.test.ts` to `coopPredictReplay.perf.test.ts`. It failed at random
+  on GitHub Actions (coop07 2.006 ms on nouveau-jeu, coop09 2.11 ms on PR #7, the same code measuring
+  0.98 ms on another run, and no change in a local A/B of the world's step): a wall-clock median taken
+  while vitest's other workers run heavy co-op tests on the 4-vCPU runner. The best of up to 5
+  measurements (`b12c770`) made a pass likelier but not certain, since that load lasts the whole run.
+  Now `packages/client/vite.config.ts` has two vitest projects: "unit" (everything but `*.perf.test.ts`)
+  and "perf" (`*.perf.test.ts`, `fileParallelism: false`, `sequence.groupOrder: 1`): the perf files start
+  once every unit file has finished (checked with the JSON reporter: 0.6 s after the last one) and add
+  about 1.5 s to `npm test`; CI and `npm test` are unchanged otherwise. Running alone, the file is a fresh
+  process: the first levels measured 1.2-1.6 ms before V8 optimised the world's step, so an untimed pass
+  over every level comes first (the screen replays every frame for minutes: the budget is the warm
+  cost). Alone and warm: 0.41-0.98 ms (coop09 the highest); the best-of-5 stays for the VM's own noise.
+  Still fails a real slowdown: a busy loop of 60 / 100 us per world step in `CoopPredictor` fails it
+  (coop07 2.01 ms / coop01 2.55 ms), 50 us passes (1.89 ms at most). Not chosen: running the whole bench
+  file alone (27 s more), and CPU time instead of wall time (`process.threadCpuUsage` moves by ~1 ms steps
+  here; `process.cpuUsage` counts V8's compiler and GC threads, 2.4 ms against 1.27 ms of wall time on a
+  quiet machine; and the CI slowdown comes from busy neighbouring cores, which slow the CPU time too: on
+  one core shared with two busy loops the wall median barely moved). `coopRopeWrap.test.ts` keeps a
+  wall-clock median (under 0.2 ms) in the parallel run; it has not failed so far, and would move to a
+  `*.perf.test.ts` file the same way if it does.
 - Browser (after the M4 review; 3 Chromium, one per player, 50 ms each way through `page.routeWebSocket`,
   which adds more on this machine: round trip measured 190 ms; software GL, Alice at about 22 frames/s
   with the two others capped at 5): keydown to 2 px of visible motion of the own body, median of 10

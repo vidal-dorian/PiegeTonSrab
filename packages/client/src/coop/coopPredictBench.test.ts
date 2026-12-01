@@ -13,7 +13,8 @@
  * link dead (silent or reported lost), a press stuck in a stalled upstream, a pause and resume, a
  * level change, a death and restart decided by the server, a tab hidden while a key is held, what
  * the drawing offsets may not do (sink, walls, rope links), a remote player hauling this player on
- * the rope, this player riding a remote player's head; and the replay's cost.
+ * the rope, this player riding a remote player's head. The replay's cost (a wall-clock budget) has its
+ * own file, run alone: coopPredictReplay.perf.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -27,13 +28,11 @@ import {
   COOP_PROTOCOL_VERSION,
   CoopSession,
   CoopWorld,
-  parseCoopLevel,
   sandboxLevel,
   type CoopLevelDef,
 } from "@game/shared/coop";
 import { countServerPresses, Net, PredictingClient, predictionVerdict, quantile, rng, type Link } from "./benchNet";
 import { STALE_EASE_TICKS, STALE_FULL_TICKS } from "./net/predictedPlay";
-import { CoopPredictor } from "./net/predictor";
 import { AUTO_OFF_ABOVE_MS, AUTO_ON_BELOW_MS, autoPredicts } from "./net/reactivity";
 
 /** A flat floor, 46 cells wide: hauling and riding. */
@@ -900,47 +899,6 @@ describe("co-op prediction bench (step B, the screen's PredictedPlay end to end)
     expect(p95(carrier.allCorrections())).toBeLessThan(0.1);
     expectSettled(r);
     results.push(`riding (p1 on p2): corrections p95 ${fmt(p95(corr))}, max ${fmt(Math.max(...corr))}; rider drawn off its carrier by at most ${fmt(worst)}`);
-  });
-
-  it("replays 20 steps of a 5-player level in under 2 ms (median)", async () => {
-    const line: string[] = [];
-    for (const def of COOP_LEVELS) {
-      const players = Array.from({ length: 5 }, (_, i) => ({ name: `p${i}`, isRuben: i === 4 }));
-      const level = parseCoopLevel(def, 5);
-      const server = new CoopWorld(level, players);
-      const bits = [BIT_RIGHT, BIT_RIGHT | BIT_JUMP, 0, BIT_LEFT, BIT_RIGHT];
-      for (let i = 0; i < 240; i++) server.step(bits);
-      const predictor = new CoopPredictor(new CoopWorld(level, players), 0);
-      const state = server.save();
-      const held = bits.map((b) => b & ~BIT_JUMP_PRESS);
-      let next = state.tick;
-      /** The median of 50 replays (after 10 to warm up). */
-      const measure = (): number => {
-        const times: number[] = [];
-        for (let run = 0; run < 60; run++) {
-          // Each run: a new snapshot 1 tick later than the last, the copy 20 steps past it.
-          const tick = ++next;
-          predictor.onSnapshot(tick, { ...state, tick }, held, []);
-          const t0 = performance.now();
-          predictor.advanceTo(tick + 20);
-          times.push(performance.now() - t0);
-        }
-        return quantile(times.slice(10), 0.5);
-      };
-      // The other test files run meanwhile: on a loaded CI runner one measurement can come out at
-      // twice the code's cost (coop07 at 2.006 ms and coop09 at 2.11 ms on GitHub Actions, the same
-      // code measuring 0.98 ms on a quieter run). Up to 5 measurements, a quarter of a second apart
-      // so the load can move, keep the best: the budget is unchanged, and a replay that really got
-      // twice slower still fails every one of them.
-      let median = measure();
-      for (let attempt = 1; attempt < 5 && median >= 2; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 250));
-        median = Math.min(median, measure());
-      }
-      expect(median, def.id).toBeLessThan(2);
-      line.push(`${def.id} ${median.toFixed(2)} ms`);
-    }
-    results.push(`replay of 20 steps, 5 players (median): ${line.join(", ")}`);
   });
 
   it("reports", () => {
