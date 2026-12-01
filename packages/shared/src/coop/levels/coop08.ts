@@ -33,7 +33,7 @@
  *    wide so Ruben is on it wherever he stands in the line, 7 s): Ruben's prompt shuts it, and the
  *    whole line pushes the crate (need 3, weight 7) over it onto the plate q (need 7: more than any
  *    team weighs), before it opens again.
- * 6. La mise en prod (x 2-31, deadly). Terminal 9 « Garde la porte » (Ruben's, 7 s) answers only on
+ * 6. La mise en prod (x 2-36, deadly). Terminal 9 « Garde la porte » (Ruben's, 7 s) answers only on
  *    "prod&tests&inter": the crate on q, the tests running (a « Lance les tests », a friend's, 7 s,
  *    which also puts away the spikes x of the run) and the toggle i on (it floats 2 up, a crawl
  *    under it: jump on it to flip it). The big saw w leaves the 2-high run only on

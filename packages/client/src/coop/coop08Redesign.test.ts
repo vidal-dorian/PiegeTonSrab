@@ -9,6 +9,7 @@
  *   them out at once.
  * - La CI: the saws at rest and during the session; the twin 7 restarts the session from the pocket
  *   when only Ruben is still below (2 players: his own press at 6 does nothing).
+ * - La CI: no stack on L1 gets its top into the pocket past saw A at home.
  * - La plateforme: no tower in the dip or at the corridor's end reaches the ledge.
  * - Le bac à sable: the plate needs 7, more than any team weighs; the crate that fell into the pit
  *   comes home inside the pushers (the engine does not wait for a free home) and they walk out of it.
@@ -164,6 +165,30 @@ describe("Le Prompt (coop08 redesign)", () => {
       }
     }
     expect(best).toBeGreaterThanOrEqual(LEDGE_TOP + 0.3);
+  });
+
+  it("no tower on L1 gets anyone into the pocket past saw A at home (it dies or falls back)", () => {
+    for (const n of [4, 5]) {
+      for (const off of [0, -0.3, -0.6]) {
+        for (const steerAt of [0, 0.1, 0.25]) {
+          const w = world(n);
+          run(w, sec(1));
+          const order = [n - 1, ...Array.from({ length: n - 1 }, (_, k) => n - 2 - k)];
+          order.forEach((b, lvl) => w.placeBody(b, 69.55 + off * lvl - 0.4, 23 - H * (lvl + 1)));
+          run(w, 60);
+          const top = order[order.length - 1]!;
+          let inPocket = false;
+          run(w, sec(2.5), (s) => {
+            const bits = new Array<number>(n).fill(0);
+            bits[top] = (s < 50 ? BIT_JUMP : 0) | (s === 0 ? BIT_JUMP_PRESS : 0) | (s >= sec(steerAt) ? BIT_RIGHT : 0);
+            const b = w.bodies[top]!;
+            if (w.attempt === 1 && b.grounded && b.y + b.height <= 20.01 && b.x > 71.9) inPocket = true;
+            return bits;
+          });
+          expect(inPocket, `n=${n} off=${off} steer=${steerAt}`).toBe(false);
+        }
+      }
+    }
   });
 
   it("the plate needs 7: the whole team on it never powers « Garde la porte »", () => {
