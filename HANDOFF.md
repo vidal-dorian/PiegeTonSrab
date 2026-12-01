@@ -1667,6 +1667,28 @@ dont le poids est additionné peuvent pousser Ruben »):
     bodies standing level.
   - Bot times unchanged (check-coop-level, all 12 levels at 2-5 players, same as the table above).
 
+Second half redesigned, harder (2026-11-30 to 12-01; asked by Dorian: « on a fini le jeu en 20 min…
+les niveaux à partir de 6 doivent être plus compliqués, amener des mécaniques plus complexes… et des
+pièges où l'on peut mourir, piques, scies, ressorts »):
+
+- Engine (`levelFormat.ts`, `props.ts`): plate `timer` (minuterie) and `toggle` (interrupteur); link
+  expressions `a&b`, `a|b`, `!a` on gates, platforms, spikes, saws and terminal power; terminal `timer`
+  (« session expirée »); retractable `spikes` on a link or on the clock; the moving `saw` thing (clock or
+  link). The race's `^` spikes, `*` static saw and `T` spring work in co-op levels. Snapshots only grow
+  when a level uses the new state, so levels 1-5 and their hashes are unchanged. Tests:
+  `coopNewProps.test.ts`; showcase: `?coopLocal=2&level=showcase2`.
+- Client: countdowns on timer plates and terminals, ON/OFF on toggles, multi-source wires joined by
+  « ET » / « OU » badges, retracted spikes that blink before coming out, spinning saws on dashed rails.
+- Vines were not brought into co-op (`coopController.tryGrabVine` still returns null): a vine is a
+  second rope on one body, and the wrapped-rope solver would need to handle a body held by two
+  constraints at once. Springs cover the "thrown" idea instead, and the rope still holds a thrown body.
+- Levels 6 to 10c: redesigned in parallel (one designer each, then a second pass on Le RU, La BU and
+  La démo, then an independent adversarial review). Hints-only signs, 5 to 8 beats each, each new
+  mechanic introduced safely before it can kill. Bot times at 2 players went from 11-32 s to 48-82 s
+  (table and notes in `docs/coop-levels.md`, "The second half redesigned"). The old maps are frozen in
+  `levels/legacy/` for the engine regression tests. The time cap in `coopLevels.test.ts` is now 150 s.
+- Not done: no human playtest of the new levels; every timer margin is tuned on the bots.
+
 Status at the end of M4 (2026-11-26):
 
 - Done: step B is wired into the online screen (opt-in, `?predict=1`; step A stays the default because the
@@ -1683,6 +1705,11 @@ Status at the end of M4 (2026-11-26):
 - Next: M5 (levels 6 to 10c, polish, docs, final review), when Dorian asks.
 
 ## Open questions for Dorian
+
+- Second half (levels 6 to 10c, redesigned 2026-11-30): playtest it with the group. Are the timers
+  (tuned on bots) fair for humans, especially at 5 players and in Les Partiels under the wall? Are the
+  hints enough, or too cryptic? Did the campaign get near the hour aimed for? Vines in co-op stay out
+  unless you want them (see "Second half redesigned").
 
 - Rope v2: try the pulley (`?coopLocal=2&level=sandbox&spawn=61&noruben`) and the give. Should a link
   stretched between two players standing still come back (see "Rope v2 review fixes": who gives)? Is 20 % the right amount,

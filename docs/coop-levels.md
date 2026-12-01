@@ -112,7 +112,12 @@ A death restarts the whole level for everyone, things included.
 
 - One idea per level, in 2 or 3 beats: shown without danger, then turned around. Once known, a
   level is replayed in 45 to 60 s; the bots at 2 players finish in 90 s at most.
-- The first beats never kill; deadly moments come late, 3 at most per level.
+  **Second half (levels 6 to 10c, redesign of 2026-11-30):** longer and harder on purpose. 5 to 8
+  beats, each new mechanic shown safely first, then turned around, then combined with older ones;
+  difficulty from thinking first, coordination second, execution last. The bots at 2 players finish
+  in 150 s at most (`coopLevels.test.ts`).
+- The first beats never kill; deadly moments come late, 3 at most per level (second half: up to 5,
+  7 in the finale, never in the opening beats).
 - Heights keep a margin of at least 0.3 cell on every target; ceilings stop taller towers from
   skipping a beat. Height rules hold from 2 to 5 players.
 - Widths: a lone player jumps about 5 cells; the rope (4.5, at most 5.4 under load) is not longer,
@@ -229,20 +234,37 @@ that the mistake does not soft-lock the level.
 One file per level in `docs/coop-levels/`: idea, beats, solution, variants by team size, shortcuts
 closed and accepted, deadly moments, Ruben's moment, communication moment.
 
-| # | Level | Notes |
-|---|---|---|
-| 1 | La Rentrée | [coop01.md](coop-levels/coop01.md) |
-| 2 | Le Labo Réseau | [coop02.md](coop-levels/coop02.md) |
-| 3 | L'Amphi | [coop03.md](coop-levels/coop03.md) |
-| 4 | La Salle de TP | [coop04.md](coop-levels/coop04.md) |
-| 5 | La Salle | [coop05.md](coop-levels/coop05.md) |
-| 6 | Le RU | [coop06.md](coop-levels/coop06.md) |
-| 7 | La BU | [coop07.md](coop-levels/coop07.md) |
-| 8 | Le Prompt | [coop08.md](coop-levels/coop08.md) |
-| 9 | Les Partiels | [coop09.md](coop-levels/coop09.md) |
-| 10a | Soutenance 1/3 · La montée | [coop10a.md](coop-levels/coop10a.md) |
-| 10b | Soutenance 2/3 · Les questions du jury | [coop10b.md](coop-levels/coop10b.md) |
-| 10c | Soutenance 3/3 · La démo | [coop10c.md](coop-levels/coop10c.md) |
+| # | Level | Introduces | Bots at 2 / 5 players | Notes |
+|---|---|---|---|---|
+| 1 | La Rentrée | the rope, hauling, the leg-up | 25.7 / 28.3 s | [coop01.md](coop-levels/coop01.md) |
+| 2 | Le Labo Réseau | lowering a friend where nobody can jump | 14.5 / 35.8 s | [coop02.md](coop-levels/coop02.md) |
+| 3 | L'Amphi | relay plates and gates, Ruben weighs 2 | 16.2 / 21.9 s | [coop03.md](coop-levels/coop03.md) |
+| 4 | La Salle de TP | crates (one sacrificed) | 20.9 / 26.5 s | [coop04.md](coop-levels/coop04.md) |
+| 5 | La Salle | the pulley pans, the seesaw catapult, a switch | 15.7 / 23.5 s | [coop05.md](coop-levels/coop05.md) |
+| 6 | Le RU | timer plates, springs, saws as traps | 60.3 / 98.5 s | [coop06.md](coop-levels/coop06.md) |
+| 7 | La BU | toggles (light switches), AND / NOT, counting clicks | 47.6 / 68.5 s | [coop07.md](coop-levels/coop07.md) |
+| 8 | Le Prompt | timed terminals driving spikes and saws | 52.6 / 61.9 s | [coop08.md](coop-levels/coop08.md) |
+| 9 | Les Partiels | clock saws, all of 6-8 under the DEADLINE wall | 47.5 / 56.9 s | [coop09.md](coop-levels/coop09.md) |
+| 10a | Soutenance 1/3 · La montée | a vertical climb under clock hazards | 59.2 / 84.9 s | [coop10a.md](coop-levels/coop10a.md) |
+| 10b | Soutenance 2/3 · Les questions du jury | weights meet logic | 51.4 / 62.4 s | [coop10b.md](coop-levels/coop10b.md) |
+| 10c | Soutenance 3/3 · La démo | everything | 82.2 / 96.6 s | [coop10c.md](coop-levels/coop10c.md) |
+
+### The second half redesigned (2026-11-30 to 12-01)
+
+The owner's group finished the whole campaign in about 20 minutes: levels 6 to 10c took the bots
+11 to 32 s each, and their signs spelled out every step. The engine gained timer plates, toggles,
+link expressions, timed terminals, retractable spikes and moving saws (things table above), and
+the seven levels were redesigned in parallel, one designer each, from a shared brief: keep each
+level's id, name and theme; hints-only signs; 5 to 8 beats; each new mechanic shown safely, then
+turned around, then combined. The old maps and their solutions are frozen in
+`packages/shared/src/coop/levels/legacy/` so the engine regression tests that relied on their
+geometry keep running. Each level has its own `<id>Redesign.test.ts` and a rewritten sheet.
+
+Bot times at 2 players went from 22 / 13 / 11 / 24 / 32 / 11 / 15 s to 60 / 48 / 53 / 48 / 59 / 51 /
+82 s (perfect play: every "aha" found instantly). They stay below the brief's targets (60 to 150 s)
+on purpose rather than padded with longer clocks; Les Partiels cannot grow without slowing its
+wall, which already catches a team playing 2.5 times slower than the bots. No human team has played
+the new levels yet: every timer margin is the bots'.
 
 ### What the designer of Soutenance 2/3 returned (M5 wave D3, 2026-11-29)
 
