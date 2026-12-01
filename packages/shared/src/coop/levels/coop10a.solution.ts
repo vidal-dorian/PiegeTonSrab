@@ -1,8 +1,16 @@
 /**
  * Bot solution of "Soutenance 1/3 · La montée" (coop10a.ts), and the ways round it that must fail.
- * DRAFT.
+ *
+ * Roles: R is Ruben, F0..F3 the friends in seat order (the chain is F0-F1-...-R). Ruben spawns at
+ * the back (rubenSpawnsLeft), so the team climbs in rope order, F0 first, Ruben last: at each spring
+ * well the one in front is thrown, held by the next one at the shaft's mouth, and the last one's
+ * throw is free; on the bridges the presser is the last over; at the spiked face F0 tops the tower
+ * (on F1, or on Ruben at 2 players) and the train hauls the others in rope order, Ruben last; F0
+ * fetches the key in the well and rides on top of the lift's column. Every move near a clock saw or
+ * the clock spikes waits for its phase (the same clock as the game's: the level's own tick).
+ * Map, beats and numbers: docs/coop-levels/coop10a.md.
  */
-import { cond, enter, friends, idle, jumpTo, mount, roleIndex, roleOf, seq, standsOn, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, idle, jumpTo, mount, roleIndex, seq, standsOn, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import { COOP_DT } from "../coopTuning";
 import type { CoopWorld } from "../world";
@@ -35,8 +43,8 @@ const dirBits = (d: number) => (d > 0 ? BIT_RIGHT : d < 0 ? BIT_LEFT : 0);
 
 /**
  * Onto the springs and up the shaft: walk to the shaft's middle `shaftX` (the springs throw on
- * contact), keep centred while rising, and from near the top of the throw (falling, or rising
- * slowly) with the feet above `top` + 0.3, steer to `landX`; done once standing at or above `top`.
+ * contact), keep centred while rising, and once in the air with the feet above `top` + 1.2, steer
+ * to `landX` (the opening beside the shaft); done once standing at or above `top`, off the shaft.
  */
 function spring(shaftX: number, top: number, landX: number): Goal {
   let thrown = false;
@@ -89,35 +97,14 @@ function waitAt(x: number, c: (w: CoopWorld) => boolean, goal: Goal): Goal {
   };
 }
 
-/**
- * Dragged by the rope (standing still until in the air), then, once in the air with the feet
- * above `top` + 1.2, steer to `landX`; done once standing at or above `top`.
- */
-function fly(top: number, landX: number): Goal {
-  return {
-    label: `fly to ${landX}`,
-    step(c) {
-      const b = c.w.bodies[c.i]!;
-      if (b.grounded || b.y + b.height > top + 1.2) return 0;
-      const dx = landX - b.cx;
-      return Math.abs(dx) > 0.1 ? dirBits(dx) : 0;
-    },
-    done(c) {
-      const b = c.w.bodies[c.i]!;
-      return b.grounded && b.y + b.height <= top + 1e-3;
-    },
-  };
-}
-
 // --- Places (x of body centres, cells; feet heights are floor tops, y down) -------------------
 
-/** Beat 1: the hall (floor top 18, x 36-43), spring well 1 x 42-43; floor 1 (top 14) over it. */
-const HALL_TOP = 27;
+/** Beat 1: the hall (floor top 27, x 39-46), spring well 1 x 45-46; floor 1 (top 23) beside its top. */
 const SHAFT1 = 46.0;
 const MOUTH1 = 44.45;
 const FLOOR1 = 23;
 const LAND1 = 43.5;
-/** Beat 2: the fosse x 33-34 (its plate's top 17), the bridge x 20-26 over the well (row 14). */
+/** Beat 2: the fosse x 36-37 (its plate's top 26), the bridge x 23-29 over the well (row 23). */
 const FOSSE = 36.5;
 const FOSSE_TOP = 26;
 
@@ -204,14 +191,16 @@ function bridge(n: number): Phase[] {
   return phases;
 }
 
-/** Beat 3: spring well 2 x 2-3 (springs top 14), floor 2 (top 10, x 4-11) through its opening at x 4. */
+/** Beat 3: spring well 2 x 2-3 (springs top 23), floor 2 (top 19, x 4-11) through its opening at x 4. */
 const SHAFT2 = 2.5;
 const FLOOR2 = 19;
 const LAND2 = 4.6;
-/** Where the j-th one up stands on floor 2 while the k-th is thrown (the latest right by the opening). */
+/**
+ * Where the j-th one up stands on floor 2 while the k-th is thrown: the latest right by the opening,
+ * so that his link down to the next one stays slack (further on, it would lift the one waiting at
+ * the mouth off the floor and hang him there).
+ */
 const up2 = (k: number, j: number) => LAND2 + 1.0 * (k - j);
-/** Where Ruben's neighbour stands to haul him: far enough that the rope is taut before he is thrown. */
-const HAUL2 = 8.2;
 
 /** When to step onto the springs of well 2: its saw then is in its recess while the thrown one enters floor 2. */
 const SAW_GO = { lo: 0.8, hi: 0.85 };
