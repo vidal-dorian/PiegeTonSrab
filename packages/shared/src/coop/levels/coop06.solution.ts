@@ -53,7 +53,7 @@ const BELL = 74.45;
 const SHELF = 17;
 const LINE6 = 77.6;
 const TRAY = 71.42;
-const DOOR = 54.5;
+const DOOR = 33.5;
 
 /** The chain front to back when Ruben leads. */
 function front(n: number): Role[] {
@@ -464,13 +464,136 @@ function plateau(n: number): Phase[] {
     const x = 60.4 - 0.95 * k;
     phases.push({ name: `6. the ${k + 1}th of the stack gets off`, do: kth(k, () => walk(x, { tol: 0.2 })), until: (w) => cond.near(st.order[k]!, x, 0.3)(w), timeout: 6 });
   }
-  phases.push({ name: "6. Ruben opens the door with the key", do: { R: offHeads(walk(DOOR, { tol: 0.3 })) }, until: cond.doorOpen, timeout: 10 });
-  phases.push({ name: "6. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 25 });
   return phases;
 }
 
-/** The beats in order (the last one is the drop and the tray). */
-const BEATS: Array<(n: number) => Phase[]> = [self, plonge, distributeur, (n) => microOndes(n), (n) => lampes(n), (n) => [...descente(n), ...plateau(n)]];
+// --- Beat 7: la caisse (the lower level, going left) ------------------------------------------------
+
+/** The trolley (a crate) at x 55; its floor over fryer A x 46-52 (timer plates at 53 and 45); the till x 42-43; its floor over fryer B x 35-41. */
+const crateOf = (w: CoopWorld) => w.props.crates[0]!;
+const TILL = 42.05;
+
+/** Press left in the row behind the trolley until it is on the till (then stand still). */
+function pushRow(): Goal {
+  return {
+    label: "push the trolley in the row",
+    step: (c) => (crateOf(c.w).x > TILL ? BIT_LEFT : 0),
+    done: (c) => crateOf(c.w).x <= TILL + 0.01,
+  };
+}
+
+/** Over the trolley (on the till) and on along the till's floor to x (read each step), jumping it. */
+function overTrolleyTo(x: (w: CoopWorld) => number): Goal {
+  let hold = 0;
+  const b = (w: CoopWorld) => walk(x(w), { ...never, tol: 0.2 });
+  return {
+    label: "over the trolley, then on",
+    step(c) {
+      const me = c.w.bodies[c.i]!;
+      const cr = crateOf(c.w);
+      if (me.cx < 41.9) return offHeads(b(c.w)).step(c);
+      if (hold > 0) {
+        hold--;
+        return BIT_LEFT | BIT_JUMP;
+      }
+      if (me.grounded && me.x - (cr.x + cr.w) < 0.35) {
+        hold = 40;
+        return BIT_LEFT | BIT_JUMP | BIT_JUMP_PRESS;
+      }
+      return BIT_LEFT;
+    },
+    done: (c) => c.w.bodies[c.i]!.cx < 41.9 && onGround(c.w, c.i) && b(c.w).done!(c),
+  };
+}
+
+/** Over the trolley (on the till) and on along the till's floor to x, jumping it. */
+function overTrolley(x: number, jumps = false): Goal {
+  const b = walk(x, { tol: 0.2, jump: jumps ? "auto" : "never" });
+  let hold = 0;
+  return {
+    label: `over the trolley, then to ${x}`,
+    step(c) {
+      const me = c.w.bodies[c.i]!;
+      const cr = crateOf(c.w);
+      if (me.cx < 41.9) return offHeads(b).step(c);
+      // Jump it (pressing into it would push it off the till: the row is strong enough).
+      if (hold > 0) {
+        hold--;
+        return BIT_LEFT | BIT_JUMP;
+      }
+      if (me.grounded && me.x - (cr.x + cr.w) < 0.35) {
+        hold = 40;
+        return BIT_LEFT | BIT_JUMP | BIT_JUMP_PRESS;
+      }
+      return me.grounded ? BIT_LEFT : BIT_LEFT;
+    },
+    done: (c) => c.w.bodies[c.i]!.cx < 41.9 && onGround(c.w, c.i) && b.done!(c),
+  };
+}
+
+/**
+ * The whole team pushes the trolley in one row (a friend pushes 1, Ruben 2, it needs 2) over its
+ * plate (which brings the floor over fryer A for 9 s after it is free) across the floor onto the till:
+ * its weight (2) holds the till's floor over fryer B for good. Everyone gets over the trolley onto
+ * that floor, Ruben (with the key) to the door, and in.
+ */
+function caisse(n: number): Phase[] {
+  // The two in front push (two friends, or a friend and Ruben: strength 2 at least); the others follow
+  // a place apart, without pressing (a row pressing hard enough shoves a friend up onto the next one's head).
+  const d: Phase["do"] = {
+    "*": (i) => {
+      let k = -1;
+      return {
+        label: "push or follow the trolley",
+        step(c) {
+          if (k < 0) k = c.w.bodies.filter((b) => b.cx < c.w.bodies[c.i]!.cx).length;
+          if (k < 2) return pushRow().step(c);
+          const cr = crateOf(c.w);
+          return walk(cr.x + cr.w + 0.45 + 0.95 * k, { ...never, tol: 0.1 }).step(c);
+        },
+        done: (c) => crateOf(c.w).x <= TILL + 0.01,
+      };
+    },
+  };
+  void d["*"];
+  const order = (w: CoopWorld) => w.bodies.map((_, i) => roleOf(i, n)).sort((a, b) => body(w, a).cx - body(w, b).cx);
+  const st: { order: Role[] } = { order: [] };
+  const behind = (w: CoopWorld, k: number) => crateOf(w).x + 1 + 0.42 + 0.95 * k;
+  const lineUp: Phase["do"] = {
+    "*": (i) => {
+      let k = -1;
+      const at = (c: { w: CoopWorld; i: number }) => (k < 0 ? (k = c.w.bodies.filter((b) => b.cx < c.w.bodies[c.i]!.cx).length) : k);
+      return {
+        label: "in a line behind the trolley",
+        step: (c) => offHeads(walk(behind(c.w, at(c)), { ...never, tol: 0.1 })).step(c),
+        done: (c) => onGround(c.w, c.i) && Math.abs(c.w.bodies[c.i]!.cx - behind(c.w, at(c))) < 0.2,
+      };
+    },
+  };
+  return [
+    { name: "7. in a line behind the trolley (off anyone's head)", do: lineUp, timeout: 10 },
+    { name: "7. everyone pushes the trolley in a row, over its floor onto the till", do: d, until: (w) => crateOf(w).x <= TILL + 0.01, timeout: 15 },
+    {
+      name: "7. over the trolley onto the till's floor, in a tight line (whoever is in front goes furthest)",
+      // In rope order, one after the other (each one once the one before is over): F0 to 36.2, F1 next
+      // to him... so that whoever is still behind the trolley is never more than a rope from the last one over.
+      do: {
+        "*": (i) => {
+          // Just past the trolley, one place further on for each one over after him (rope order).
+          const over = overTrolleyTo((w) => 40.4 - 0.95 * w.bodies.filter((b, j) => j > i && b.cx < 41.9).length);
+          return i === 0 ? over : when((w) => w.bodies[i - 1]!.cx < 41.9 && onGround(w, i - 1), over);
+        },
+      },
+      until: (w) => w.bodies.every((b, i) => onGround(w, i) && b.cx < 41.9),
+      timeout: 15,
+    },
+    { name: "7. Ruben opens the door with the key", do: { R: offHeads(walk(DOOR, { tol: 0.3 })) }, until: cond.doorOpen, timeout: 10 },
+    { name: "7. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 25 },
+  ];
+}
+
+/** The beats in order (the sixth is the drop and the tray). */
+const BEATS: Array<(n: number) => Phase[]> = [self, plonge, distributeur, (n) => microOndes(n), (n) => lampes(n), (n) => [...descente(n), ...plateau(n)], caisse];
 /** Every beat before beat k (1-based). */
 const upTo = (n: number, k: number): Phase[] => BEATS.slice(0, k - 1).flatMap((b) => b(n));
 /** Every beat from beat k (1-based) on. */
