@@ -9,6 +9,7 @@
  */
 import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import { cond, enter, friends, hold, jumpTo, mount, roleIndex, seq, wait, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { COOP_DT } from "../coopTuning";
 import type { CoopWorld } from "../world";
 
 // --- Helpers (goals and conditions the toolbox does not have) --------------------------------
@@ -83,6 +84,60 @@ function coyote(x: number): Goal {
 
 const never = { jump: "never" as const };
 
+/**
+ * The fakir mat (floor spikes at x 16, row 8) on the mezzanine, between the bench and the door,
+ * under the spiked bar (x 15-17, row 5). A full jump over the bench lands at x 18.3-18.7, clear of it.
+ */
+const MAT_LEFT = 16;
+const MAT_RIGHT = 17;
+/** Take off with the body's left edge this far right of the mat (centre MAT_RIGHT + 0.4 + this). */
+const MAT_TAKEOFF = 0.15;
+
+/**
+ * Walk to x, hopping over the fakir mat on the way (if x is left of it) with a low jump (jump held
+ * `holdFor` seconds: under the spiked bar), a cell behind the one `ahead`; done once standing at x.
+ * With `hop` false, walks onto the mat instead (a shortcut that must fail).
+ */
+function hopMat(x: number, ahead: Role | null, holdFor = 0.08, hop = true): Goal {
+  // Walking jumps the bench (x 22, 1 high) from its right; left of it, no jump but the hop below.
+  const w0 = walk(x, { tol: 0.2 });
+  const w1 = walk(x, { ...never, tol: 0.2 });
+  let air = -1;
+  let bench = false;
+  return {
+    label: `hop the fakir mat to ${x}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (air >= 0) {
+        air++;
+        if (b.grounded && air > 4) air = -1;
+        else return BIT_LEFT | (air * COOP_DT < holdFor ? BIT_JUMP : 0);
+      }
+      if (hop && b.grounded && b.cx > MAT_RIGHT + 0.2 && b.x - MAT_RIGHT < MAT_TAKEOFF + 0.25 && x < MAT_LEFT) {
+        // A taut rope to a neighbour above (one still behind the bench) makes the body hang: no
+        // short hop then (the jump is not cut). Wait at the mat's edge until both ropes are slack.
+        const n = c.w.bodies.length;
+        const slack = [c.i - 1, c.i + 1].every((k) => {
+          const o = c.w.bodies[k];
+          return !o || Math.hypot(o.cx - b.cx, o.cy - b.cy) < 3.6 || (o.grounded && Math.abs(o.cy - b.cy) < 0.3);
+        });
+        if (!slack) return 0;
+        air = 0;
+        return BIT_LEFT | BIT_JUMP | BIT_JUMP_PRESS;
+      }
+      // Keep a cell behind the one ahead (bumping into him would make the walk hop, under the bar).
+      if (ahead && b.grounded) {
+        const a = body(c.w, ahead);
+        if (a.cx > MAT_LEFT - 0.5 && a.cx > b.cx - 1.1) return 0;
+      }
+      // Jumping the bench: keep the walk that jumped until landed (it holds the jump).
+      if (b.grounded) bench = b.cx > 22.9 && b.y + b.height > 8.5;
+      return (bench ? w0 : w1).step(c);
+    },
+    done: (c) => w1.done!(c),
+  };
+}
+
 // --- Places (x of body centres, in cells) --------------------------------------------------
 
 /** Beat 1: the pulley pans l (x 8, Ruben's, one cell above the floor at rest) and r (x 9, rises to the tunnel floor). */
@@ -103,8 +158,8 @@ const PLATE = 23.55;
 const STEP_G = 26.5;
 /** Where a climber waits on the mezzanine for the next one (left of the plate holder, within rope reach of the tunnel mouth). */
 const WAITING = 22.6;
-/** In front of the door (x 14) on the mezzanine. */
-const DOOR_FRONT = 14.6;
+/** The door queue's first spot, left of the door (x 14) on the mezzanine: four in a queue (0.85 apart) stay left of the fakir mat. */
+const DOOR_FRONT = 12.4;
 const KEY = 24.3;
 
 /** The chain from F0 to Ruben. */
@@ -218,15 +273,19 @@ function monte(n: number): Phase[] {
     phases.push({ name: `3. ${r} jumps onto the mezzanine`, do: { [r]: jumpTo(LANDING), ...follow(j) }, until: cond.standsAbove(r, 9), timeout: 4 });
   }
   // The queue to the door, front first: the climbers (F1 first), then F0 with the key, then Ruben. The key goes forward.
+  // On the way, each one hops the fakir mat with a low jump (a full jump meets the spiked bar over it).
+  // At 5 players Ruben, last, waits right of the mat and hops it once F0 (fourth) is through the door.
   const q: Role[] = [...c.slice(1, -1), "F0", "R"];
-  const spots = q.map((r, i) => [r, DOOR_FRONT + 0.85 * i] as [Role, number]);
+  const spots = q.map((r, i) => [r, i < 4 ? DOOR_FRONT + 0.85 * i : MAT_RIGHT + 1.6] as [Role, number]);
   const go: Phase["do"] = {};
-  for (const [r, x] of spots) go[r] = walk(x);
-  phases.push({ name: "3. the queue to the door", do: go, until: allNear(spots, 0.3), timeout: 15 });
+  spots.forEach(([r, x], i) => (go[r] = hopMat(x, i > 0 ? q[i - 1]! : null)));
+  phases.push({ name: "3. the queue to the door, over the fakir mat", do: go, until: allNear(spots, 0.3), timeout: 15 });
   for (let j = q.length - 3; j >= 0; j--) {
     phases.push({ name: `3. ${q[j]} takes the key from ${q[j + 1]}`, do: { [q[j]!]: takeKey(q[j + 1]!) }, until: cond.any(carriedBy([q[j]!]), cond.doorOpen), timeout: 3 });
   }
-  phases.push({ name: "3. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 25 });
+  const door: Phase["do"] = { "*": () => enter() };
+  if (q.length > 4) door[q[4]!] = when(cond.inside(q[3]!), seq(hopMat(DOOR_FRONT + 2.2, null), enter()));
+  phases.push({ name: "3. everyone through the door", do: door, until: cond.won, timeout: 25 });
   return phases;
 }
 
@@ -283,7 +342,28 @@ export const shortcuts: Record<string, CoopSolution> = {
 
   /** The same after a second hit of the switch, which brings shelf s back as a ledge. */
   "a tower on the spent barbell, shelf back": (n) => barbellTower(n, true),
+
+  /** The trap (2026-12-01): the team walks to the door without jumping the fakir mat. */
+  "walking over the fakir mat": (n) => matAttempt(n, "ATTEMPT: the team walks to the door over the fakir mat", (x, ahead) => hopMat(x, ahead, 0, false)),
+
+  /** The trap (2026-12-01): the mat jumped with a full jump, into the spiked bar over it. */
+  "a full jump over the fakir mat": (n) => matAttempt(n, "ATTEMPT: each one clears the fakir mat with a full jump", (x, ahead) => hopMat(x, ahead, 0.42)),
 };
+
+/**
+ * The solution up to everyone on the mezzanine, then the team to the door with each one's `goal`
+ * (spot x, the one ahead in the queue) instead of the low hop over the fakir mat, then the rest.
+ */
+function matAttempt(n: number, name: string, goal: (x: number, ahead: Role | null) => Goal): Phase[] {
+  const all = solution(n);
+  const k = all.findIndex((p) => p.name.startsWith("3. the queue to the door"));
+  const queue = all[k]!;
+  const c = chain(n);
+  const q: Role[] = [...c.slice(1, -1), "F0", "R"];
+  const go: Phase["do"] = {};
+  q.forEach((r, i) => (go[r] = goal(i < 4 ? DOOR_FRONT + 0.85 * i : MAT_LEFT - 1, i > 0 ? q[i - 1]! : null)));
+  return [...all.slice(0, k), { ...queue, name, do: go }, ...all.slice(k + 1)];
+}
 
 /**
  * F0, first in the tunnel, hits the switch with nobody on the seesaw (and again if `twice`); a

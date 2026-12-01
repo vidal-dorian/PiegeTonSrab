@@ -233,11 +233,14 @@ function plateau(n: number): Phase[] {
   ];
   for (let k = 1; k < n; k++) phases.push({ name: `3. ${order[k]} climbs onto ${order[k - 1]}`, do: { [order[k]!]: mount(order[k - 1]!) }, timeout: 8 });
   phases.push({ name: "3. « Tout le monde dessus, il part ! »", do: {}, until: (w) => tray(w).p >= 1, timeout: 8 });
-  // Off at the far side, top first: the friends walk on past the door, Ruben (with the key) stops at it.
+  // Off at the far side, top first: the friends walk on past the door, Ruben (with the key) stops at
+  // it. The ones above the rim walk off the stack (at 4-5 players the hood hangs over the far notch:
+  // no jump); the one on Ruben's head hops up onto the rim (0.1 higher), Ruben steps up from the notch.
   const off = (k: number) => (k === 0 ? DOOR : DOOR + 1 + 0.9 * (k - 1));
   for (let k = n - 1; k >= 0; k--) {
     const r = order[k]!;
-    phases.push({ name: `3. ${r} gets off`, do: { [r]: walk(off(k), { tol: 0.2 }) }, until: cond.near(r, off(k), 0.3), timeout: 6 });
+    const opts = k <= 1 ? { tol: 0.2 } : { tol: 0.2, drop: true, jump: "never" as const };
+    phases.push({ name: `3. ${r} gets off`, do: { [r]: walk(off(k), opts) }, until: cond.near(r, off(k), 0.3), timeout: 6 });
   }
   phases.push({ name: "3. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 25 });
   return phases;
@@ -294,6 +297,22 @@ function stamp(x: number): Goal {
       else if (t < 30) bits |= BIT_JUMP;
       return bits;
     },
+  };
+}
+
+/** Walk right to x0 and stop there (unless already past it), then a full jump towards x from a standstill. */
+function jumpFrom(x0: number, x: number): Goal {
+  const w0 = walk(x0, { ...never, tol: 0.1 });
+  const j = when(() => true, jumpTo(x));
+  let armed = false;
+  return {
+    label: `jump to ${x} from ${x0}`,
+    step(c) {
+      if (!armed && c.w.bodies[c.i]!.cx < x0 - 0.1 && !w0.done!(c)) return w0.step(c);
+      armed = true;
+      return j.step(c);
+    },
+    done: (c) => armed && j.done!(c),
   };
 }
 
@@ -411,7 +430,7 @@ export const shortcuts: Record<string, CoopSolution> = {
   "a tower in the well": (n) => {
     const order = front(n);
     const fr = order.slice(1);
-    const phases: Phase[] = [...lampes(n), plonge(n)[0]!, backOff(n, 25.4, "the team backs off into the 2-high part, Ruben in front")];
+    const phases: Phase[] = [...lampes(n), plonge(n)[0]!, backOff(n, 25.95, "the team backs off into the corridor, Ruben in front (his friends hop over him clear of the lintel's spikes, x 24)")];
     // Each friend in turn (the nearest first) jumps over Ruben to a spot ahead of him.
     fr.forEach((r, j) => phases.push({ name: `${r} gets ahead of Ruben`, do: { [r]: walk(29.5 - 0.9 * j, { tol: 0.2 }) }, until: cond.near(r, 29.5 - 0.9 * j, 0.3), timeout: 8 }));
     const members = [...fr, "R" as Role];
@@ -491,6 +510,30 @@ export const shortcuts: Record<string, CoopSolution> = {
     ...stackButF0(n),
     { name: "ATTEMPT: the tray leaves with F0 still on the floor", do: {}, until: (w) => trayOf(w).p > 0.2, timeout: 6 },
     ...afterStack(n),
+  ],
+
+  /** The trap (2026-12-01), la hotte: the top of the stack leaps for the far rim during the ride, into the spikes under the hood. */
+  "a jump off the moving tray": (n) => {
+    const top = front(n)[n - 1]!;
+    return [
+      ...upToTray(n),
+      ...plateau(n).slice(0, n),
+      { name: `ATTEMPT: once under the hood, ${top} jumps from the top of the stack for the far rim`, do: { [top]: when((w) => trayOf(w).p > 0.25, jumpTo(55)) }, until: (w) => cond.standsAbove(top, UP)(w) && body(w, top).cx > 51.5, timeout: 8 },
+      ...afterStack(n).slice(1),
+    ];
+  },
+
+  /**
+   * The trap (2026-12-01), the plonge's lintel: Ruben, first across the lamps, stops at the corridor's
+   * mouth and jumps into it from there, into the spikes over its mouth. (A jump taken 2 cells or more
+   * before the mouth only bonks the lintel's face and drops in under it; a running jump from the mouth
+   * gets under the lintel before it rises that high.)
+   */
+  "a jump into the plonge": (n) => [
+    ...lampes(n),
+    { name: "ATTEMPT: Ruben jumps into the plonge from its mouth", do: { R: jumpFrom(23.5, 28.6) }, until: (w) => cond.standsAbove("R", 14)(w) && body(w, "R").cx > 26, timeout: 5 },
+    ...plonge(n),
+    ...plateau(n),
   ],
 
   /** Beat 3 with F0 hanging from the stack instead of standing on it (his weight would count). */
