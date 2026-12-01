@@ -1,9 +1,32 @@
 /**
  * Level 6, "Le RU" (the university restaurant), the first level of the harder half: timer plates
- * (« minuterie »), the race's springs and saws as traps, and the RU's old machines (the
+ * (« minuterie »), the race's springs `T` and saws `*` as traps, and the RU's machines (the
  * dumbwaiter, the heat lamps, the meal tray over the fryer). Notes: docs/coop-levels/coop06.md.
  *
- * DRAFT: beats being designed.
+ * 1. La file du self (x 1-23, no death): the badge plate a (x 7-8, a timer of 2.5 s, need 2: Ruben,
+ *    or two friends) holds the counter f (an inverted gate, x 9-19) over a catch pit with a floor
+ *    and stairs back. Whoever holds it comes last; the counter goes 2.5 s after the plate is free.
+ * 2. Le monte-plats (x 24-41, no death): the dumbwaiter's lift h at the bottom of its well (x 30)
+ *    goes up only with Ruben by himself on it (`alone`); he rides it to the upper floor (top 13)
+ *    and hauls the friends up the shaft one by one. At 2 players he must first get past his friend.
+ * 3. Le distributeur de plateaux (x 40-52): three springs T (x 42-44) at the foot of a ledge 6 high
+ *    (top 7, from x 45), the bread slicer `*` hanging at (42, 5), Ruben's key at (42, 8) under it. A
+ *    friend thrown by himself is held by the rope (rise about 5): he takes the key and stays under
+ *    the slicer, but falls short of the ledge; thrown together (one right after the other) the team
+ *    flies 7 and lands on the ledge, if nobody goes straight up into the slicer (deadly moment 1).
+ * 4. Le micro-ondes (x 53-66): the plate at the bottom of a well 3 deep (x 53, need 1, a timer of
+ *    3.2 / 3.9 / 4.6 / 5.4 s at 2 / 3 / 4 / 5 players) holds the floor n (x 55-61) over the
+ *    slicers. Nobody climbs out of the well alone: the presser is hauled out by the others walking
+ *    on across the floor, and the timer starts as he leaves the plate. A friend is hauled at 2.5
+ *    cells/s and makes it; Ruben, at 1.2, does not: the floor goes under the team (deadly moment 2).
+ * 5. Les lampes chauffantes (x 66-82): three heat lamps u, v, w swing over the slicers (x 69-77),
+ *    two bodies a lamp at most, rope neighbours at most one place apart (deadly moment 3); then down
+ *    the drop shaft (x 83-84) to the lower level (top 19).
+ * 6. Le plateau (lower level, x 52-84, going left): the tray p (x 71) leaves only with the whole
+ *    team's weight on it (a stack on Ruben); the shutter r (x 63) over the fryer is open while the
+ *    bell b (on a shelf 2 above the floor, x 74-75, a timer of 5 s) runs. The bell rung first, the
+ *    stack built after, the shutter is shut when the tray gets there from 3 players: whoever rings
+ *    climbs on last (deadly moment 4). Ruben, with the key, opens the door (x 54).
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -72,10 +95,10 @@ export const coop06: CoopLevelDef = {
   signs: [
     { x: 13.5, y: 15, text: "La file du self" },
     { x: 26.5, y: 16.45, text: "La plonge" },
-    { x: 35, y: 9, text: "Monte-plats : un seul à la fois" },
-    { x: 37, y: 3.5, text: "Le distributeur de plateaux" },
+    { x: 34, y: 8.7, text: "Monte-plats : un seul à la fois" },
+    { x: 42.5, y: 10.4, text: "Le distributeur de plateaux" },
     { x: 44.6, y: 5.5, text: "La trancheuse" },
-    { x: 37, y: 11, text: "Tout seul, la corde retient…" },
+    { x: 35.5, y: 11.2, text: "Tout seul, la corde retient…" },
     { x: 57.5, y: 4, text: "Le micro-ondes" },
     { x: 58, y: 5.4, text: "Ruben pèse lourd…" },
     { x: 72, y: 3, text: "Les lampes chauffantes" },
