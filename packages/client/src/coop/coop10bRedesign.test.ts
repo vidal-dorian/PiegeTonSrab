@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { COOP_DT, CoopWorld, parseCoopLevel, type CoopEvent } from "@game/shared/coop";
-import { friends, hold, roleIndex, runSolution, type Goal, type Phase, type Role } from "@game/shared/coop/bots";
+import { friends, hold, paced, roleIndex, runSolution, type Goal, type Phase, type Role } from "@game/shared/coop/bots";
 import { coop10b } from "../../../shared/src/coop/levels/coop10b";
 import { solution } from "../../../shared/src/coop/levels/coop10b.solution";
 
@@ -45,67 +45,67 @@ const gate = (w: CoopWorld, char: string) => w.props.gates.find((g) => g.thing.c
 const balance = (w: CoopWorld, id: string) => w.props.balances.find((b) => b.id === id)!;
 const died = (ev: CoopEvent[]) => ev.some((e) => e.kind === "death");
 
-describe("coop10b · 1. the draft on plate b, plate a exactly 2, the door on a&!b", () => {
-  it("Ruben alone on a with the draft still on b: shut; the draft alone on a (b empty): open, and it stays open (latch)", () => {
+describe("coop10b · 1. the draft on plate b, plate a exactly 2 behind it, the door on a&!b (held)", () => {
+  it("Ruben alone on a with the draft still on b: shut; the draft alone on a (b empty): open; someone on a too: shut", () => {
     const w = world(2);
-    stand(w, 0, 16, 14);
-    stand(w, 1, 12.6, 14);
+    stand(w, 0, 6, 14);
+    stand(w, 1, 7.6, 14);
     run(w, sec(0.5));
     expect(plate(w, "a").active).toBe(true);
     expect(gate(w, "G").open).toBe(false);
     const w2 = world(2);
-    stand(w2, 0, 16, 14);
-    stand(w2, 1, 17, 14);
-    crateAt(w2, "p", 12, 13);
+    stand(w2, 0, 13, 14);
+    stand(w2, 1, 14, 14);
+    crateAt(w2, "p", 7, 13);
     run(w2, sec(0.5));
     expect(gate(w2, "G").open).toBe(true);
-    crateAt(w2, "p", 22, 13);
-    run(w2, sec(1));
-    expect(gate(w2, "G").open).toBe(true);
+    stand(w2, 1, 8.5, 14);
+    run(w2, sec(0.5));
+    expect(gate(w2, "G").open).toBe(false);
   });
 
-  it("the team on plate a weighs too much (exactly 2 at every size)", () => {
-    for (const n of [2, 3, 4, 5]) {
-      const w = world(n);
-      // F0 and Ruben on plate a (x 12-13), the others right behind it.
-      stand(w, 0, 12.5, 14);
-      stand(w, n - 1, 13.4, 14);
-      for (let i = 1; i < n - 1; i++) stand(w, i, 11.55 - 0.85 * (i - 1), 14);
-      run(w, sec(0.5));
-      expect(plate(w, "a").load, `${n} players`).toBeGreaterThan(2);
-      expect(gate(w, "G").open).toBe(false);
+  it("walking right pushes the draft away from plate a: the door stays shut (the review's single-file walk)", () => {
+    for (const n of [2, 5]) {
+      const r = runSolution(coop10b, n, () => [{ name: "walk right", do: { "*": () => hold(1) }, until: () => false, timeout: 6 }]);
+      expect(r.world.props.gates.find((g) => g.thing.char === "G")!.open, `${n} players`).toBe(false);
+      expect(r.world.props.crates.find((c) => c.thing.char === "p")!.x, `${n} players`).toBe(14);
     }
   });
 });
 
-describe("coop10b · 2. the draft's bridge n holds what its pan k carries", () => {
-  it("draft on k: Ruben alone crosses, Ruben with a friend sinks it into the spikes", () => {
+describe("coop10b · 2. the bridge n holds what pan k counts (at most 2); the counterweight starts on the far side", () => {
+  it("Ruben on k: a friend crosses; k empty: anyone sinks it into the deadly pit; the crate on k: Ruben crosses", () => {
     const w = world(2);
-    crateAt(w, "p", 26, 13);
-    stand(w, 0, 24, 14);
-    stand(w, 1, 28, 14);
+    stand(w, 1, 24.4, 14);
+    stand(w, 0, 26.6, 14);
     let ev = run(w, sec(0.6));
     expect(died(ev)).toBe(false);
-    expect(balance(w, "brouillon").offset).toBeCloseTo(0, 6);
-    stand(w, 0, 27.4, 14);
-    stand(w, 1, 28.4, 14);
-    ev = run(w, sec(1));
-    // The bridge sinks under them (fast) and they fall onto the spikes.
+    expect(balance(w, "annexes").offset).toBeCloseTo(0, 6);
+    const w2 = world(2);
+    stand(w2, 0, 23, 14);
+    stand(w2, 1, 26.6, 14);
+    ev = run(w2, sec(0.6));
     expect(died(ev)).toBe(true);
+    const w3 = world(2);
+    crateAt(w3, "A", 25, 13);
+    stand(w3, 0, 23, 14);
+    stand(w3, 1, 26.6, 14);
+    ev = run(w3, sec(0.6));
+    expect(died(ev)).toBe(false);
   });
 
-  it("nothing on k: a friend alone sinks it", () => {
-    const w = world(3);
-    stand(w, 0, 28, 14);
-    stand(w, 1, 23, 14);
-    stand(w, 2, 22, 14);
-    run(w, sec(0.5));
-    expect(balance(w, "brouillon").offset).toBeLessThan(-2.5);
+  it("a body roped over the pit dies: it is deadly right under the bridge (the review's pull across)", () => {
+    // Ruben drops off the empty bridge while his friend, on the far floor, holds the rope.
+    const w = world(2);
+    stand(w, 0, 30.5, 14);
+    stand(w, 1, 26.8, 14);
+    const ev = run(w, sec(1.5));
+    expect(died(ev)).toBe(true);
   });
 });
 
-describe("coop10b · 3. the jury's bridge r, its pan l on the far side with the jury (1)", () => {
-  it("Ruben first sinks it; a friend first holds; with the friend on l, Ruben holds", () => {
+describe("coop10b · 3. the jury's bridge r, a floor cell, its pan l on the far side with the jury (1)", () => {
+  it("Ruben first sinks it; a friend first holds; Ruben then on the floor cell, then on l", () => {
     const w = world(2);
     stand(w, 0, 33, 14);
     stand(w, 1, 35.6, 14);
@@ -116,12 +116,41 @@ describe("coop10b · 3. the jury's bridge r, its pan l on the far side with the 
     stand(w2, 1, 33, 14);
     run(w2, sec(0.5));
     expect(balance(w2, "jury").offset).toBeCloseTo(0, 6);
-    stand(w2, 0, 38.8, 14);
+    stand(w2, 0, 38.7, 14);
     stand(w2, 1, 35.6, 14);
     const ev = run(w2, sec(0.5));
     expect(balance(w2, "jury").offset).toBeCloseTo(0, 6);
     expect(died(ev)).toBe(false);
   });
+
+  it("nobody ends up inside the floor under the jury's pan (the review's pocket: friend first, Ruben 0.85-0.9 behind, nobody stops)", () => {
+    for (const n of [3, 5]) {
+      for (const gap of [0.85, 0.9]) {
+        const order: Role[] = ["R", ...[...friends(n)].reverse()];
+        const nb = order[1]!;
+        const walkOrder: Role[] = [nb, "R", ...order.slice(2)];
+        const walkOn: Phase["do"] = {};
+        walkOrder.forEach((r, k) => {
+          walkOn[r] = {
+            label: "walk on",
+            step: (c) => {
+              const b = c.w.bodies[c.i]!;
+              const x = k === 0 ? 46 : c.w.bodies[roleIndex(walkOrder[k - 1]!, n)]!.cx - gap;
+              return Math.abs(x - b.cx) > 0.2 ? (x > b.cx ? 2 : 1) : 0;
+            },
+          };
+        });
+        const r = runSolution(coop10b, n, () => {
+          const s = solution(n);
+          const k = s.findIndex((p) => p.name.startsWith("3. "));
+          return [...s.slice(0, k + 1), { name: "walk on", do: walkOn, until: () => false, timeout: 4 }, { name: "idle", do: {}, until: () => false, timeout: 3 }];
+        });
+        const R = r.world.bodies[n - 1]!;
+        const under = R.y + R.height > 14.4 && R.cx > 36.9 && R.cx < 42.7 && !/died/.test(r.failure ?? "");
+        expect(under, `${n} players, gap ${gap}: Ruben at (${R.cx.toFixed(2)}, ${(R.y + R.height).toFixed(2)})`).toBe(false);
+      }
+    }
+  }, 30_000);
 });
 
 describe("coop10b · 4. the timer covers the project's crossing only if it was placed first", () => {
@@ -165,13 +194,13 @@ describe("coop10b · 4. the timer covers the project's crossing only if it was p
     return (done - left) * COOP_DT;
   }
 
-  it("placed first: 7.2-7.9 s for 10 s (2-3 players) or 10.5 s (4-5); from home: 13.2 s", { timeout: 30_000 }, () => {
+  it("placed first: 7.2-7.9 s for 10 s (2-3 players) or 11.5 s (4-5); from home: 13.2 s", { timeout: 30_000 }, () => {
     for (const n of [2, 5]) {
-      const timer = n <= 3 ? 10 : 10.5;
+      const timer = n <= 3 ? 10 : 11.5;
       const a = crossing(n, true);
       const b = crossing(n, false);
       expect(a, `${n} players placed`).toBeLessThan(timer - 2);
-      expect(b, `${n} players from home`).toBeGreaterThan(timer + 2);
+      expect(b, `${n} players from home`).toBeGreaterThan(timer + 1.5);
     }
   });
 });
@@ -246,4 +275,13 @@ describe("coop10b · 7. the slow saw before the door", () => {
       expect(w2.props.saws[0]!.p, `${n} players, everyone on x`).toBe(0);
     }
   });
+});
+
+describe("coop10b · human pace", () => {
+  it("the plan still goes through at 1.5x pace (pauses before every phase) at 2 and 5 players", () => {
+    for (const n of [2, 5]) {
+      const r = runSolution(coop10b, n, paced(coop10b, n, solution, 1.5));
+      expect(r.failure, `${n} players`).toBeUndefined();
+    }
+  }, 60_000);
 });
