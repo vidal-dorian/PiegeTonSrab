@@ -1,96 +1,139 @@
 /**
- * Level 7, "La BU" (the university library): « Frappe au bon moment : l'escalier apparaît sous
- * leurs pieds. » Notes: docs/coop-levels/coop07.md.
+ * Level 7, "La BU" (the university library): « Silence, on éteint. » Notes: docs/coop-levels/coop07.md.
  *
- * One switch state for the whole level: every hit of any switch block swaps the A and B shelves.
- * Rows are y (top 0); "floor top 8" means feet at y 8.
+ * Light switches (toggle plates: every arrival flips them, they stay so) and link expressions
+ * (a & b, !a, a | b), the switch block's A/B shelves, clock spikes. Rows are y (top 0); "top 17"
+ * means feet at y 17. Five beats, right then up then left:
  *
- * 1. Le sas (x 1-14, the 2-high corridor, floor top 11): the A wall a blocks the way; a hit on the
- *    switch s inside the airlock opens it and shuts the B wall z behind (a cell only turns solid
- *    once nobody is in it). The level then plays from B.
- * 2. L'escalier (x 23-30): Ruben stands in the reading alcove (x 23-26, floor top 8, 2 high) under
- *    its switch (f at x 25 at 2 players; b at its back, x 23, from 3, with F1 at its front, the
- *    only spot F0's rope reaches from the top of his climb). F0 jumps from the rim's end onto L1 (B,
- *    top 9), then « 3, 2, 1, saute ! »: he jumps, Ruben hits right after, L2 (A, top 7) appears
- *    under his feet; again, and L3 (B, top 5) appears, level with the reading room. L2 and L3 never
- *    appear on a head (spareHeads): a hit up to 0.1 s before the jump still works. The cap over L1
- *    (x 29-30) and L3 cover all of L1: no tower skips the hits. A hit too early drops him into the
- *    dip under the stack, one under the rim, from which he hops back out.
- * 3. L'inversion (x 23-29): the room's mouth m is shut whenever L2 is there (A), so nobody jumps from
- *    L2 into the room. The one up hits the room's switch h (A: L2 is back), the alcove's front one
- *    runs out onto L2, and the room hits again on his jump (B: L3 under him, the mouth open): the
- *    climbers now hit for the next one, Ruben last. h hangs at x 24, so whoever hits it stands
- *    clear of the mouth and m always shuts behind the hit. The turnstile o keeps the room 4 cells
- *    deep (too short to haul a climber up to the mouth) until the whole team stood on its mat t.
- * 4. La réserve (x 2-15): the room arrives in B: the footbridge e (A) to the door is gone, the
- *    key's shelf q (B) is there and its cage (bars u, v, w: A) open. The carrier takes the key on
- *    q; the hit of r (A) drops him onto e, over a deadly pit. Standing on e at a B hit kills.
+ * 1. L'accueil (x 1-16, floor top 24): a 7-high wall; the light switch i (x 7-8) lights out the
+ *    hall and three shelves of the stacks appear (d, e, l: gates on "!accueil", only in the dark).
+ *    Every body walking over i flips it: the team arrives lit or dark depending on who stepped on
+ *    it. No death. The tallest tower (four: a fifth can't jump onto a 3.6-high head) tops out 0.4
+ *    under the corridor.
+ * 2. Les rayonnages (x 66-75): the old BU staircase, now a state puzzle. L1 (A, top 15), L2 (in
+ *    the dark of the alcove's light switch j, top 13), L3 (B, top 11); the alcove (x 66-70, floor
+ *    top 14) has j at its front (x 70) and the switch block w (x 69). The reading room's mouth
+ *    (x 69-70) is an A shelf o and a grille m open with the light on ("!rayons|porte"). F0 on L1:
+ *    light off (L2), switch (B: L1 goes, L3 comes), light on (L2 goes, the mouth opens). The
+ *    switch first drops F0; the light last, the only way in, drops nobody because F0 is on L3. The
+ *    others then climb from the alcove in the dark while the one in the mouth stands on the mat p
+ *    (the grille's "| porte"). No death.
+ * 3. Les archives (x 48-62): two badges read at both ends, the door g on "a&b&!archives". Badge b
+ *    (Ruben's weight) is in the pocket behind M, open only in the dark; badge a (from 3 players,
+ *    x 51-52) is two rope links away from b, so the friend two links down the chain holds it while
+ *    Ruben's neighbour works the archive's light switch N between them. Dark to get Ruben in, light
+ *    to open the door (it shuts the pocket on him), dark again to let him out. At 2 players F0
+ *    climbs in (badge B, need 1) and Ruben, under the pocket, works n and holds A. The key's
+ *    alcove floor c is a badge b of its own (walking in never shuts anyone in).
+ * 4. La réserve (x 20-47): three floors over a deadly pit: v (A, x 38-43), z (in the dark of t,
+ *    x 32-37), x (B, x 26-31). Arriving in B: light off, A (switch block k over the bank), all onto
+ *    the middle floor, B (switch block f over it), across. Death: B with someone still on v, or the
+ *    light back on with someone on z.
+ * 5. Le portique (x 2-25): the anti-theft gate's three strips P, Q, R (x 18-19, 12-13, 6-7), out
+ *    together for the first half of every 2.4 s, two islands between them. Too long to jump in the
+ *    2-high corridor, and two strips plus an island are longer than a rope link: the team crosses
+ *    like a caterpillar, a stage per window. Death: the spikes, or a friend dragged onto them.
  */
 import type { CoopLevelDef } from "../levelFormat";
 
 export const coop07: CoopLevelDef = {
   id: "coop07",
   name: "La BU",
-  quote: "Y'a des livres sur la muscu ?",
+  quote: "Chut. On réfléchit.",
   rows: [
-    "################################",
-    "################################",
-    "##.........uKv........o..###.###",
-    "##D.........w..r......o.h.##.###",
-    "##D........qqq........o...m..###",
-    "##eeeeeeeeeeee#########ttt#33..#",
-    "##............#########b.f.....#",
-    "##~~~~~~~~~~~~#########.....22.#",
-    "##########################g....#",
-    "#......z..s...a.............111#",
-    "#S.....z......a................#",
-    "############################...#",
-    "################################",
+    "#############################################################################",
+    "#############################################################################",
+    "#############################################################################",
+    "#############################################################################",
+    "#############################################################################",
+    "#############################################################################",
+    "################################################.........##############.....#",
+    "################################################.........M..g.#########.....#",
+    "####################.....................................M..gK#......##.....#",
+    "##D...............................f..........k...........#ZZ#c#.h....om.....#",
+    "##D...RR....QQ....PP.................................................om.....#",
+    "##########################xxxxxxzzzzzzvvvvvv##t####VVUU##YYXX########p#.33..#",
+    "##########################..................######################...w......#",
+    "##########################~~~~~~~~~~~~~~~~~~######################.....22...#",
+    "######################################################################j.....#",
+    "##############..........................................................111.#",
+    "##############..............................................................#",
+    "#................#######################################################....#",
+    "#...............l############################################################",
+    "#................############################################################",
+    "#.............ee.############################################################",
+    "#................############################################################",
+    "#...........dd...############################################################",
+    "#S...............############################################################",
+    "#######ii####################################################################",
+    "#############################################################################",
   ],
   legend: {
-    // 1. Le sas: A wall ahead, B wall behind, the switch between them.
-    s: { kind: "switch" },
-    a: { kind: "shelf", group: "A" },
-    z: { kind: "shelf", group: "B" },
-    // 2. L'escalier: the alcove's switch (x 25 at 2 players, at its back from 3) and the shelves L1, L2, L3.
-    f: { kind: "switch", players: "2" },
-    b: { kind: "switch", players: "3+" },
-    // L2 and L3 never appear on a head: a hit a moment before the climber's jump (within the
-    // coyote time) still lands him on them.
-    "1": { kind: "shelf", group: "B" },
-    "2": { kind: "shelf", group: "A", spareHeads: true },
-    "3": { kind: "shelf", group: "B", spareHeads: true },
-    // The alcove's floor end: an idle hitter holding a fallen climber never slides off it.
-    g: { kind: "grip" },
-    // The reading room's mouth: shut while L2 is there (A), so nobody jumps from L2 into the room.
-    m: { kind: "shelf", group: "A" },
-    // 3. L'inversion: the reading room's switch, for the ones still in the alcove (x 24: whoever
-    // reaches it is clear of the mouth).
+    // 1. L'accueil: the light switch and the two shelves of the stacks that are there only in the dark.
+    i: { kind: "plate", need: 1, link: "accueil", toggle: true },
+    d: { kind: "gate", link: "!accueil" },
+    e: { kind: "gate", link: "!accueil" },
+    l: { kind: "gate", link: "!accueil" },
+    // 2. Les rayonnages: L1 (A), L2 (in the dark), L3 (B); the alcove's light switch and switch block.
+    "1": { kind: "shelf", group: "A" },
+    "2": { kind: "gate", link: "!rayons" },
+    "3": { kind: "shelf", group: "B" },
+    j: { kind: "plate", need: 1, link: "rayons", toggle: true },
+    w: { kind: "switch" },
+    // The reading room's mouth: a grille open with the light on (or a friend on the mat p), and an A shelf.
+    m: { kind: "gate", link: "!rayons|porte" },
+    o: { kind: "shelf", group: "A" },
+    p: { kind: "plate", need: 1, link: "porte" },
+    // The reading room's switch block: B again for a straggler left on the rim.
     h: { kind: "switch" },
-    // The room's turnstile: shut until the whole team stood on the mat t in front of it (then for
-    // good). Until then the room is 4 cells deep: too short to haul a climber up to the mouth.
-    t: { kind: "plate", need: "W", standing: true, latch: true, link: "portique" },
-    o: { kind: "gate", link: "portique" },
-    // 4. La réserve: the footbridge to the exit (A), the key's shelf (B), its bars (A), its switch.
-    e: { kind: "shelf", group: "A" },
-    q: { kind: "shelf", group: "B" },
-    u: { kind: "shelf", group: "A" },
+    // 3. Les archives: badge a (two rope links from b; one at 2 players), badge b (Ruben's weight,
+    //    in the pocket open only in the dark), the archive door: both badges and the light on.
+    a: { kind: "plate", need: 1, link: "a" },
+    A: { kind: "plate", need: 1, link: "a" },
+    b: { kind: "plate", need: 2, link: "b" },
+    // The key alcove's floor counts as badge b: whoever walks right in opens the door again from inside.
+    c: { kind: "plate", need: 1, link: "b" },
+    B: { kind: "plate", need: 1, link: "b" },
+    M: { kind: "gate", link: "archives" },
+    g: { kind: "gate", link: "a&b&!archives" },
+    N: { kind: "plate", need: 1, link: "archives", toggle: true },
+    n: { kind: "plate", need: 1, link: "archives", toggle: true },
+    // 4. La réserve: three floors over a deadly pit, B, in the dark, A; two switch blocks and a light switch.
+    x: { kind: "shelf", group: "B" },
+    z: { kind: "gate", link: "!reserve" },
     v: { kind: "shelf", group: "A" },
-    w: { kind: "shelf", group: "A" },
-    r: { kind: "switch" },
+    k: { kind: "switch" },
+    f: { kind: "switch" },
+    t: { kind: "plate", need: 1, link: "reserve", toggle: true },
+    // 5. Le portique: the anti-theft gate's three strips, out together.
+    P: { kind: "spikes", dir: "up", period: 2.4, duty: 0.5, phase: 0 },
+    Q: { kind: "spikes", dir: "up", period: 2.4, duty: 0.5, phase: 0 },
+    R: { kind: "spikes", dir: "up", period: 2.4, duty: 0.5, phase: 0 },
+  },
+  cells: {
+    // Badge b: Ruben's weight from 3 players; at 2, F0 climbs and Ruben works the lights below.
+    Z: { "2": "B", "3+": "b" },
+    // Badge a and the archive's light switch: far from the pocket from 3 players, under it at 2.
+    V: { "2": "#", "3+": "a" },
+    U: { "2": "#", "3+": "N" },
+    Y: { "2": "A", "3+": "#" },
+    X: { "2": "n", "3+": "#" },
   },
   signs: [
-    // 1. Le sas.
-    { x: 5.5, y: 8.5, text: "Saute sous le bloc : A ↔ B" },
-    { x: 10.5, y: 11.55, text: "Tout le monde dans le sas !" },
-    // 2. L'escalier.
-    { x: 18.5, y: 6.45, text: "Alcôve : Ruben frappe" },
-    { x: 18.5, y: 7.45, text: "« 3, 2, 1, saute ! » puis frappe" },
-    // 3. L'inversion.
-    { x: 19.5, y: 2.55, text: "Salle de lecture", print: true },
-    { x: 18.5, y: 8.45, text: "Puis la salle frappe pour l'alcôve" },
+    // 1. L'accueil.
+    { x: 4.5, y: 18.5, text: "L'accueil" },
+    { x: 7.5, y: 22.5, text: "Silence, on éteint." },
+    // 2. Les rayonnages.
+    { x: 55, y: 15.5, text: "Les rayonnages" },
+    { x: 73.5, y: 7.5, text: "A, B… ou le noir ?" },
+    { x: 66, y: 8.5, text: "Salle de lecture", print: true },
+    // 3. Les archives.
+    { x: 52, y: 6.6, text: "Les archives" },
+    { x: 52, y: 7.6, text: "Deux badges, en même temps" },
     // 4. La réserve.
-    { x: 6.5, y: 2.6, text: "Clé sur B, sortie sur A" },
-    { x: 7, y: 3.6, text: "Pas sur la passerelle !" },
+    { x: 34, y: 12.4, text: "La réserve" },
+    { x: 41, y: 8.4, text: "Qui est sur quoi ?" },
+    // 5. Le portique.
+    { x: 10.5, y: 8.6, text: "Portique antivol" },
   ],
 };
