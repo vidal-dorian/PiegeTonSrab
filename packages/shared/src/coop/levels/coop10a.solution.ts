@@ -10,7 +10,7 @@
  * the clock spikes waits for its phase (the same clock as the game's: the level's own tick).
  * Map, beats and numbers: docs/coop-levels/coop10a.md.
  */
-import { cond, enter, friends, idle, jumpTo, mount, roleIndex, seq, standsOn, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, idle, jumpTo, mount, roleIndex, seq, standsOn, use, walk, when, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT } from "../inputBits";
 import { COOP_DT } from "../coopTuning";
 import type { CoopWorld } from "../world";
@@ -82,6 +82,21 @@ const sawBetween = (char: string, lo: number, hi: number) => (w: CoopWorld) => {
   return lo <= hi ? p >= lo && p <= hi : p >= lo || p <= hi;
 };
 
+/** Wait at x on the floor whose top is `top`; once lifted off it (hauled), let the rope do the rest. */
+function untilLifted(x: number, top: number): Goal {
+  const w0 = walk(x, { ...never, tol: 0.1 });
+  let lifted = false;
+  return {
+    label: `wait at ${x} until hauled`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (b.y + b.height < top - 0.1) lifted = true;
+      return lifted ? 0 : w0.step(c);
+    },
+    done: () => false,
+  };
+}
+
 /** Hold the spot x (walking back to it if pulled off) until `c` holds while there, then pursue the goal. */
 function waitAt(x: number, c: (w: CoopWorld) => boolean, goal: Goal): Goal {
   const hold = walk(x, { ...never, tol: 0.1 });
@@ -99,96 +114,129 @@ function waitAt(x: number, c: (w: CoopWorld) => boolean, goal: Goal): Goal {
 
 // --- Places (x of body centres, cells; feet heights are floor tops, y down) -------------------
 
-/** Beat 1: the hall (floor top 27, x 39-46), spring well 1 x 45-46; floor 1 (top 23) beside its top. */
-const SHAFT1 = 46.0;
-const MOUTH1 = 44.45;
+/** Beat 1: the hall (floor top 27, x 44-52), spring well 1 x 51-52, terminal X at x 50 (its mouth). */
+const SHAFT1 = 52.0;
+const MOUTH1 = 50.45;
 const FLOOR1 = 23;
-const LAND1 = 43.5;
-/** Beat 2: the fosse x 36-37 (its plate's top 26), the bridge x 23-29 over the well (row 23). */
-const FOSSE = 36.5;
-const FOSSE_TOP = 26;
+const LAND1 = 50.1;
+/** Where the j-th one up waits on floor 1 while the k-th is thrown: the latest by the opening, so his link down stays slack. */
+const arrival = (k: number, j: number) => LAND1 - 1.0 * (k - j);
+/** Beat 2: the friends wait by the well's rim in rope order; Ruben at terminal Y (x 34). */
+const rim2 = (k: number) => 30.4 + 0.9 * k;
+const AT_Y = 34.5;
+/** Beat 3's line on floor 1 left: F0 at shaft 2's mouth, the others behind him. */
+const MOUTH2 = 4.5;
+const line2 = (k: number) => MOUTH2 + 1.1 * k;
 
 // --- Beats ----------------------------------------------------------------------------------
 
 /**
- * Beat 1, the hall: in walking order (F0 in front, Ruben last), each one onto the springs, held
- * by the next one standing at the shaft's mouth, and up onto floor 1; the ones up walk on along
- * floor 1. Ruben, last, has nobody below: his throw is free (the shaft's ceiling stops it).
+ * Ruben's hop over the friend at the mouth onto the springs: jump and go right until over the
+ * shaft, then nothing until the springs throw him, then steer into floor 1 like any throw.
+ */
+function hopOnto(shaftX: number, top: number, landX: number): Goal {
+  const then = spring(shaftX - 0.5, top, landX);
+  let stage: "hop" | "fall" | "up" = "hop";
+  return {
+    label: "hop onto the springs",
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      if (stage === "hop") {
+        if (b.cx > shaftX - 1.2) stage = "fall";
+        return (c.t < 40 ? BIT_JUMP : 0) | (c.t === 0 ? BIT_JUMP_PRESS : 0) | BIT_RIGHT;
+      }
+      if (stage === "fall") {
+        if (b.vy < -10) stage = "up";
+        return b.cx < shaftX - 0.6 ? BIT_RIGHT : 0;
+      }
+      return then.step(c);
+    },
+    done: (c) => stage === "up" && then.done!(c),
+  };
+}
+
+/**
+ * An anchor at the shaft's mouth: walks to x and, whenever the throw drags him past it towards the
+ * springs, pushes back (braces) instead of standing still, so he never ends up on them.
+ */
+function anchorAt(x: number): Goal {
+  const w0 = walk(x, { ...never, tol: 0.1 });
+  return {
+    label: `anchor at ${x}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      return b.cx > x + 0.05 ? BIT_LEFT : w0.step(c);
+    },
+    done: (c) => w0.done!(c),
+  };
+}
+
+/**
+ * Beat 1, le hall: the hall's terminal raises the temporary floor over pit P1, upstairs, for 6 s.
+ * Ruben's prompt does the opposite, so a friend types, and he must come up last (free: nobody
+ * below him). He must be an end of the chain, F0: the friend at the mouth holds the next throw,
+ * and only one body fits by the opening above him without his link lifting him off the floor.
+ * So the order is the reverse of the way they spawned (Ruben at the back): Ruben first, held by
+ * his neighbour at the mouth, then each friend held by the next, F1 held by F0; then F0 types and
+ * takes the springs, and everyone runs over the pit before the answer expires.
  */
 function hall(n: number): Phase[] {
-  const order = chain(n);
+  const order = [...chain(n)].reverse();
   const phases: Phase[] = [];
-  // The line: F0 at the mouth.
-  phases.push({
-    name: "1. the line at the spring well, F0 in front",
-    do: Object.fromEntries(order.map((r, k) => [r, walk(MOUTH1 - 1.0 * k, { ...never, tol: 0.15 })])),
-    until: after(0.2, cond.all(...order.map((r, k) => cond.near(r, MOUTH1 - 1.0 * k, 0.25)))),
-    timeout: 10,
-  });
-  for (let k = 0; k < n; k++) {
-    const r = order[k]!;
-    const d: Phase["do"] = { [r]: spring(SHAFT1 - 0.5, FLOOR1, LAND1 - 0.0) };
-    // The ones up walk left along floor 1; the next one steps up to the mouth.
-    for (let j = 0; j < k; j++) d[order[j]!] = walk(38.9 + 1.0 * j, { ...never, tol: 0.3 });
-    for (let j = k + 1; j < n; j++) d[order[j]!] = walk(MOUTH1 - 1.0 * (j - k - 1), { ...never, tol: 0.15 });
+  // The line turned round, one at a time from the front: each one hops over the others to his place.
+  order.forEach((r, k) => {
+    const d: Phase["do"] = { [r]: walk(MOUTH1 - 1.0 * k, { tol: 0.15 }) };
+    for (let j = 0; j < k; j++) d[order[j]!] = walk(MOUTH1 - 1.0 * j, { ...never, tol: 0.15 });
     phases.push({
-      name: `1. ${r} onto the springs, ${k + 1 < n ? `held by ${order[k + 1]} at the mouth` : "free (the shaft's ceiling)"}, up onto floor 1`,
+      name: k === 0 ? "1. « Pas toi, Ruben ! » the line at the spring well: Ruben in front" : `1. ${r} next in the line${k === n - 1 ? " (last, by the terminal)" : ""}`,
+      do: d,
+      until: after(0.2, cond.all(...order.slice(0, k + 1).map((q, j) => cond.near(q, MOUTH1 - 1.0 * j, 0.25)))),
+      timeout: 10,
+    });
+  });
+  for (let k = 0; k < n - 1; k++) {
+    const r = order[k]!;
+    const d: Phase["do"] = { [r]: spring(SHAFT1 - 0.5, FLOOR1, LAND1) };
+    for (let j = 0; j < k; j++) d[order[j]!] = walk(arrival(k, j), { ...never, tol: 0.3 });
+    for (let j = k + 1; j < n; j++) d[order[j]!] = j === k + 1 ? anchorAt(MOUTH1) : walk(MOUTH1 - 1.0 * (j - k - 1), { ...never, tol: 0.15 });
+    phases.push({
+      name: `1. ${r} onto the springs, held by ${order[k + 1]} at the mouth, up onto floor 1`,
       do: d,
       until: after(0.1, cond.standsAbove(r, FLOOR1)),
       timeout: 10,
     });
   }
-  return phases;
-}
-
-/** Beat 3's line on floor 1 left: F0 at shaft 2's mouth, the others behind him. */
-const MOUTH2 = 4.5;
-const line2 = (k: number) => MOUTH2 + 1.1 * k;
-
-/**
- * Beat 2, the timer bridge: the friend who came up last before Ruben (F(n-2), Ruben's neighbour)
- * stands on the plate at the bottom of the fosse: the bridge is there. The ones before him wait
- * left of the fosse, within reach of it; Ruben waits right of it (at 2 players he hops over it, to
- * haul F0 from the left). Then the ones left of the fosse walk on over the bridge, hauling the
- * presser out of the fosse: the timer runs from the moment he leaves the plate, and everyone is
- * over before the bridge opens.
- */
-function bridge(n: number): Phase[] {
-  const order = chain(n);
-  const presser = order[n - 2]!;
-  const before = order.slice(0, n - 2);
-  const spots: Phase["do"] = {};
-  before.forEach((r, j) => (spots[r] = walk(34.7 - 1.0 * (before.length - 1 - j), { tol: 0.15 })));
-  spots[presser] = walk(38.5, { ...never, tol: 0.15 });
-  spots.R = walk(39.5, { ...never, tol: 0.15 });
-  const phases: Phase[] = [
-    {
-      name: `2. the ones before ${presser} over the fosse, ${presser} and Ruben right of it`,
-      do: spots,
-      until: after(0.2, cond.all(...before.map((r, j) => cond.near(r, 34.7 - 1.0 * (before.length - 1 - j), 0.3)), cond.near(presser, 38.5, 0.3), cond.near("R", 39.5, 0.3))),
-      timeout: 10,
-    },
-    {
-      name: `2. ${presser} drops onto the plate at the bottom of the fosse: the bridge is there`,
-      do: { [presser]: walk(FOSSE, { ...never, drop: true, tol: 0.15 }) },
-      until: after(0.2, (w) => cond.near(presser, FOSSE, 0.3)(w) && feetOf(w, presser) > FOSSE_TOP - 0.05),
-      timeout: 6,
-    },
-  ];
-  if (n === 2) {
-    phases.push({ name: "2. Ruben hops over the fosse", do: { R: walk(34.9, { tol: 0.15 }) }, until: after(0.2, cond.near("R", 34.9, 0.3)), timeout: 6 });
-  }
-  // Everyone to beat 3's line; the presser is hauled out and follows.
-  const go: Phase["do"] = {};
-  order.forEach((r, k) => (go[r] = walk(line2(k), { tol: 0.2 })));
-  go[presser] = when(cond.standsAbove(presser, FLOOR1), walk(line2(n - 2), { tol: 0.2 }));
+  // One phase (a pause in it would eat the 6 s): F0 types, takes the springs, everyone runs over the pit.
+  const run: Phase["do"] = {};
+  const fr = chain(n).slice(0, -1);
+  for (const r of order.slice(0, -1)) run[r] = when((w) => !cond.gateOpen("r")(w), walk(r === "R" ? AT_Y : rim2(fr.indexOf(r)), { tol: 0.15 }));
+  run.F0 = seq(use(), spring(SHAFT1 - 0.5, FLOOR1, LAND1), walk(rim2(0), { tol: 0.15 }));
   phases.push({
-    name: `2. everyone over the bridge, hauling ${presser} out of the fosse before the timer runs out`,
-    do: go,
-    until: after(0.2, cond.all(...order.map((r, k) => cond.near(r, line2(k), 0.3)))),
+    name: "1. F0 types « Ouvre la passerelle », takes the springs (free) and everyone runs over pit P1 before the answer expires",
+    do: run,
+    until: after(0.2, cond.all(cond.near("R", AT_Y, 0.3), ...fr.map((r, k) => cond.near(r, rim2(k), 0.3)))),
     timeout: 20,
   });
   return phases;
+}
+
+/**
+ * Beat 2, le pont: terminal Y only « closes » the bridge over the well, which is not there: a
+ * friend's prompt does nothing. Ruben's does the opposite: the bridge, for 5 s. The friends wait at
+ * the rim in rope order, Ruben types behind them and everyone walks over to beat 3's line.
+ */
+function bridge(n: number): Phase[] {
+  const order = chain(n);
+  const go: Phase["do"] = {};
+  order.forEach((r, k) => (go[r] = r === "R" ? seq(use(), walk(line2(k), { tol: 0.2 })) : when((w) => !cond.gateOpen("b")(w), walk(line2(k), { tol: 0.2 }))));
+  return [
+    {
+      name: "2. « Ferme le pont » : Ruben's prompt raises the bridge, everyone over it before it goes",
+      do: go,
+      until: after(0.2, cond.all(...order.map((r, k) => cond.near(r, line2(k), 0.3)))),
+      timeout: 20,
+    },
+  ];
 }
 
 /** Beat 3: spring well 2 x 2-3 (springs top 23), floor 2 (top 19, x 4-11) through its opening at x 4. */
@@ -247,7 +295,7 @@ const TOP4 = 10.6;
 /** The next one to be hauled waits here, in the notch, clear of the spikes. */
 const NEXT4 = 10.0;
 /** Where the k-th one up ends on the block (F0 furthest, by the well). */
-const block = (k: number) => 21.6 - 1.0 * k;
+const block = (k: number) => 19.4 - 0.85 * k;
 /** When the spikes have just gone back in (they are out for the first half of their 4 s). */
 const SPIKES_GO = { lo: 0.4, hi: 0.45 };
 
@@ -287,7 +335,7 @@ function spikedWall(n: number): Phase[] {
     // The ones up before the hauler stay at their places; the hauled one waits at the foot.
     for (let j = 0; j < k; j++) d[order[j]!] = walk(block(j), { ...never, tol: 0.3 });
     d[hauler] = waitAt(13.0, spikesBetween("p", SPIKES_GO.lo, SPIKES_GO.hi), walk(block(k), { ...never, tol: 0.3 }));
-    if (k > 0) d[hauled] = walk(NEXT4, { ...never, tol: 0.1 });
+    if (k > 0) d[hauled] = untilLifted(NEXT4, FLOOR2);
     phases.push({
       name: `4. « Tire ! » as the spikes go in, ${hauler} hauls ${hauled} up the spiked face`,
       do: d,
@@ -298,49 +346,76 @@ function spikedWall(n: number): Phase[] {
   return phases;
 }
 
-/** Beat 5: the key in the well at (23, 18), under the block's rim (its corner at x 23, y 16). */
-const RIM5 = 21.9;
-/** Where F0's anchor stands for him to hang at the key's depth. */
-const ANCHOR5 = 20.9;
-/** The well's saw sweeps from the right wall (phase 0) to the left one (phase 0.5) and back: go when it has just left the left wall. */
-const SAW5_GO = { lo: 0.62, hi: 0.7 };
+/** Beat 5: the key at the bottom of the pit x 20-21 (3 deep, its floor top 19), between the block (top 16) and the pillar x 22. */
+const PIT5 = 21.2;
+/** Beat 6: plate a (x 17-18, need 2) right by the pit; bridge c (x 23-29, row 16) to floor 4 (top 16, x 30-40). */
+const PLATE6 = 17.9;
 
 /**
- * Beat 5, le trou de mémoire: the key has fallen into the stairwell's well. F0 at the rim, his
- * anchor (F1, or Ruben at 2 players) one step back; when the saw has gone back across (and no
- * bridge is over the well), F0 steps into the well: the rope holds him at the key's depth, against
- * the well's wall; then everyone walks back along the block, hauling him up over the rim before the
- * saw comes back.
+ * Beat 5, le trou de mémoire: F0, at the block's end, drops into the pit and takes the key. It is 3
+ * deep: he cannot climb out alone. His neighbour, one step back, keeps him within a rope's reach.
  */
-function memory(n: number): Phase[] {
-  const order = chain(n);
-  const anchor = order[1]!;
-  const line: Phase["do"] = { F0: walk(RIM5, { ...never, tol: 0.1 }), [anchor]: walk(ANCHOR5, { ...never, tol: 0.1 }) };
-  order.slice(2).forEach((r, m) => (line[r] = walk(ANCHOR5 - 1.0 * (m + 1), { ...never, tol: 0.15 })));
+function memory(_n: number): Phase[] {
   return [
     {
-      name: `5. F0 at the rim of the well, ${anchor} one step back`,
-      do: line,
-      until: after(0.2, cond.all(cond.near("F0", RIM5, 0.15), cond.near(anchor, ANCHOR5, 0.15))),
+      name: "5. « Trou de mémoire » : F0 drops into the pit and takes the key",
+      do: { F0: walk(PIT5, { ...never, drop: true, tol: 0.15 }), [chain(_n)[1]!]: walk(19.0, { ...never, tol: 0.15 }) },
+      until: after(0.2, (w) => w.props.keyCarrier === 0 && body(w, "F0").grounded),
       timeout: 10,
-    },
-    {
-      name: "5. « Rattrape-moi ! » once the saw has gone back, F0 steps into the well: the rope holds him at the key",
-      do: { F0: waitAt(RIM5, cond.all(sawBetween("w", SAW5_GO.lo, SAW5_GO.hi), cond.gateOpen("c")), walk(23.45, { ...never, drop: true, tol: 0.2 })) },
-      until: (w) => w.props.keyCarrier === 0,
-      timeout: 12,
-    },
-    {
-      name: "5. « Tire ! » everyone walks back along the block, hauling F0 and the key up before the saw comes back",
-      do: { F0: idle(), "*": (i) => walk(17.3 - 0.9 * (i - 1), { ...never, tol: 0.3 }) },
-      until: after(0.2, cond.allAbove(FLOOR3)),
-      timeout: 20,
     },
   ];
 }
 
-/** Beat 6: plate a (x 14-15) on the block, bridge c over the well (row 16) to floor 4 (top 16, x 30-40). */
-const PLATE6 = 14.9;
+/**
+ * Beat 6, le dernier pont: Ruben stands on plate a, right by the pit (it needs 2): the bridge over the
+ * well is there. From 3 players, the friends hop over the pit onto the pillar and the bridge, F1
+ * walking on to haul F0 up the pillar's face onto it; the last friend stays within Ruben's reach.
+ * At 2 players Ruben himself hauls F0 out, walking back off the plate. Then Ruben steps off and
+ * everyone runs over before the bridge opens (5 s): the friends over the hatch to the dead end
+ * beyond it (it holds them), Ruben last, just short of the hatch.
+ */
+function lastBridge(n: number): Phase[] {
+  const order = chain(n);
+  const fr = order.slice(0, -1);
+  const phases: Phase[] = [];
+  // The friends other than F0 step clear of the plate (left of it, F1 nearest the pit... at the pit's edge).
+  const clear: Phase["do"] = { R: walk(PLATE6, { tol: 0.1 }) };
+  fr.slice(1).forEach((r, m) => (clear[r] = m === 0 ? walk(19.35, { tol: 0.1 }) : walk(16.8 - 1.0 * (m - 1), { tol: 0.15 })));
+  phases.push({
+    name: "6. Ruben onto the plate by the pit (it needs 2): the last bridge is there",
+    do: clear,
+    until: after(0.2, cond.all(cond.near("R", PLATE6, 0.2), (w) => !cond.gateOpen("c")(w))),
+    timeout: 12,
+  });
+  if (n === 2) {
+    phases.push({
+      name: "6. « Tire ! » Ruben walks back off the plate, hauling F0 out of the pit, and they run over the bridge before it opens",
+      do: { R: seq(walk(14.6, { ...never, tol: 0.3 }), walk(HATCH_X0 - 0.45, { tol: 0.1 })), F0: when(cond.standsAbove("F0", FLOOR3), walk(deadEnd(0), { tol: 0.1 })) },
+      until: after(0.2, (w) => whole("h")(w) && pastHatch("F0")(w) && beforeHatch("R")(w)),
+      timeout: 15,
+    });
+    return phases;
+  }
+  // F1 leads over the pit and the bridge, hauling F0 up the pillar; the others follow, the last within Ruben's reach.
+  const haul: Phase["do"] = { F0: idle(), ...(n === 3 ? { R: walk(22.6, { tol: 0.2 }) } : {}) };
+  fr.slice(1).forEach((r, m) => (haul[r] = walk(m === fr.length - 2 && n > 3 ? 22.6 : 27.5 - 1.0 * m, { tol: 0.2 })));
+  phases.push({
+    name: "6. « Tire ! » F1 leads over the pit onto the bridge, hauling F0 and the key up the pillar",
+    do: haul,
+    until: after(0.2, (w) => cond.standsAbove("F0", FLOOR3)(w) && body(w, "F0").cx > 21.4),
+    timeout: 15,
+  });
+  const over: Phase["do"] = { R: walk(HATCH_X0 - 0.45, { tol: 0.1 }) };
+  fr.forEach((r, k) => (over[r] = walk(deadEnd(fr.length - 1 - k), { tol: 0.1 })));
+  phases.push({
+    name: "6. « On y va ! » Ruben steps off: everyone over the bridge before it opens, the friends over the hatch to the dead end, Ruben last",
+    do: over,
+    until: after(0.2, (w) => whole("h")(w) && fr.every((r) => pastHatch(r)(w)) && beforeHatch("R")(w)),
+    timeout: 15,
+  });
+  return phases;
+}
+
 /** Beat 7: the hatch x 34-35 in floor 4's floor; the lift under it (its top 18), up 10 to top 8; the jury room's floor top 5 (x 36-45). */
 const HATCH = 35.0;
 const HATCH_X0 = 34;
@@ -352,35 +427,6 @@ const JURY_END = 42.5;
 const LIFT_GO = { lo: 0.53, hi: 0.6 };
 /** The friends' places past the hatch: k = 0 right past it, then further right. */
 const deadEnd = (k: number) => HATCH_X1 + 0.5 + 0.95 * k;
-
-/**
- * Beat 6, le dernier pont: Ruben stands on the timer plate by the notch, the friends at the rim in
- * rope order (F0 in front); the bridge appears; Ruben steps off and everyone runs over before it
- * opens: the friends over the hatch to the dead end beyond it (it holds them), Ruben last, just
- * short of the hatch.
- */
-function lastBridge(n: number): Phase[] {
-  const order = chain(n);
-  const fr = order.slice(0, -1);
-  const line: Phase["do"] = { R: walk(PLATE6, { ...never, tol: 0.1 }) };
-  fr.forEach((r, k) => (line[r] = walk(PLATE6 + 1.0 * (fr.length - k), { ...never, tol: 0.15 })));
-  const over: Phase["do"] = { R: walk(HATCH_X0 - 0.45, { tol: 0.1 }) };
-  fr.forEach((r, k) => (over[r] = walk(deadEnd(fr.length - 1 - k), { tol: 0.1 })));
-  return [
-    {
-      name: "6. Ruben on the timer plate, the friends at the rim in rope order",
-      do: line,
-      until: after(0.2, cond.all(cond.near("R", PLATE6, 0.15), ...fr.map((r, k) => cond.near(r, PLATE6 + 1.0 * (fr.length - k), 0.25)))),
-      timeout: 12,
-    },
-    {
-      name: "6. « On y va ! » everyone over the bridge before it opens: the friends over the hatch to the dead end, Ruben last",
-      do: over,
-      until: after(0.2, (w) => whole("h")(w) && fr.every((r) => pastHatch(r)(w)) && beforeHatch("R")(w)),
-      timeout: 15,
-    },
-  ];
-}
 
 const broken = (char: string) => (w: CoopWorld) => w.props.fragiles.some((f) => f.thing.char === char && f.broken);
 const whole = (char: string) => (w: CoopWorld) => w.props.fragiles.every((f) => f.thing.char !== char || !f.broken);
