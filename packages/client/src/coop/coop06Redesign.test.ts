@@ -29,39 +29,75 @@ const plate = (w: CoopWorld, link: string) => w.props.plates.find((p) => p.thing
 const gate = (w: CoopWorld, ch: string) => w.props.gates.find((g) => g.thing.char === ch)!;
 
 describe("Le RU (coop06), redesign", () => {
-  it("the timers: badge 2.5 s (need 2), micro-ondes 3.2 / 3.9 / 4.6 / 5.4 s by team size, bell 5 s", () => {
+  it("the timers: badge 3 s (the team but one), micro-ondes 3.2 / 3.9 / 4.6 / 5.4 s, bell 6 s, trolley 5.5 / 5.5 / 8 / 9.6 s", () => {
     const timers = [2, 3, 4, 5].map((n) => {
       const w = make(n);
-      const t = (link: string) => (plate(w, link).thing.def as { timer?: number; need: unknown }).timer;
-      expect(plate(w, "self").thing.def).toMatchObject({ need: 2 });
-      return [t("self"), t("micro"), t("rideau")];
+      const t = (link: string) => (plate(w, link).thing.def as { timer?: number }).timer;
+      expect(plate(w, "self").thing.def).toMatchObject({ need: "W-1" });
+      return [t("self"), t("micro"), t("rideau"), t("chariot")];
     });
     expect(timers).toEqual([
-      [2.5, 3.2, 5],
-      [2.5, 3.9, 5],
-      [2.5, 4.6, 5],
-      [2.5, 5.4, 5],
+      [3, 3.2, 6, 5.5],
+      [3, 3.9, 6, 5.5],
+      [3, 4.6, 6, 8],
+      [3, 5.4, 6, 9.6],
     ]);
   });
 
-  it("the counter is there only while the badge's timer runs; a friend alone (weight 1) does not start it", () => {
+  it("the counter: Ruben alone (2) is not enough from 3 players; Ruben with a friend on his head is (W-1); it stays 3 s after", () => {
     const w = make(3);
-    w.placeBody(0, 7.6, 19 - H);
-    w.placeBody(1, 3, 19 - H);
-    w.placeBody(2, 2, 19 - H);
-    run(w, sec(0.5));
+    w.placeBody(2, 8.1, 19 - H);
+    w.placeBody(0, 3, 19 - H);
+    w.placeBody(1, 4, 19 - H);
+    run(w, sec(0.3));
     expect(plate(w, "self").active).toBe(false);
     expect(gate(w, "f").open).toBe(true); // inverted: open (no floor) while the link is off
-    // Ruben on it: the counter comes, and stays 2.5 s after he leaves.
-    w.placeBody(2, 8.1, 19 - H);
-    w.placeBody(0, 4, 19 - H);
+    w.placeBody(1, 8.1, 19 - 2 * H - 0.02);
     run(w, sec(0.3));
     expect(gate(w, "f").open).toBe(false);
-    w.placeBody(2, 5, 19 - H);
-    run(w, sec(2.3));
+    w.placeBody(2, 4.5, 19 - H);
+    w.placeBody(1, 5.5, 19 - H);
+    run(w, sec(2.8));
     expect(gate(w, "f").open).toBe(false);
     run(w, sec(0.4));
     expect(gate(w, "f").open).toBe(true);
+  });
+
+  it("the crawl before the dumbwaiter is 1 high (x 26-28): nobody gets past anybody in it", () => {
+    const level = parseCoopLevel(coop06, 5);
+    const solid = (x: number, y: number) => Boolean(level.collision.solid[y * level.width + x]);
+    for (let x = 26; x <= 28; x++) {
+      expect(solid(x, 17), `ceiling at ${x}`).toBe(true);
+      expect(solid(x, 18)).toBe(false);
+      expect(solid(x, 19)).toBe(true);
+    }
+  });
+
+  it("the till's floor needs weight 2 on the till: a friend alone does not hold it, the trolley does, for good", () => {
+    const w = make(2);
+    w.placeBody(1, 44.9, 19 - H);
+    w.placeBody(0, 42.5, 19 - H);
+    run(w, sec(0.3));
+    expect(gate(w, "y").open).toBe(true);
+    const cr = w.props.crates[0]!;
+    cr.x = 42.02;
+    cr.y = 18;
+    w.placeBody(0, 44.2, 19 - H);
+    run(w, sec(5));
+    expect(gate(w, "y").open).toBe(false);
+  });
+
+  it("the way back over the trolley's floor: its twin plate on the shelf (x 44, 2 up) brings it for 5.5 s", () => {
+    const w = make(2);
+    w.placeBody(0, 44.5, 17 - H);
+    w.placeBody(1, 43, 19 - H);
+    run(w, sec(0.3));
+    expect(gate(w, "e").open).toBe(false);
+    w.placeBody(0, 42.5, 19 - H);
+    run(w, sec(5.2));
+    expect(gate(w, "e").open).toBe(false);
+    run(w, sec(0.5));
+    expect(gate(w, "e").open).toBe(true);
   });
 
   it("the bots leave at least 0.5 s on every timer, at every team size", () => {
@@ -78,6 +114,11 @@ describe("Le RU (coop06), redesign", () => {
           };
           if (onGate("f")) note("self");
           if (onGate("n")) note("micro");
+          // The trolley's floor: two timer plates on the link, whichever has more time left.
+          if (onGate("e") || w.props.crates.some((c) => c.support?.kind === "collider" && c.support.id === gate(w, "e").collider.id)) {
+            const best = Math.max(0, ...w.props.plates.filter((p) => p.thing.def.kind === "plate" && p.thing.def.link === "chariot").map((p) => (p.active ? p.hold : 0)));
+            left.chariot = Math.min(left.chariot ?? 99, best);
+          }
           // The bell: until the stack is in the shutter's cells (x 63-64), tray at 71 moving left 10.
           const tray = w.props.movers.find((m) => m.thing.char === "p")!;
           if (tray.p >= 0.71) passed = true;
@@ -85,7 +126,7 @@ describe("Le RU (coop06), redesign", () => {
         },
       });
       expect(r.failure, `${n} players`).toBeUndefined();
-      for (const link of ["self", "micro", "rideau"]) expect(left[link], `${link} at ${n} players`).toBeGreaterThan(0.5);
+      for (const link of ["self", "micro", "rideau", "chariot"]) expect(left[link], `${link} at ${n} players`).toBeGreaterThan(0.5);
     }
   });
 
