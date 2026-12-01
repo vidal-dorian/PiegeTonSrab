@@ -4,19 +4,32 @@
  * prompts and, for the first time, it works. Winning it shows the campaign's end card (client,
  * `CAMPAIGN_FINALE`). Notes: docs/coop-levels/coop10c.md.
  *
- * Ruben spawns at the back of the line (`rubenSpawnsLeft`) and stays there: the team walks right
- * along floor 1 (floor top 26, then 22), bounces up at the far right, walks back left along an upper
- * corridor (top 19), climbs onto floor 2 (top 16) and walks left to the jury. Rows are y (top 0);
- * "floor top 26" means feet at y 26.
+ * Ruben spawns at the back of the line (`rubenSpawnsLeft`) and stays there. The team walks right
+ * along the top floor, drops to the middle floor and walks left, drops down a shaft to floor 1 and
+ * walks right (floor top 26, then 22), bounces up at the far right, walks back left along an upper
+ * corridor (top 19), climbs onto floor 2 (top 16) and walks left to the jury. Every turn is a drop
+ * or a climb whose front goes first, so the rope order never folds. Rows are y (top 0); "floor top
+ * 26" means feet at y 26.
  *
- * 1. Le sas (x 1-15, no death): the team spawns in the airlock; Ruben, at the back, jumps into the
- *    switch w: A to B, the wall a goes (and the staircase ahead flips in plain view).
- * 2. La question piège (x 21-26, no death): « Garde la grille fermée » keeps the grille g shut for a
- *    friend; Ruben's prompt, inverted as all semester, opens it for good (`keepOn`).
- * 3. L'escalier (x 31-50, no death; Les Partiels' staircase): everyone up onto S1 (B), Ruben under
- *    the switch s; on a countdown everyone jumps, Ruben's head hits s, S2 appears under them. The pit
- *    under the bridge is floored, 7 under the tunnel.
- * 4. Les pics (x 52-75, deadly): Ruben's « Sors les pics » (terminal r, timer 5 s) puts the first
+ * 1. La générale (top floor, x 1-43, no death): the climax's split, rehearsed safely. The corridor
+ *    (floor top 6, where the team spawns) runs under the gallery (floor top 3, a grille: the rope
+ *    passes). The friends go up the hole (x 9-10) in a train of towers, each on the head of the one
+ *    behind him, the last on Ruben, who stays below. Each floor opens the other's way: Ruben's
+ *    latched plate N (need 2) opens the gallery's gate O; every friend on the latched plate P opens
+ *    the corridor's gate Q; Ruben on his plate R holds the cover V over the far hole while the friends
+ *    cross it, then steps off and is hauled up through it. The whole team standing on E latches the
+ *    drop's cover M open.
+ * 2. La répétition (middle floor, x 1-44, no death): the jury's own condition, rehearsed. The trap L
+ *    over the shaft opens from its terminal U (`keepOn`) only on "a2&b2&!c2": something on d (need
+ *    2, beside U), something on t (far right, out of anyone's reach from U), nothing on n (where the
+ *    projector y starts). The aha: the projector (a crate, need 2) goes onto t, pushed right (it
+ *    cannot go left), and Ruben's weight holds d. A friend's prompt opens it; Ruben's, inverted,
+ *    keeps it shut.
+ * 3. L'escalier (floor 1, x 1-50, no death; Les Partiels' staircase): down the shaft into the
+ *    corridor; everyone up onto S1 (A), Ruben under the switch s; on a countdown everyone jumps,
+ *    Ruben's head hits s, S2 (B) appears under them. The pit under the bridge is floored, 7 under the
+ *    tunnel.
+ * 4. Les pics (x 52-75, deadly): Ruben's « Sors les pics » (terminal r, timer 6 s) puts the first
  *    strip k away; the second strip l is out exactly while k is away. Over k onto the island, and
  *    wait there for Claude's answer to run out: then l goes (and k comes back behind).
  * 5. Le ressort (x 89-95, deadly): the minuterie m needs 2 (Ruben, or two friends) and holds the saw
@@ -157,10 +170,14 @@ export const coop10c: CoopLevelDef = {
     e: { kind: "gate", link: "demo" },
   },
   signs: [
-    { x: 7, y: 22.6, text: "Soutenance : la démo de Ruben" },
-    // 1-2. Le sas, la question piège.
-    { x: 8, y: 23.45, text: "Le sas" },
-    { x: 23.5, y: 23.45, text: "Question piège du jury" },
+    { x: 6, y: 0.6, text: "Soutenance : la démo de Ruben" },
+    // 1. La générale.
+    { x: 22, y: 0.6, text: "La générale : en haut, en bas" },
+    { x: 13.5, y: 6.6, text: "Ruben pèse 2" },
+    { x: 36, y: 0.6, text: "Toute l'équipe ?" },
+    // 2. La répétition.
+    { x: 26, y: 7.6, text: "La répétition" },
+    { x: 8, y: 7.6, text: "Comme au jury : deux poids, et pas le troisième" },
     // 3. L'escalier.
     { x: 34, y: 21.2, text: "L'escalier" },
     { x: 34, y: 22.05, text: "Ensemble ?" },
