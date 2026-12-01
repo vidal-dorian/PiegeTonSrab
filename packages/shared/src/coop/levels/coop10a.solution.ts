@@ -507,6 +507,28 @@ export const shortcuts: Record<string, CoopSolution> = {
       { name: "ATTEMPT: Ruben hops at the room's wall, the friends stand still", do: { R: hopTowards(-1) }, until: cond.standsAbove("R", JURY_TOP), timeout: 6 },
     ];
   },
+  /**
+   * Traps (2026-12-01). Beat 3, impatient: F0 walks onto the footbridge and the next one (F1, Ruben
+   * at 2 players) steps up to the near end and hops after him instead of waiting (a short hop, held
+   * 0.1 s). The rebar under the ceiling over the near cell takes him; the attempt wants both over the
+   * footbridge with it whole (two on it at once would break it anyway, as « Un à la fois ! » says).
+   * (A hop from further back, under the open stairwell, enters the corridor under the rebar's points.)
+   */
+  "the next one hops onto the footbridge behind the first": (n) => {
+    const next = ropeOrder(n)[1]!;
+    return [
+      ...hall(n),
+      ...stairwell(n),
+      lineUp(n),
+      { name: "F0 walks onto the footbridge's middle", do: { F0: walk(30.5, { ...never, tol: 0.15 }) }, until: cond.near("F0", 30.5, 0.2), timeout: 4 },
+      {
+        name: `ATTEMPT: ${next} hops after him from the near end`,
+        do: { F0: walk(FAR, { ...never, tol: 0.15 }), [next]: seq(walk(NEAR, { ...never, tol: 0.1 }), jumpTo(30.8, { holdFor: 0.1 })) },
+        until: (w) => whole("f")(w) && offFar("F0")(w) && body(w, next).x + body(w, next).width <= BRIDGE_X1 && body(w, next).grounded,
+        timeout: 4,
+      },
+    ];
+  },
 };
 
 // --- Recoveries: a mistake and the way back, played to the end. -------------------------------

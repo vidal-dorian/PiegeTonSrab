@@ -41,6 +41,8 @@ In a game, Escape pressed twice within 2 s quits (once only shows a reminder). A
 the tab or loses the connection for more than 30 s comes back by joining the room again: the address keeps the code
 (`?salon=ABCD`), and the session gives them their seat, score and objects back if they use the same browser
 (localStorage `pts.playerKey`) or, from another device, the same pseudo as a disconnected player.
+The co-op mode does the same: a player who reloads takes their seat (and Ruben's role) back at once, and the
+level paused for them resumes.
 In the tutorial: Enter or "Étape suivante" skips a step, Escape or "Passer le tuto" goes back to the menu.
 Free practice has an editor (E, then 1-6 to pick an object, T to turn a cannon, click) to place objects by hand.
 

@@ -9,8 +9,9 @@
  *   refused, so the grille Ruben opened never shuts again between two friends tied by the rope.
  * - The level: the bots win at 2-5 players (2 players within 90 s), Ruben's trap question is
  *   inverted and his demo is not; the countdown of the staircase (Les Partiels' geometry) forgives
- *   the others jumping 0.3 s before or 0.25 s after Ruben; nothing in the level kills; no wall
- *   shuts behind the airlock's switch; the trap question's grille stays open once Ruben opened it.
+ *   the others jumping 0.3 s before or 0.25 s after Ruben; only the three traps (2026-12-01) kill,
+ *   none before the staircase's switch; no wall shuts behind the airlock's switch; the trap
+ *   question's grille stays open once Ruben opened it.
  * - The shortcuts the bots can only set up from 3 players fail there.
  * - The tallest towers a team can stand in state B (the countdown and the staircase's switch skipped)
  *   do not reach the tunnel: placed by hand, their top tries every jump.
@@ -197,14 +198,22 @@ describe("Soutenance 3/3 · La démo: the level", () => {
     }
   }, 30_000);
 
-  it("spawns Ruben at the back of the line (left); nothing in it kills (no spikes, saws, pits of death)", () => {
+  it("spawns Ruben at the back of the line (left); only the three traps kill, all past the staircase's switch (no saw, no pit of death)", () => {
     for (const n of [2, 3, 4, 5]) {
       const level = parseCoopLevel(coop10c, n);
       expect(level.spawns[n - 1]!.x).toBe(2);
       expect(level.spawns[0]!.x).toBe(2 + n - 1);
       expect(level.voids.size).toBe(0);
-      expect(level.objects.length).toBe(0);
-      expect(level.things.some((t) => t.def.kind === "spikes")).toBe(false);
+      // Traps (2026-12-01): the tunnel's floor spike under its notch, the jury room's doorstep spike,
+      // and the roof spikes over the bridge. The airlock, the corridor and the staircase up to the
+      // switch (x < 39) kill nothing: the first beats stay safe.
+      expect(level.objects.map((o) => [o.kind, o.x, o.y])).toEqual([
+        ["spikes", 50, 11],
+        ["spikes", 63, 11],
+      ]);
+      const spikes = level.things.filter((t) => t.def.kind === "spikes");
+      expect(spikes.map((t) => [t.x, t.y, t.w, t.h, t.def.kind === "spikes" ? t.def.dir : ""])).toEqual([[40, 10, 4, 1, "down"]]);
+      expect(Math.min(...level.objects.map((o) => o.x), ...spikes.map((t) => t.x))).toBeGreaterThanOrEqual(39);
     }
   });
 

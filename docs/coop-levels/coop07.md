@@ -25,9 +25,9 @@ last. The key's shelf and the exit's footbridge belong to opposite groups, over 
 ################################   1
 ##.........uKv........o..###.###   2
 ##D.........w..r......o.h.##.###   3
-##D........qqq........o...m..###   4
-##eeeeeeeeeeee#########ttt#33..#   5
-##............#########b.f.....#   6
+##D.....x..qqq........o...m..###   4
+##eeeeeeeeeeee#########ttt#33.y#   5
+##............#########b.f....y#   6
 ##~~~~~~~~~~~~#########.....22.#   7
 ##########################g....#   8
 #......z..s...a.............111#   9
@@ -61,6 +61,8 @@ last. The key's shelf and the exit's footbridge belong to opposite groups, over 
 | `e` | shelf A, the footbridge | x 2-13, top 5 | group A |
 | `D` | door | x 2, rows 3-4, on the footbridge | |
 | `~` | deadly pit | x 2-13, row 7 (2 under the footbridge) | |
+| `y` | spikes, the back wall (trap) | x 30, rows 5-6: on the wall right of L2, under the cap; points at x 30.55-31, y 5-7 | dir left |
+| `x` | spikes, on the footbridge (trap) | x 8, row 4: on the footbridge, deadly strip y 4.55-5 | dir up |
 
 ## Beats and the exact solution (bots)
 
@@ -124,7 +126,9 @@ with a foot on the mat: the whole team has stood on it, the turnstile opens for 
   (25 s probed from every hitting spot, 2-5 players). F0 hits (B), the climber steers right over
   L1, F0 steps into the mouth to let him down, and the round starts again (recovery "the alcove
   walks off its floor"). A haul instead jams him under the mouth's sill.
-- Jumping too far (past L2) lands on L2's right part or hangs over the dip: no death.
+- Jumping too far (past L2) lands on L2's right part (the rope to the room usually holds the runner
+  there); a runner who keeps holding right half a second after landing reaches the spiked back wall
+  and dies (trap, 2026-12-01, see "Traps"). Before the traps this was harmless.
 
 ### 4. La réserve (x 2-15, the deadly moments)
 
@@ -142,10 +146,13 @@ is the deadly one: nobody hits again once someone is on the footbridge.
 
 | Players | Total | Beat 1 | Beat 2 | Beat 3 | Beat 4 |
 |---|---|---|---|---|---|
-| 2 | 12.9 s | 1.5 s | 5.0 s | 2.2 s | 4.3 s |
-| 3 | 16.2 s | 1.4 s | 6.5 s | 4.0 s | 4.2 s |
-| 4 | 19.0 s | 1.3 s | 7.4 s | 5.9 s | 4.3 s |
-| 5 | 22.2 s | 1.2 s | 8.4 s | 8.2 s | 4.3 s |
+| 2 | 13.5 s | 1.5 s | 5.0 s | 2.2 s | 4.9 s |
+| 3 | 17.2 s | 1.4 s | 6.5 s | 4.0 s | 5.3 s |
+| 4 | 20.5 s | 1.3 s | 7.4 s | 5.9 s | 5.8 s |
+| 5 | 24.2 s | 1.2 s | 8.4 s | 8.2 s | 6.4 s |
+
+(Since the traps of 2026-12-01; before them 12.9 / 16.2 / 19.0 / 22.2 s. Beat 4 grew by the jumps
+over the footbridge's spike, one at a time.)
 
 The bots know every countdown. Players who know the level should take 45-60 s: the airlock's
 call, two countdowns for the climb, one per friend for the swap, and the last hit.
@@ -198,7 +205,7 @@ Each shortcut in `coop07.solution.ts` plays the solution up to the beat it tries
 
 | Shortcut | What the bots try | Why it fails |
 |---|---|---|
-| a tower on L1 to the top shelf | Ruben the base on L1 (B), a 2-tower at 2 players, 3 high from 3, the top jumps for L3 (straight, then steering left) | L3 and the cap form one ceiling over all of L1: best feet 5.9, L3's top is 5 |
+| a tower on L1 to the top shelf | Ruben the base on L1 (B) at x 29.9 (as far right as the spiked back wall allows; before the traps at 30.4), a 2-tower at 2 players, 3 high from 3, the top jumps for L3 (straight, then steering left) | L3 and the cap form one ceiling over all of L1: best feet 5.9, L3's top is 5 |
 | a jump from L2 into the reading room | after the first hit (A), F0 jumps from L2 for the room's mouth: short hops, full jumps, from both ends | the mouth `m` is A, shut while L2 is there; nothing to stand on in its column (best feet 4.98) |
 | a tower on L2 into the reading room | after the first hit the alcove's front one (Ruben at 2) runs out onto L2 as a base, F0 climbs on him and jumps for the mouth | the same: the mouth is shut in A |
 | a haul from L2 into the reading room | beat 3 by hauling: the front one waits on L2 (A), F0 walks off | the mouth is shut in A: he jams under it |
@@ -207,6 +214,8 @@ Each shortcut in `coop07.solution.ts` plays the solution up to the beat it tries
 | a haul from L1, then two hits whenever | the same from L1 (B): a hit (A) frees the climber from under L3, a second (B) would put L3 under him | the same: he hangs at feet 6.90 |
 | the key through the bars | in A, F0 jumps for the key from the footbridge, under it and from both sides | the bars (A) stop the head |
 | the door from the key's shelf in one leap | in B, F0 with the key leaps from the key's shelf for the door, pressing ↓ in the air | 8 cells: he falls into the deadly pit |
+| the runner overshoots L2 into the spiked wall (trap) | after the room's first hit (A), the alcove's front one (Ruben at 2 players) runs out onto L2 at full speed and keeps holding right | dies on the back wall's spikes (at x 30.3, feet 7). Without the spikes the same run stands on L2's end and the level is won (control probe) |
+| the footbridge walked without jumping its spike (trap) | after the last hit, F0 walks along the footbridge to the door without jumping | dies on the spike (at x 9.3). Without it the level is won (control probe) |
 
 Closed during the design (kept as probes): the reading room's switch first hung right of where
 it is now (x 25), where a hitter could stand half in the mouth: the mouth then stayed open behind
@@ -235,18 +244,58 @@ the hitter along the rope, and the stretch only holds climbers back).
 
 ## Deadly moments
 
-Two, both in beat 4 and both readable before they happen:
+Four since the traps of 2026-12-01 (two before), all readable before they happen; the two new ones
+are described in "Traps (2026-12-01)":
 
 1. Standing on the footbridge (A) when somebody hits (B): it vanishes over the pit
    (« Pas sur la passerelle ! »). The natural order never puts anyone there before the key.
 2. Falling off the key's shelf (B, 3 wide) into the pit, or leaping from it for the door.
+3. (Trap) The stack's spiked back wall (x 30, rows 5-6): overshooting L2 in the swap (holding right
+   past its end), or jumping from L1 pressed against the wall, in the climb or the swap.
+4. (Trap) The footbridge's spike (x 8), on the way to the door.
 
-Beats 1-3 cannot kill: the airlock is a corridor, and every fall in the climb or the swap lands on
-a lower shelf, on the rim or in the dip one under it (the stack has no pit under it). The room's
+Beat 1 cannot kill (the airlock is a corridor). In beats 2 and 3 only the back wall does: every
+fall in the climb or the swap still lands on a lower shelf, on the rim or in the dip one under it
+(the stack has no pit under it), and L1's floor under the spikes is safe to stand on. The room's
 hitter never leaves the room through its own hit: the mouth is shut behind every A hit. In B (the
 mouth open) an idle room member can still slide out onto L3 when his neighbour hangs below the
 alcove (wave B skeptic, random play at 4 players: x 24.49 to 27.40 over about 20 s); harmless, and
 he walks back in.
+
+## Traps (2026-12-01)
+
+Dorian asked for harder levels from 5 on. Two traps, one in the middle (the stack, beats 2-3) and one
+late (the réserve, beat 4); the airlock and the first moments stay safe.
+
+| Trap | Where | What it punishes | Why it is fair |
+|---|---|---|---|
+| The back wall bristles (`y`, spikes pointing left) | x 30, rows 5-6: the wall right of L2, under the cap; the points fill x 30.55-31, y 5-7 | Overshooting L2: a runner out of the alcove who keeps holding right after landing (about half a second at 2 and 5 players, two at 3: the rope to the room holds him back first), and a jump from L1 pressed against the wall (it can never reach L2 anyway) | Visible from the rim and the alcove, at face height (sign « Mur du fond : ça pique ! » on the block over the corridor). It sits a cell above L1: standing on L1, even against the wall, is safe, as is the full-speed jump from the rim's end onto L1 (its apex, body top 7.1, stays under the points' 7). The bots' spots keep 0.55 or more: F0 hops from L1 at 29.4 (0.85 clear), the runner lands at 28.1-29.6 when he lets go within 0.2 s of landing (probe: full-speed jumps from x 26.6 to 27.4 at 2, 3 and 5 players, all alive) |
+| A spike on the footbridge (`x`, spikes up) | x 8, row 4: on the footbridge's cell (8, 5), its strip y 4.55-5 | Walking to the door without jumping, after the last hit, over the deadly pit | One cell, jumped from anywhere between x 9.3 and 10.6 (left of the cage's bar u, so the jump never bonks) in a 3-high space (the head bonks at y 2: rise 2.1, plenty). It is in the footbridge's middle, 3 cells from the key's shelf and 5 from the door: the carrier lands on the footbridge clear of it, and the door's queue (x 2-6) is left of it. In B (no footbridge) it hangs over the pit, a reminder that the footbridge comes back |
+
+Deadly moments: 4 (2 before). Bot times: 13.5 / 17.2 / 20.5 / 24.2 s at 2 / 3 / 4 / 5 players
+(12.9 / 16.2 / 19.0 / 22.2 before); the 2-player run stays far under 90 s.
+
+The solution: beat 4 lines the team up right of the spike (F0 in front, x 9.7, the others 0.9
+apart), then each one in chain order jumps it (take-off 9.7, landing 7.3) and the ones across step
+left from x 6.4, so the landing is free and no neighbour is more than 3.3 away (nobody is dragged
+onto it). The tower shortcut on L1 now builds at x 29.9 (at 30.4 its second body touched the
+spikes while climbing); it still fails by the cap alone (best feet 5.9).
+
+New shortcuts, both failing by death at 2-5 players, and both winning without the traps (control
+probes, 0 deaths): "the runner overshoots L2 into the spiked wall" (R at 2 players, F1 from 3, dies
+at x 30.3, feet 7) and "the footbridge walked without jumping its spike" (F0 dies at x 9.3).
+
+Checks: all 9 earlier shortcuts still fail in their ATTEMPT phase and the 4 recoveries finish
+(times under "Probes"); `coop07Bu.test.ts` passes unchanged (hit windows, the room's hitter, the
+turnstile control, falls into the dip). Idle sweep: the solution cut at every phase boundary and
+0.3 s into every phase, then 30 s idle: 330 runs, 0 deaths; the same over the 4 recoveries: 1540
+runs, 0 deaths. Not done: a browser look at the two new spikes (no dev server port given), random
+play.
+
+Trade-offs: the back wall makes the climb's own L1 deadly only for a jump against the wall, which
+players do when they slam into it and press jump on « saute ! »; the sign and the teeth at face
+height should be enough, but it is the trap most likely to feel cheap the first time. The
+footbridge spike is plain: it adds a jump per player to the calm ending, nothing more.
 
 ## Ruben's active moment
 
@@ -332,7 +381,10 @@ Notes for designers of switch levels:
   room's hit too early at 3-5 players: the climber hangs left of L1 with the room's hitter dragged
   onto L3's left cell (B, the mouth open); that hitter dithers by 0.0012 cell per step (sub-pixel)
   for as long as nobody moves. The recovery swings him onto L1.
-- Recoveries finish at 2-5 players: "the first hit too early" 20.3 / 17.9 / 20.7 / 23.9 s, "the
+- Recoveries finish at 2-5 players (since the traps of 2026-12-01: "the first hit too early" 20.9 /
+  18.9 / 22.2 / 25.9 s, "the room's hit too early" 15.1 / 18.9 / 22.2 / 25.9 s, "the alcove walks off
+  its floor" 22.1 / 25.7 / 29.4 / 33.1 s, "Ruben misses L1" 19.4 / 23.1 / 26.4 / 30.1 s; before
+  them): "the first hit too early" 20.3 / 17.9 / 20.7 / 23.9 s, "the
   room's hit too early" 14.5 / 17.9 / 20.7 / 23.9 s, "the alcove walks off its floor" 21.5 / 24.6 /
   27.9 / 31.1 s, "Ruben misses L1" 18.8 / 22.0 / 24.9 / 28.1 s.
 - Browser (`?coopLocal=2&level=coop07`, `?coopLocal=5&level=coop07`, and `&spawn=16` for the

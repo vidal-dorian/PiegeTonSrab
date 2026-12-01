@@ -37,6 +37,13 @@
  *    costs a retry, not a restart. Raised, pad A is 0.25 under the mouth's floor:
  *    Ruben hauls his neighbour out of the mouth and up the shaft, the two of them the next one, F0
  *    last, and everyone goes through the door at the desk's far end.
+ *
+ * Traps (2026-12-01), both in the desk room, the level's last part (beats 1-2 kill nothing):
+ * spikes on the pillar's top (x 23, row 7, the 1-wide ledge right of Ruben's shaft), where a Ruben
+ * who steers → instead of ← at the top of his flight lands (his feet clear it by 0.1); and the
+ * jury's lamp, a block hung from the ceiling over the step on the way to the door (x 8-14, rows
+ * 1-4) with spikes under it over x 10-14 (strip 5-5.45): the step is climbed with a hop, a full
+ * jump meets them.
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -46,13 +53,13 @@ export const coop10b: CoopLevelDef = {
   quote: "Euh… c'est une bonne question.",
   rows: [
     "###########################", // 0
-    "########................###", // 1
-    "########................###", // 2
-    "########................###", // 3
-    "########................###", // 4
-    "########................###", // 5
+    "###############.........###", // 1
+    "###############.........###", // 2
+    "###############.........###", // 3
+    "###############.........###", // 4
+    "########..vvvvv.........###", // 5
     "########................###", // 6
-    "########.D..............###", // 7
+    "########.D.............^###", // 7
     "########.D.##.......K..#c##", // 8
     "###########..#########.#h##", // 9
     "#.......p....#########.#.##", // 10
@@ -89,6 +96,11 @@ export const coop10b: CoopLevelDef = {
     //    switch re-armed, so a miss is a retry. Its home is a closed niche (nobody falls into its shaft).
     c: { kind: "crate", need: 6, weight: 10, rack: { link: "question", after: 1.5, say: "Le jury repose sa question : on réessaie !" } },
     w: { kind: "seesaw", travel: 0.2, sink: 0.45 },
+    // Traps (2026-12-01). The jury's lamp: a block hung from the desk room's ceiling (x 8-14, rows
+    // 1-4) with spikes under it over x 10-14 (strip 5-5.45), above the step on the way to the door.
+    // A full jump from the desk (head 5.1) or any jump over 1.75 from the step meets them; the hop
+    // that climbs the 1-high step (1.1-2.75 from the desk) and walking under them are safe.
+    v: { kind: "spikes", dir: "down" },
   },
   signs: [
     // 1. On the wall over the start room, and under its floor (clear of the name labels).
@@ -103,8 +115,12 @@ export const coop10b: CoopLevelDef = {
     // Under pan r's pit: the way out when it dropped with more than Ruben in it.
     { x: 14.5, y: 18.6, text: "Tombés avec Ruben ?\nGrimpez sur sa tête !" },
     // 3. In the jury's room; by the mouth (under the crawl); under the seesaw.
-    { x: 13.5, y: 5.6, text: "Question 3 : ça vole haut ?" },
+    { x: 18.5, y: 3.6, text: "Question 3 : ça vole haut ?" },
     { x: 16.5, y: 6.6, text: "Raté ? Le jury repose la question." },
+    // Traps (2026-12-01): on the jury's lamp (the block over the step), and over the pillar's top.
+    { x: 11.5, y: 2.6, text: "Lampe du jury :" },
+    { x: 11.5, y: 3.45, text: "pas de grand saut !" },
+    { x: 21.5, y: 5.6, text: "À droite ? Ça pique !" },
     { x: 22.3, y: 14.9, text: "Au bout : saute dans le bloc\nquand Ruben dit « Vas-y ! »\npuis ne bouge plus" },
     { x: 22.3, y: 17.2, text: "Ruben : pas de saut, tiens ←" },
   ],

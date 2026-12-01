@@ -12,7 +12,8 @@
  *    rope: the barbell is the weight, Ruben the anchor.
  * 3. Le pote qui vole fait monter Ruben (x 12-26): F0 stands on plate p, the step g appears in the
  *    shaft; the others climb tunnel mouth, step, mezzanine, Ruben last; the key goes to the front
- *    of the queue and everyone goes through the door.
+ *    of the queue and everyone goes through the door, hopping on the way over the fakir mat (x 16)
+ *    under the spiked pull-up bar (x 15-17, row 5): a jump, but not a full one (traps, 2026-12-01).
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -25,11 +26,11 @@ export const coop05: CoopLevelDef = {
     "#........###................#####",
     "#........###................#####",
     "#........###................#####",
-    "#........###................#####",
-    "#........###.............c..#####",
+    "#........###...###..........#####",
+    "#........###...xxx.......c..#####",
     "#........###.............s..#####",
     "#........###..D.............#####",
-    "#........###..D.......#.K..*#####",
+    "#........###..D.^.....#.K..*#####",
     "#........##############p#...#####",
     "#........################...#####",
     "#........###############k.g.#####",
@@ -60,6 +61,9 @@ export const coop05: CoopLevelDef = {
     // 3. Le pote qui vole fait monter Ruben: while the flyer stands on p, the step g holds the team.
     p: { kind: "plate", need: 1, link: "marche" },
     g: { kind: "gate", link: "marche", inverted: true },
+    // Traps (2026-12-01), on the way to the door: the fakir mat "^" (x 16) under the spiked pull-up
+    // bar x (x 15-17, row 5, under a beam): the mat must be jumped, but low (a full jump meets the bar).
+    x: { kind: "spikes", dir: "down" },
   },
   cells: {
     W: { "2-3": "w", "4-5": "v" },
@@ -67,7 +71,8 @@ export const coop05: CoopLevelDef = {
   signs: [
     { x: 8.5, y: 5.5, text: "La poulie" },
     { x: 4.5, y: 8.5, text: "Ruben pèse 2" },
-    { x: 18, y: 4, text: "Mezzanine" },
+    { x: 21.5, y: 4, text: "Mezzanine" },
+    { x: 14.8, y: 6.3, text: "Tapis de fakir : petit saut !" },
     // A climber who waits behind the block, not on it, stops the next one (critic re-check, 3-5 players).
     { x: 20, y: 7, text: "Attends sur le banc ↓" },
     { x: 19.5, y: 12.5, text: "Au bout : saute dans le bloc" },

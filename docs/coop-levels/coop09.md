@@ -29,15 +29,15 @@ so that a team that knows the level and replays it in 60 s (the rules' upper bou
 #####################............###..b..###############################################   7
 #####################............###..a..###############################################   8
 #####################............###.K...###############################################   9
-#####################............###uu.........s..................................D.####  10
+#####################............###uu.........s.....................xx...........D.####  10
 #####################............#####............................................D.####  11
 #####################............................24567777777#########hhh################  12
-#.............g.....................t..........38...........#########...################  13
+#.............g.....................t..........38....9......#########...################  13
 #.............g................#######l........111111.......#########...################  14
-#.............g.............##########..y...................############################  15
-#.............g.............##########vvv############.......############################  16
+#.............g.............##########..y......#^^^^^^^^^^^^############################  15
+#.............g.............##########vvv###############################################  16
 #.............g........c....############################################################  17
-#.S...........g........c....############################################################  18
+#.S...........g........c...^############################################################  18
 ##########pp#####qqqq###################################################################  19
 ########################################################################################  20
 ```
@@ -60,9 +60,13 @@ so that a team that knows the level and replays it in 60 s (the rules' upper bou
 | `1` | S1, shelf A | x 47-52, top 14 | |
 | `3`, `8` | S2h, shelves B | (47, 13), (48, 13): one lower, over Ruben's spot | spareHeads |
 | `2`, `4`, `5`, `6`, `7` | S2, shelves B | x 49, 50, 51, 52 one each, then x 53-59, top 12 | spareHeads |
-| — | the pit under S2 | x 53-59, floor top 17 (5 under the tunnel) | |
+| `9` | S1's guard rail, shelf A (traps, 2026-12-01) | (53, 13): S1's right end, a body high | a thing, so the rope passes through it |
+| `^` | the spike bed under the staircase (traps) | x 48-59, row 15 (deadly from 15.55): 1.55 under S1's top, 3.55 under S2's | the pit under S2 filled up to 16 (it was floor top 17, 5 under the tunnel) |
+| — | the block under S1's left end (traps) | (47, 15) | plugs the 1-high crawl under S1 from the approach |
+| `^` | spikes at the ledge's foot (traps) | (27, 18), the PC tower's end spot | the pushed PC tower covers them |
 | — | the tunnel | x 60-83, floor top 12, 2 high (rows 10-11) | |
 | `h` | fragile bridge | x 69-71, row 12 | breaks under 2 |
+| `x` | spikes on the tunnel's ceiling (traps) | x 69-70, row 10 (pointing down, deadly from 10 to 10.45) | over the bridge's first two cells |
 | — | the pit under it | x 69-71, floor top 15 (3 deep) | |
 | `D` | door | x 82, rows 10-11: 10 cells past the bridge's pit | |
 | deadline | the wall | x0 0, delay 3 s | speed 1.1 cells/s at every size |
@@ -84,7 +88,7 @@ F0 stops at gate g, the one behind him steps on plate p (3 cells short of it, so
 runs through alone), F0 goes through onto plate q and holds it, the others come through, the one on
 p last. 4 s.
 
-### 2. Le marchepied (x 21-31, no death)
+### 2. Le marchepied (x 21-31; since 2026-12-01 spikes at the ledge's foot)
 
 The PC tower `c` needs 2 pushers: the line pushes it in a row against the ledge (4 high): two
 friends, or F0 with Ruben pushing behind him at 2 players (« Ruben pousse comme deux »). Then each one
@@ -155,7 +159,7 @@ the lid. 3.7-4.6 s.
   at most 10.4 s lost at bot pace, the wall's least margin 2.1 s at x1.25 (2 players). The terminals
   do nothing alone: no early drop by one player.
 
-### 4. L'escalier A/B (x 41-60, no death)
+### 4. L'escalier A/B (x 41-60; since 2026-12-01 over a spike bed: the countdown is deadly)
 
 Down to the staircase floor (16). One by one onto S1 (A, 2 up) from its left end, the ones up
 shuffling right; Ruben, last, stands at its left end under the switch s. « 3, 2, 1, saute ! »:
@@ -167,14 +171,13 @@ beat 5 below).
 - Window: the others may jump from 0.35 s before Ruben (0.45 s at 2 players) to 0.25 s after him
   (`sweep.mts`; `coop09Partiels.test.ts` pins -0.3 / 0 / +0.25 passing, -0.5 / +0.35 failing).
 - S2 is one shelf per landing column (and S2h two), each waiting for the head under it: a late jumper
-  drops alone onto the floor (16) and the others land. Recovery "a late jumper at the countdown":
-  Ruben, on S2h right under s, jumps again (B to A): S2 goes, the ones on it drop back onto S1, and
-  the whole countdown starts again from the floor. A team that missed entirely (everyone late) stands
-  on the floor in B: a 2-tower reaches S2h (3 up) and its top jumps into s (A), then the countdown
-  again. Someone over the pit under S2 when S2 goes lands on its floor (17) and is hauled up the
-  tunnel's wall (5).
+  drops alone and the others land. Until 2026-12-01 he dropped onto the floor (16), a recovery (Ruben
+  jumped again on S2h, everyone back down, the countdown again); now the floor under S1 and S2 is a
+  spike bed and he dies there (shortcut "a late jumper at the countdown", see "Traps"). Someone over
+  S2's pit when S2 goes (Ruben jumping again under s) dies there too, instead of landing on a floor
+  at 17 and being hauled up the tunnel's wall.
 
-### 5. Le pont fragile (x 60-83, no death)
+### 5. Le pont fragile (x 60-83; since 2026-12-01 spikes on the ceiling over the bridge)
 
 The tunnel is 2 high: nobody jumps the bridge's 3 cells (a bonked jump covers about 2). The friends
 cross the fragile bridge h one at a time (two friends weigh 2: it gives), F0 first, each one waiting at
@@ -192,8 +195,10 @@ the door (the bridge and the haul alone: 4.0-5.8 s).
   F0 drops in after him and climbs out the same way, feet 11.1).
 - Two friends on the bridge together: it gives, they land in the pit (no death); a 2-tower climbs its
   3 (the top's feet 11.1), or the one(s) across haul them up.
-- Ruben jumping the bridge falls short into the pit, and drags the friend standing at its far end
-  in with him (shortcut "Ruben leaps the fragile bridge"); both are hauled.
+- Ruben jumping the bridge: since 2026-12-01 his head meets the spikes on the tunnel's ceiling over
+  its first two cells and he dies (shortcut "Ruben leaps the fragile bridge"); before, he fell short
+  into the pit and dragged the friend at its far end in with him. Any jump from the queue's end onto
+  the bridge dies the same way; walking under the spikes is safe (a head 0.75 under their points).
 
 ### Bot times (checker, deadline on)
 
@@ -256,7 +261,7 @@ also as a death of the victim's own or one caused by someone, so it never gives 
 | The ledge after the PC tower | 4 over the corridor | the PC tower (2) then a hop (2) | a 2-tower tops at 3.9 (shortcut, 2 players); a 3-tower reaches it from 3 (accepted) |
 | The key's ledge | top 10, 6 over the cap | the catapult's swing | over the well, before the key, the highest thing to stand on is the cap (16; the dropped barbell, top 15.6, is back on its rack 1.5 s later): a 3-tower tops at feet 11.2 (shortcuts at 2-3); a tower on a pad weighs it down (16.6); from the corridor nobody jumps that high (2 high); Ruben running off the corridor's end gives a full throw, but at 2 players the anchor is then in the well (F0 tops at 11.07, shortcut) |
 | S2 / S2h | 4 / 3 over the floor | the countdown | S1 to the tunnel is 8 cells (shortcut); the roof caps a 2-tower on S1 (shortcut) |
-| The tunnel from the S2 pit | 5 | a haul | a 3-tower tops at 4.8 |
+| The spike bed under S1 / S2 (since 2026-12-01) | 1.55 / 3.55 under their tops | nobody: whoever falls in dies | the rope never holds a faller over it (shelves do not wrap it, the guard rail is a shelf) |
 | The fragile bridge | 3 cells in a 2-high tunnel | one friend at a time | a bonked jump covers about 2 (shortcut) |
 | The bridge's pit | 3 deep | a haul, or a friend from Ruben's head (11.1) | a friend alone tops at 12.0 |
 
@@ -287,13 +292,15 @@ Each shortcut in `coop09.solution.ts` plays the solution up to the beat it tries
 | Shortcut | What the bots try | Why it fails |
 |---|---|---|
 | the relay without plate q | everyone but Ruben through and on, nobody on q; Ruben leaves p and runs | the gate shuts 0.15 s after p is free; 3 cells take 0.43 s |
-| a 2-tower at the ledge instead of the PC tower (2 players) | over the PC tower, F0 on Ruben's head at the ledge's foot | the top rises to 3.9, the ledge is 4 |
+| a 2-tower at the ledge instead of the PC tower (2 players) | over the PC tower, F0 on Ruben's head near the ledge's foot (short of its spikes) | the top rises to 3.9, the ledge is 4; since 2026-12-01 he falls back onto the spikes and dies |
 | a tower in the well for the key (2-3 players) | a 2-tower / 3-tower on the far pad, Ruben the base, the top jumps for the ledge | Ruben sinks the pad (16.6): feet 11.8 at best (a tower on the cap, 11.2) |
 | the barbell dropped on purpose, then a tower on it (2-3 players) | F0 presses his terminal from the cap with nobody on the pad, his neighbour the corridor's; Ruben goes for the dropped barbell, the friends climb from the cap, the top jumps for the ledge | the barbell is back on its rack 1.5 s after the drop, before Ruben is on it: the tower stands on the near pad, which Ruben sinks (16.6): feet 12.7 (2-tower), 11.8 (3-tower); the ledge is at 10 |
 | Ruben jumps onto the seesaw instead of the barbell (2 players) | Ruben runs off the corridor's end and jumps in the coyote time onto the raised near pad | it throws (8), but F0's rope is held from the well: feet 11.07 |
-| a jump from S1 straight to the tunnel | F0 runs along S1 and leaps | 8 cells, 2 up: he lands in the pit under S2 |
-| a 2-tower on S1 to the tunnel | F1 on F0's head at S1's end leaps (F0 alone at 2 players) | the roof over S1 caps the jump; the pit |
-| Ruben leaps the fragile bridge | Ruben runs and jumps over it | the tunnel is 2 high: he bonks and drops into the pit |
+| a jump from S1 straight to the tunnel | F0 runs along S1 and leaps | 8 cells, 2 up: he falls into the spike bed under S2 and dies (3-5 players; at 2 Ruben's rope holds him back on S1); before 2026-12-01 he landed in a floored pit |
+| a 2-tower on S1 to the tunnel | F1 on F0's head at S1's end leaps (F0 alone at 2 players) | the roof over S1 caps the jump; the spike bed (dies at 4-5 players; at 2-3 the rope from behind holds the jumper back at S1's end) |
+| Ruben leaps the fragile bridge | Ruben runs and jumps over it | his head meets the spikes on the tunnel's ceiling over the bridge: he dies (before 2026-12-01 he bonked and dropped into the pit) |
+| over the PC tower to the ledge's foot (traps, 2026-12-01) | F0 hops over the PC tower to x 27.4 instead of pushing it | the spikes at the ledge's foot: he dies |
+| a late jumper at the countdown (traps; a recovery before) | the countdown with F0 0.6 s late | S1 goes from under him: he dies in the spike bed |
 | Ruben shoves the line over the fragile bridge (2026-11-30, the shove) | from the queue before the bridge, Ruben walks on into the friends instead of waiting, shoving them over it | 2-3 players: the bridge gives under two (F0 and Ruben, or F0 and F1) and they drop into the pit; 4-5: Ruben (2) cannot shove three friends, the line does not move |
 
 ### Accepted
@@ -302,7 +309,8 @@ Each shortcut in `coop09.solution.ts` plays the solution up to the beat it tries
   shuts on a body): q is not needed. Same speed as the relay, and it needs the whole line to move
   together; at 2 players the line is too short (it spans 1.7 of the 2 cells from p to the gate).
 - **A 3-tower at the ledge (3+ players).** Ruben's head, a friend, a friend: the top reaches the ledge
-  (4.8 over 4; computed, not built by the bots). Only he is up; the others still need the PC tower or a 4-cell haul each (1.6 s, Ruben
+  (4.8 over 4; computed, not built by the bots). Since 2026-12-01 the base cannot stand at the
+  ledge's foot (spikes): it stands a cell back or on the PC tower once pushed (not re-measured). Only he is up; the others still need the PC tower or a 4-cell haul each (1.6 s, Ruben
   3.3 s). Slower than pushing the PC tower (2.2 s) and hopping.
 - **A 4-tower on the cap (4-5 players)** tops at 10.3, a 3-tower anywhere in the well at 11.2 or
   lower: short of the ledge (10).
@@ -322,7 +330,8 @@ Each shortcut in `coop09.solution.ts` plays the solution up to the beat it tries
   terminals).
 - **A doorstop at the relay.** A body standing in gate g holds it open. Same relay.
 - **A hit, then 2-towers.** Ruben can hit s alone from S1; the others then reach S2h (3 up) with
-  2-towers. Slower than the countdown; it is also how a team that missed entirely gets back.
+  2-towers from the approach (the base at x 46: the block (47, 15) and the spike bed leave no room
+  under S2h). Slower than the countdown. (A team that missed entirely is dead since 2026-12-01.)
 
 Closed by the second skeptic's wave (probes in `waveD/coop09/fix/probes/` in the session's
 scratchpad; the skeptics' own in `sk/`, `f2/`, `mine/` there, pointed at this tree): **the single-use
@@ -378,14 +387,88 @@ ones; it is one thing now, and a catch pit under it let Ruben's drop yank the fr
 |---|---|---|---|
 | the barbell dropped from the cap | F0 steps back onto the cap and presses his terminal from there, with his neighbour: the barbell drops onto an empty pad | the barbell back on its rack (1.5 s), F0 hops back into the slot, « Ensemble ! » again | 26.7 / 29.3 / 32.0 / 34.3 s (a restart before: 36.6 / 40.5 / 44.7 / 47.8 s) |
 | the anchor runs on under the barbell | the anchor presses first and keeps → 0.2 s, F0 presses 0.25 s later: the barbell lands on the anchor's head | the barbell back on its rack (1.5 s), the anchor steps back to the terminal, « Ensemble ! » again | 25.9 / 28.6 / 31.3 / 33.6 s |
-| a late jumper at the countdown | F0 jumps 0.6 s after the others | he drops to the floor; Ruben jumps again on S2h (A); everyone back down and the countdown again | 28.0 / 31.6 / 35.8 / 38.9 s |
 | Ruben on the fragile bridge behind the last friend | the last friend and Ruben walk onto it together: both drop into the pit | Ruben to the pit's middle, the friend climbs onto his head and jumps out on the far side, the friends haul Ruben | 25.1 / 27.7 / 30.5 / 32.7 s |
+
+## Traps (2026-12-01)
+
+Dorian asked for traps from level 5 on, to make progressing harder. Les Partiels had no deadly
+moment of its own (only the wall); it now has three, none in beat 1 and none on the bots' route, so
+the bot times and the wall's margins are unchanged. Probes in the session's scratchpad (`all.mts`
+plays the solution, every shortcut and recovery at 2-5 players; `idle.mts`, `count.mts`,
+`rand.mts`, `rehit.mts`, `pitjump.mts`, `wall.mts`).
+
+| # | Trap | Where | What it punishes | Why it is fair |
+|---|---|---|---|---|
+| 1 | floor spikes `^` | (27, 18): the ledge's foot, the PC tower's end spot | hopping over the PC tower to the ledge's foot instead of pushing it home; a tower left a cell short (the hop from it to the ledge falls into the 1-cell gap); a tower at the ledge's foot without the PC tower | in view from the spawn side the whole time until the PC tower covers them; the push itself never comes near them (the pushers stand left of the PC tower) and the pushed PC tower sits on them (crates pass into a `^` cell); signs « La tour de PC : poussez-la au mur » and « (au pied du mur, ça pique) » |
+| 2 | the spike bed `^` under the staircase | x 48-59, row 15 (the pit under S2 filled up to 16): 1.55 under S1's top, 3.55 under S2's | the countdown: whoever S1 leaves behind (a jumper more than 0.35 s early, 0.45 s at 2 players, or 0.25 s late) falls 2 onto it; a jump from S1 for the tunnel; a re-hit of the switch (Ruben jumping again on S2h) while friends are over S2 | the window is the one the countdown always had (re-measured below, unchanged); the rope never holds a faller above the bed (shelves do not wrap it, the bed is 1.55 under S1); two guards keep the natural queues off it: the block (47, 15) plugs the 1-high crawl under S1's left end, so a climber waiting at 46.4 cannot be shoved under S1, and S1's guard rail `9` (an A shelf cell at (53, 13), a body high) stops its line being shoved off its right end; sign « En retard ? En brochette. » under it |
+| 3 | ceiling spikes (`spikes` down) `x` | x 69-70, row 10: the tunnel's ceiling over the fragile bridge's first two cells | any jump onto or over the bridge (« vite », the 2-high tunnel: a jump puts the head within 0.35 of the ceiling at once) | walking under them is safe (a head 0.75 under the points); the queue's front spot (68.4) is clear by 0.3 (a hop there is safe: the spikes kill a hop only with the centre past 68.7, i.e. a body already 0.1 over the bridge); x 71 is left bare so that the jump out of the bridge's pit from Ruben's head (the recovery) never meets them; sign « Plafond à pics : on ne saute pas » |
+
+Choices and rejected tries:
+
+- **S1's guard rail is a shelf, not terrain.** A terrain cell at (53, 13) was a pulley: the rope
+  wrapped its corner and held F0, who had jumped over it for the tunnel, hanging 0.9 above the bed
+  (shortcut "a jump from S1 straight to the tunnel" at 3-5 players: alive at feet 14.6-15.0, an
+  in-between catch the rules forbid). As an A shelf cell the rope passes through it and the jumper
+  dies. In B (after the hit) the cell is gone and S2 is above it.
+- **The pit under S2 is part of the bed.** With spikes only under S1, a body in that pit (shoved off
+  S1's right end, or a jump for the tunnel) had no way out but a haul up the tunnel's wall in A,
+  which needs the team in the tunnel (in B), then Ruben back under the switch: a soft-lock. Filled to
+  16 and spiked, it kills instead. The rope cannot make it a catch: the probes of a re-hit with F0
+  already in the tunnel (4-5 players, F0 at 58.5-63, `rehit.mts`) kill whoever is over S2, every
+  time; nobody is left hanging above the bed.
+- **Not a single `^` in the tunnel's floor**: a bonked jump in a 2-high tunnel clears about 1.5
+  cells with the feet 0.35 up, too precise for a 1-cell trap.
+- **The countdown is now the level's hard moment.** A miss used to cost a second countdown (4-8 s);
+  it now costs a restart, the wall included. It is what « make the timed moment matter » asks, and
+  the window is the one La BU taught, but it is the trap most likely to feel harsh at 5 players
+  (four friends within 0.6 s of Ruben).
+
+Deadly moments: 3 (before: 0), plus the wall. Only #2 is on the route; #1 and #3 bite a careless
+detour (a hop over the PC tower, a jump at the bridge).
+
+Bot times (checker, wall on), before and after: 23.8 / 26.4 / 29.2 / 31.4 s at 2 / 3 / 4 / 5
+players, unchanged (no phase touches a trap). The wall's least margin after 6 s, unchanged: bots
+18.7 / 17.7 / 16.7 / 15.9 s, x1.25 14.8 / 15.1 / 14.4 / 13.4 s, a 60 s replay 2.1 / 1.9 / 1.8 /
+2.0 s; the speed stays 1.1 cells/s. The margin for humans did not shrink on the route; what changed is
+the cost of a mistake at the countdown or at the bridge (a restart, the wall restarting with it).
+
+New shortcuts (all fail by death in their ATTEMPT, at 2-5 players):
+
+- "over the PC tower to the ledge's foot": F0 hops over the PC tower to x 27.4; dies at (26.7-26.8,
+  18.6).
+- "a late jumper at the countdown" (the recovery of that name until now): the countdown with F0 0.6 s
+  late; dies at his S1 spot (48.5 / 49.5 / 50.5 / 51.5, 15.2-15.3).
+
+Existing shortcuts that now fail by death: "Ruben leaps the fragile bridge" (at (68.9-69.0, 10.7),
+2-5 players), "a jump from S1 straight to the tunnel" (3-5; at 2 Ruben's rope holds F0 back at S1's
+end), "a 2-tower on S1 to the tunnel" (4-5), and the small-team "a 2-tower at the ledge instead of
+the PC tower" (2-3: the base now stands short of the spikes, x 25.1, the top falls back onto them).
+The others fail as before. Removed recovery: "a late jumper at the countdown" (it is a death now).
+The other three recoveries finish at 2-5 players with the same times.
+
+Probes:
+
+- Countdown window (`count.mts`, the others jumping d s after Ruben): passes from -0.35 s (-0.45 s
+  at 2 players) to +0.25 s, every other offset tried (-0.6, -0.5, -0.45, -0.4, +0.3, +0.35, +0.4) a
+  death; the same window as before, `coop09Partiels.test.ts` still pins it.
+- Idle tails (`idle.mts`, the solution cut at every phase start and 0.3 / 1.0 s into it, then 30 s
+  idle, wall off): 0 deaths in 282 tails; the recovery "Ruben on the fragile bridge behind the last
+  friend" the same way: 0 in 306.
+- The jump out of the bridge's pit from Ruben's head (`pitjump.mts`, Ruben at 69.5 to 71.2 in the
+  pit, 2 / 3 / 5 players): out every time, never meeting the ceiling spikes.
+- Random keys for 12 s then 20 s idle (`rand.mts`, 30 seeds per size): from the PC tower's push, 3-7
+  of 30 die on the spikes at the ledge's foot (bodies hopping over the PC tower); from the walk
+  through the well to the staircase, 0; from the walk along S2, 0-1 (a random re-hit of the switch,
+  F1 in the bed at 55). No death in an idle tail.
 
 ## Deadly moments
 
-None in the level itself: every pit has a floor and no thing kills. The threat is the wall, and it
-keeps the first beats safe at any sane pace (a replay in 60 s keeps about 2 s). An idle team is caught
-by the wall by design (Ruben first, then the restart).
+Before 2026-12-01: none in the level itself (every pit had a floor, no thing killed); the threat was
+the wall. Since the traps: three, plus the wall (see "Traps (2026-12-01)"): the spikes at the ledge's
+foot (beat 2, only off the route), the countdown over the spike bed (beat 4, the one that bites on
+the route: a late or early jumper), the spikes on the tunnel's ceiling over the bridge (beat 5, any
+jump there). Beat 1 stays safe. An idle team is caught by the wall by design (Ruben first, then the
+restart); no trap kills an idle team (probes in "Traps").
 
 ## Ruben's active moment
 

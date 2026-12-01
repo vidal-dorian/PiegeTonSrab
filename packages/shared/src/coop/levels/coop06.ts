@@ -7,7 +7,8 @@
  *    (centres). The team hops across in a chain, two on a lamp at most, each one waiting for the
  *    one behind (« Attends-moi ! »). The pit has a floor 7 under its lips and stairs back up to the
  *    start floor: a miss leaves you hanging, or the whole team on the pit floor, never dead.
- * 2. La plonge (x 24-30): a corridor 3 high ends on the dumbwaiter's well, 3 deep and 1 wide, its
+ * 2. La plonge (x 24-30): a corridor 3 high (spikes under its lintel at x 24: walk in, do not jump
+ *    in) ends on the dumbwaiter's well, 3 deep and 1 wide, its
  *    lift h at the bottom, under a shaft up to the upper floor, 6 above the corridor. The lift goes
  *    up only with Ruben on it by himself (`alone`: on it, not half over the corridor's floor; nobody
  *    else on it or inside him, nobody on his head, nobody over the well on its lip or in the air),
@@ -23,8 +24,10 @@
  * 3. Le plateau (x 30-59): the meal tray p, 1 wide, waits in a notch one below the upper floor at
  *    the fryer's lip. It leaves only with the whole team's weight on it (need W): Ruben first,
  *    the friends on each other's heads (a tower of five at 5 players, its top mounted from the
- *    floor). It crosses the fryer (oil "~" one below the tray: falling off, or hanging, kills),
- *    waits at the far notch while they get off (top first), and Ruben, with the key, opens the door.
+ *    floor). It crosses the fryer (oil "~" one below the tray: falling off, or hanging, kills)
+ *    under the hood (spikes about two cells over the top of the stack: jumping off the moving stack
+ *    kills), waits at the far notch while they get off (top first; at 4-5 players the hood goes on
+ *    over it, so the ones above the rim walk off), and Ruben, with the key, opens the door.
  */
 import type { CoopLevelDef } from "../levelFormat";
 
@@ -36,15 +39,15 @@ export const coop06: CoopLevelDef = {
     "##############################################################",
     "##############################################################",
     "##############################################################",
-    "##############################..............................##",
-    "##############################..............................##",
-    "##############################..............................##",
+    "##############################.............JJJJJJJJYY.......##",
+    "##############################.............HHHHHHHH.........##",
+    "##############################.............jjjjjjjj.........##",
     "##############################........................D.....##",
     "##############################K.......................D.....##",
     "##############################l##########...........##########",
     "#.......................######.##########p..........##########",
     "#.......................######.##########~~~~~~~~~~~##########",
-    "#..............................###############################",
+    "#.......................z......###############################",
     "#..............................###############################",
     "#.S............................###############################",
     "########g..aa.bb.cc.g#########.###############################",
@@ -70,13 +73,31 @@ export const coop06: CoopLevelDef = {
     l: { kind: "mover", link: "grille" }, // still (nothing sets "grille"): a one-way floor over the shaft
     // 3. The meal tray: goes with the whole team on it, waits while they get off, back once empty.
     p: { kind: "mover", need: "W", dx: 10, waits: true },
+    // Traps (2026-12-01). La hotte: spikes under the hood over the ride (x 43-50), about two cells
+    // over the top of the stack (rows 3-4 solid and spikes in row 5 at 2-3 players, spikes under the
+    // ceiling in row 3 at 4-5): riding still is safe, a jump off the top of the moving stack is not.
+    x: { kind: "spikes", dir: "down" },
+    y: { kind: "spikes", dir: "down" },
+    // La plonge's lintel (x 24, row 11, under the corridor's ceiling at its mouth): spikes that only a
+    // jump reaches (a body standing there has its head 1.65 under them): walk into the plonge.
+    z: { kind: "spikes", dir: "down" },
+  },
+  cells: {
+    J: { "2-3": "#", "4-5": "y" },
+    H: { "2-3": "#", "4-5": "." },
+    j: { "2-3": "x", "4-5": "." },
+    // At 4-5 players the hood goes on over the far notch (x 51-52), where the stack gets off: walking
+    // off the top passes under it, jumping off does not. At 2-3 it stops at x 50: the friend on Ruben's
+    // head hops up onto the rim (0.1 higher) and Ruben steps up from the notch, both with a jump.
+    Y: { "2-3": ".", "4-5": "y" },
   },
   signs: [
     { x: 14.5, y: 11, text: "Les lampes chauffantes" },
     { x: 26.4, y: 12.45, text: "La plonge" },
     { x: 34.5, y: 6.4, text: "Monte-plats : un seul à la fois" },
-    { x: 48, y: 4.3, text: "Tout le monde dessus, il part !" },
-    { x: 48, y: 5.6, text: "Ruben en bas !" },
+    { x: 36, y: 4.3, text: "Tout le monde dessus, il part !" },
+    { x: 38.5, y: 5.4, text: "Ruben en bas !" },
+    { x: 46.5, y: 6.4, text: "La hotte : pas de saut !" },
     { x: 46.5, y: 9.45, text: "La friteuse" },
   ],
 };

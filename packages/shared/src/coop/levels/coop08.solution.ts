@@ -5,9 +5,11 @@
  * the front of the line (on the right) and stays there: he tries the demo's second terminal, types
  * the platform's prompt, climbs first and stands on the heavy plate; his rope neighbour (the last
  * friend) opens the demo's grilles, climbs onto his head and types the high terminal. The others
- * follow in chain order. Map, beats and numbers: docs/coop-levels/coop08.md.
+ * follow in chain order. At the end Ruben carries his neighbour to the cage's pit and jumps it first
+ * (taking the key), and the others jump it one at a time in rope order (traps, 2026-12-01). Map,
+ * beats and numbers: docs/coop-levels/coop08.md.
  */
-import { cond, enter, friends, jumpTo, mount, roleIndex, seq, use, wait, walk, type BotCtx, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
+import { cond, enter, friends, jumpTo, mount, roleIndex, seq, use, wait, walk, when, type BotCtx, type CoopSolution, type Goal, type Phase, type Role } from "../bots";
 import { COOP_DT } from "../coopTuning";
 import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_RIGHT } from "../inputBits";
 import type { CoopWorld } from "../world";
@@ -56,12 +58,18 @@ const P_MID = 24.4;
 const P_RIGHT = 25.5;
 /** The ledge (top 7) from x 26: where the first ones up stand. */
 const LEDGE = 27.3;
-/** Beat 3: the heavy plate q (x 32-37, need W) under the terminals v (row 6) and u (row 5, both x 36-37); the cage's grille c (x 40), the key (x 41), the exit grille e (x 42), the door (x 44). */
+/** Beat 3: the heavy plate q (x 32-37, need W) under the terminals v (row 6) and u (row 5, both x 36-37); the cage's grille c (x 38), its pit (x 39-40), the key (x 41), the exit grille e (x 42), the door (x 44). */
 const ON_Q = 36.5;
 const ON_Q2 = 37.45;
 /** The plate's cells left of the terminals (x 32-35), where the friends who do not type stand. */
 const PLATE_LEFT = [35.5, 34.5, 33.5, 32.5];
 const KEY_X = 41.5;
+/**
+ * Traps (2026-12-01): the deadly pit x 39-40 in the cage, between its grille and the key. Its brink:
+ * the one jumping it takes off from the grille's cell (x 38, open once the pair is made; centre
+ * 38.45, 0.15 clear of the pit's edge), never from Ruben's head (the ceiling spikes over it).
+ */
+const BRINK = 38.45;
 
 // --- Phases ----------------------------------------------------------------------------------
 
@@ -180,13 +188,59 @@ function double(n: number): Phase[] {
   return phases;
 }
 
-/** Beat 3, the end: Ruben's neighbour walks off his head through the open cage onto the key, and everyone goes through the door. */
+/** Past the pit (the key's cell, x 41): where each one lands; the ones across move up towards the door, 0.9 apart. */
+const LAND = 41.45;
+/** Behind the one at the brink: the next one waits here (within the rope's reach of the landing). */
+const BEHIND = 37.5;
+
+/**
+ * Beat 3, the end, over the pit (traps, 2026-12-01). Ruben walks to the pit's brink carrying the
+ * friend on his head, who steps down behind him (a jump from Ruben's head would meet the ceiling
+ * spikes); the others close up. Then they jump the pit one at a time in rope order, Ruben first:
+ * whoever jumps has one rope neighbour across already and the other right behind him at the brink,
+ * so no link is ever stretched over the pit. Ruben lands on the key; the ones across move up
+ * towards the door, and the first one there opens it and goes in once three are across. All the
+ * phases are named « 3. everyone through the door… »: with a grille shut, that is where the team
+ * stalls (coop08Prompt.test.ts, control of the W-2 plate).
+ */
 function exit(n: number): Phase[] {
-  const nb = line(n)[1]!;
-  return [
-    { name: `3. ${nb} walks off Ruben's head into the cage, onto the key`, do: { [nb]: walk(KEY_X, { ...never, tol: 0.15 }) }, until: cond.keyTaken, timeout: 6 },
-    { name: "3. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 },
+  const order = line(n);
+  const nb = order[1]!;
+  const behindAt = (k: number) => BEHIND - 0.95 * k;
+  const close: Phase["do"] = {
+    R: walk(BRINK, { ...never, tol: 0.08 }),
+    [nb]: when(cond.near("R", BRINK, 0.15), walk(BEHIND, { ...never, tol: 0.1 })),
+  };
+  order.slice(2).forEach((r, k) => (close[r] = walk(behindAt(k + 1), { ...never, tol: 0.15 })));
+  const phases: Phase[] = [
+    {
+      name: `3. everyone through the door, over the pit: Ruben to its brink, ${nb} steps down off his head behind him, the others close up`,
+      do: close,
+      until: cond.all(cond.near("R", BRINK, 0.12), cond.near(nb, BEHIND, 0.15), ...order.slice(2).map((r, k) => cond.near(r, behindAt(k + 1), 0.25))),
+      timeout: 8,
+    },
   ];
+  order.forEach((r, k) => {
+    const d: Phase["do"] = { [r]: seq(walk(BRINK, { ...never, tol: 0.08 }), jumpTo(LAND), walk(LAND, { ...never, tol: 0.1 })) };
+    const across = order.slice(0, k);
+    across.forEach((q, j) => {
+      const x = LAND + 0.9 * (k - j);
+      d[q] = x > 43.4 ? enter() : walk(x, { ...never, tol: 0.12 });
+    });
+    order.slice(k + 1).forEach((q, i) => (d[q] = walk(behindAt(i), { ...never, tol: 0.12 })));
+    phases.push({
+      name: `3. everyone through the door, over the pit: ${r} jumps it`,
+      do: d,
+      until: cond.all(
+        cond.near(r, LAND, 0.15),
+        ...across.map((q, j) => (LAND + 0.9 * (k - j) > 43.4 ? cond.inside(q) : cond.near(q, LAND + 0.9 * (k - j), 0.2))),
+        ...order.slice(k + 1).map((q, i) => cond.near(q, behindAt(i), 0.2)),
+      ),
+      timeout: 6,
+    });
+  });
+  phases.push({ name: "3. everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 });
+  return phases;
 }
 
 export const solution: CoopSolution = (n) => [...demo(n), ...retournement(n), ...climb(n), ...double(n), ...exit(n)];
@@ -207,6 +261,19 @@ function hopUse(at = 0.08): Goal {
       let bits = c.t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : c.t < 50 ? BIT_JUMP : 0;
       if (c.t === press) bits |= BIT_DOWN | BIT_DOWN_PRESS;
       return bits;
+    },
+    done: (c) => air > 2 && c.w.bodies[c.i]!.grounded,
+  };
+}
+
+/** Jump straight up now (a full jump, no steering); done once landed again. */
+function hopUp(): Goal {
+  let air = 0;
+  return {
+    label: "hop",
+    step(c) {
+      if (!c.w.bodies[c.i]!.grounded) air++;
+      return c.t === 0 ? BIT_JUMP | BIT_JUMP_PRESS : c.t < 50 ? BIT_JUMP : 0;
     },
     done: (c) => air > 2 && c.w.bodies[c.i]!.grounded,
   };
@@ -335,59 +402,122 @@ export const shortcuts: Record<string, CoopSolution> = {
   },
 
   /**
-   * Beat 3, after the right pair: Ruben's neighbour has gone through the cage onto the key (x 41.5,
-   * past `c`), the next friend waits between the plate and the cage (x 38.5, as far as the rope lets
-   * him stay behind), the others are on the plate with Ruben (on its right half, under the
-   * terminals). Ruben types both terminals: his inverted pair would shut the cage behind his
-   * neighbour, and only a friend's prompt at the high terminal reopens it (with the plate at W-2,
-   * Ruben alone powers it at 2-3 players and the neighbour is shut in the cage for good:
-   * `coop08Prompt.test.ts`). The plate needs the whole team: nothing shuts.
+   * Beat 3, after the right pair: Ruben's neighbour has gone through the cage and over its pit onto
+   * the key (x 41.5), Ruben stands on the plate's right end (x 37.45, still under the terminals: the
+   * closest the plate comes to the key, within the rope's reach of it). His neighbour's other rope
+   * neighbour rides on Ruben's head while he jumps, then steps down into the grille's cell: at 3
+   * players (he is the chain's free end) he jumps the pit too and stands on his friend's head; from 4
+   * he waits in the grille's cell (the next one is tied to him). The others stay on the plate. Ruben
+   * types both terminals: his inverted pair would shut the cage behind his friends, and only a
+   * friend's prompt at the high terminal reopens it (with the plate at W-2, Ruben alone powers it at
+   * 2-3 players and they are shut in the cage for good: `coop08Prompt.test.ts`). The plate needs the
+   * whole team: nothing shuts.
    */
   "Ruben shuts the cage behind his friend": (n) => {
     const order = line(n);
     const nb = order[1]!;
-    const rest = order.slice(2);
-    const pose: Phase["do"] = { R: walk(ON_Q2, { ...never, tol: 0.1 }), [nb]: walk(KEY_X, { ...never, tol: 0.1 }) };
-    const spots = [38.5, ...PLATE_LEFT.map((x) => x + 1)];
-    // The next friend hops over Ruben to wait in front of the cage.
-    rest.forEach((r, k) => (pose[r] = walk(spots[k]!, k === 0 ? { tol: 0.15 } : { ...never, tol: 0.15 })));
-    return [
+    const next = order[2];
+    const stay: Phase["do"] = {};
+    order.slice(3).forEach((r, k) => (stay[r] = walk(PLATE_LEFT[k + 1]!, { ...never, tol: 0.15 })));
+    const phases: Phase[] = [
       ...demo(n),
       ...retournement(n),
       ...climb(n),
       ...double(n),
-      exit(n)[0]!,
-      {
-        name: `${nb} with the key between the grilles, Ruben under the terminals`,
-        do: pose,
-        until: cond.all(cond.near("R", ON_Q2, 0.15), cond.near(nb, KEY_X, 0.15), ...rest.map((r, k) => cond.near(r, spots[k]!, 0.2))),
-        timeout: 6,
-      },
-      { name: "ATTEMPT: Ruben types the low terminal, jumps and types the high one: the cage shuts", do: { R: seq(use(), wait(0.1), hopUse()) }, until: gateShut("c"), timeout: 3 },
-      exit(n)[1]!,
+      { name: `${nb} steps down off Ruben's head to the pit's brink`, do: { ...stay, [nb]: walk(BRINK, { ...never, tol: 0.1 }) }, until: cond.near(nb, BRINK, 0.15), timeout: 6 },
+      { name: "Ruben to the plate's right end", do: { ...stay, R: walk(ON_Q2, { ...never, tol: 0.08 }) }, until: cond.near("R", ON_Q2, 0.12), timeout: 4 },
     ];
+    if (next) phases.push({ name: `${next} climbs onto Ruben's head`, do: { ...stay, [next]: mount("R") }, until: cond.on(next, "R"), timeout: 8 });
+    phases.push({ name: `${nb} jumps the pit onto the key, between the grilles`, do: { ...stay, [nb]: seq(jumpTo(KEY_X), walk(KEY_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.keyTaken, cond.near(nb, KEY_X, 0.15)), timeout: 6 });
+    if (next) {
+      phases.push({ name: `${next} steps down off Ruben's head into the grille's cell`, do: { ...stay, [next]: walk(BRINK, { ...never, tol: 0.1 }) }, until: cond.near(next, BRINK, 0.15), timeout: 6 });
+      if (n === 3) phases.push({ name: `${next} jumps the pit onto ${nb}'s head`, do: { [next]: jumpTo(KEY_X) }, until: cond.on(next, nb), timeout: 4 });
+    }
+    phases.push(
+      { name: "ATTEMPT: Ruben types the low terminal, jumps and types the high one: the cage shuts", do: { R: seq(use(), wait(0.1), hopUse()) }, until: gateShut("c"), timeout: 3 },
+      ...exit(n),
+    );
+    return phases;
   },
 
   /**
-   * Beat 3, after the right pair: Ruben has gone through the cage onto the key; the friends left on
-   * the plate type both terminals themselves (their direct « Verrouille la sortie » would shut the
-   * exit in front of him, and only Ruben's prompt reopens it: had he gone on past it, he could never
-   * come back to type it). Without Ruben the plate has no power: nothing shuts.
+   * Beat 3, after the right pair: Ruben has gone through the cage and over its pit onto the key; the
+   * friends left on the plate type both terminals themselves (their direct « Verrouille la sortie »
+   * would shut the exit in front of him, and only Ruben's prompt reopens it: had he gone on past it,
+   * he could never come back to type it). Without Ruben the plate has no power: nothing shuts.
    */
   "the friends shut the exit in front of Ruben": (n) => {
     const order = line(n);
     const nb = order[1]!;
     const rest = order.slice(2);
-    const d: Phase["do"] = { R: walk(KEY_X, { ...never, tol: 0.1 }), [nb]: walk(ON_Q2, { ...never, tol: 0.15 }) };
+    const d: Phase["do"] = { [nb]: walk(ON_Q2, { ...never, tol: 0.15 }) };
     rest.forEach((r, k) => (d[r] = walk(PLATE_LEFT[k]!, { ...never, tol: 0.15 })));
     return [
       ...demo(n),
       ...retournement(n),
       ...climb(n),
       ...double(n),
-      { name: `Ruben through the cage onto the key, ${nb} off his head onto the plate, the others on it`, do: d, until: cond.all(cond.keyTaken, cond.near(nb, ON_Q2, 0.25), (w) => body(w, nb).grounded, ...rest.map((r, k) => cond.near(r, PLATE_LEFT[k]!, 0.25))), timeout: 8 },
+      { name: `${nb} steps down off Ruben's head onto the plate's right half`, do: { ...d, R: walk(ON_Q, { ...never, tol: 0.1 }) }, until: cond.all(cond.near(nb, ON_Q2, 0.2), (w) => body(w, nb).grounded, cond.near("R", ON_Q, 0.15)), timeout: 6 },
+      { name: "Ruben through the cage, over its pit onto the key, the others on the plate", do: { ...d, R: seq(walk(BRINK, { ...never, tol: 0.1 }), jumpTo(KEY_X), walk(KEY_X, { ...never, tol: 0.1 })) }, until: cond.all(cond.keyTaken, cond.near("R", KEY_X, 0.15), cond.near(nb, ON_Q2, 0.25), (w) => body(w, nb).grounded, ...rest.map((r, k) => cond.near(r, PLATE_LEFT[k]!, 0.25))), timeout: 8 },
       { name: `ATTEMPT: ${nb} types the low terminal, jumps and types the high one: the exit shuts`, do: { [nb]: seq(use(), wait(0.1), hopUse()), R: walk(KEY_X, { ...never, tol: 0.1 }) }, until: gateShut("e"), timeout: 3 },
-      exit(n)[1]!,
+      ...exit(n),
+    ];
+  },
+
+  /**
+   * Trap (2026-12-01): after the right pair the friend on Ruben's head walks straight off it into
+   * the open cage for the key, as the level played before the traps: the cage's pit is in the way.
+   * Must fail by death, not by a timeout.
+   */
+  "the friend walks off Ruben's head into the cage's pit": (n) => {
+    const nb = line(n)[1]!;
+    return [
+      ...demo(n),
+      ...retournement(n),
+      ...climb(n),
+      ...double(n),
+      { name: `ATTEMPT: ${nb} walks off Ruben's head through the open cage for the key`, do: { [nb]: walk(KEY_X, { ...never, tol: 0.15 }) }, until: cond.keyTaken, timeout: 4 },
+      { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won, timeout: 30 },
+    ];
+  },
+
+  /**
+   * Trap (2026-12-01): after the right pair the friend on Ruben's head jumps straight up for joy
+   * (« Entrée ! »): from a head the jump peaks into the ceiling spikes over the stack. Must fail by
+   * death.
+   */
+  "the friend on Ruben's head jumps for joy": (n) => {
+    const nb = line(n)[1]!;
+    let flew = false;
+    const backOnHead = (w: CoopWorld) => {
+      if (!body(w, nb).grounded) flew = true;
+      return flew && cond.on(nb, "R")(w);
+    };
+    return [
+      ...demo(n),
+      ...retournement(n),
+      ...climb(n),
+      ...double(n),
+      { name: `ATTEMPT: ${nb} jumps straight up from Ruben's head`, do: { [nb]: hopUp() }, until: backOnHead, timeout: 3 },
+      ...exit(n),
+    ];
+  },
+
+  /**
+   * Trap (2026-12-01): after the right pair the friend on Ruben's head leaps from it over the pit
+   * for the key (a full jump, steering right). At 2 players the jump peaks into the ceiling spikes
+   * over the pit; from 3 the rope to the next friend, still on the plate, holds him back and he
+   * drops into the pit. Must fail by death.
+   */
+  "the friend leaps from Ruben's head over the pit": (n) => {
+    const nb = line(n)[1]!;
+    return [
+      ...demo(n),
+      ...retournement(n),
+      ...climb(n),
+      ...double(n),
+      { name: `ATTEMPT: ${nb} leaps from Ruben's head over the pit for the key`, do: { [nb]: jumpTo(KEY_X) }, until: cond.keyTaken, timeout: 4 },
+      ...exit(n).slice(1),
     ];
   },
 };

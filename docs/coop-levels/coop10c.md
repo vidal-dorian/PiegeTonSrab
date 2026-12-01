@@ -19,8 +19,10 @@ prompts and, for the first time, it works: his prompt is not inverted there, and
 end card, « Semestre validé ! », with the recap of the campaign as this team played it.
 
 Only known patterns: La BU's airlock (without its back wall, see "Deviations"), Les Partiels'
-staircase on one countdown, Le Prompt's inverted prompts and its power plate. No deadly hazard at all: every pit is floored, no
-spikes, no saw, no deadline (the finale's third part is a celebration and a demo, not a test).
+staircase on one countdown, Le Prompt's inverted prompts and its power plate. Every pit is floored and there is no saw and no
+deadline; since 2026-12-01 three traps make the second half sharper (roof spikes over the bridge, a
+floor spike in the tunnel, one on the jury room's doorstep: see "Traps (2026-12-01)"). The airlock,
+the corridor and the staircase up to the countdown still kill nothing.
 
 ## Map
 
@@ -30,10 +32,10 @@ spikes, no saw, no deadline (the finale's third part is a celebration and a demo
           11111111112222222222333333333344444444445555555555666666666677777777
 012345678901234567890123456789012345678901234567890123456789012345678901234567890
 ###############################################################...........eK..##   7
-###############################################################...........e...##   8
-###############################################################...........e...##   9
-###########################......s........................g...............e..D##  10
-###########################..........................qq...g.....jj........e..D##  11
+################################################.....#######..............e...##   8
+################################################.....#######..............e...##   9
+###########################......s......vvvv..............g...............e..D##  10
+###########################.......................^..qq...g....^jj........e..D##  11
 ###########################........4567bbbbbbbb######################pppp#######  12
 ###########################......23............#################################  13
 #.........w....a.................111111........#################################  14
@@ -54,8 +56,10 @@ spikes, no saw, no deadline (the finale's third part is a celebration and a demo
 | `2`, `3` | S2h, shelves A | (33, 13), (34, 13): one lower, under s | spareHeads |
 | `4`-`7` | S2, shelves A | x 35, 36, 37, 38 one each, top 12 | spareHeads |
 | `b` | the bridge, shelf A | x 39-46, top 12 | spareHeads |
+| `v` | roof spikes (trap) | x 40-43, row 10, under the roof over the bridge's first half | `spikes`, dir down: strip 10-10.45 |
 | — | the pit under the bridge | x 39-46, floor top 19 (3 under the staircase's floor, 7 under the tunnel) | floored |
-| — | the tunnel | x 47-62, floor top 12, 2 high (rows 10-11) | |
+| — | the tunnel | x 47-62, floor top 12, 2 high (rows 10-11); 4 high under its two notches, x 48-52 and x 60-62 (rows 8-9 open) | |
+| `^` | floor spikes (traps) | (50, 11) under the tunnel's first notch; (63, 11) the jury room's doorstep, by the second | not solid, kill in the bottom 0.45 of the cell |
 | `q` / `g` | terminal / grille | q x 53-54, g x 58 (rows 10-11) | « Garde la grille fermée », link `question`, set off, `keepOn`; reply « J'ai ouvert la grille en grand. C'était bien la question ? » |
 | — | the jury room | x 63-77, rows 7-11 (5 high), floor top 12 | |
 | `j` | the jury's terminal | x 64-65, row 11 | « Lance la démo », link `demo`, set on, power `projo`, `rubenOnly`; reply « Bravo Ruben, ça, c'est un bon prompt. » |
@@ -77,7 +81,7 @@ F0 walks up to a, Ruben stays at the back under the switch w and jumps: A to B, 
 behind them (La BU's B wall z is left out, see "Deviations"). The hit flips the staircase ahead in
 plain view (S1 appears, S2, S2h and the bridge go): the level now plays from B. 1.2-1.7 s.
 
-### 2. L'escalier (x 27-45, no death)
+### 2. L'escalier (x 27-45; since 2026-12-01 the roof spikes over the bridge)
 
 Les Partiels' staircase, 14 cells to the left. Along the corridor to the approach (floor top 16). One
 by one onto S1 (B, 2 up) from its left end, the ones up shuffling right; Ruben, last, stands at its
@@ -100,7 +104,7 @@ along S2 and over the bridge into the tunnel, away from the switch. 5.2-7.1 s wi
   others, Ruben last (`coop10cDemo.test.ts`, 2 players). From S2h the step up onto S2 is at x 35, clear of the
   switch's column (33): a hop against that step does not hit it; only a hop from x 34.4 or less does.
 
-### 3. La démo (x 47-77, no death)
+### 3. La démo (x 47-77; since 2026-12-01 two floor spikes to jump: the tunnel's, the doorstep's)
 
 The trap question (sign « Question piège du jury »): the grille g shuts the tunnel; its terminal q
 « Garde la grille fermée » stands 3-5 cells before it, where the back of the line stands from 3
@@ -128,10 +132,13 @@ grille. The key's carrier opens the door; everyone in. 7.5-7.8 s from the bridge
 
 | Players | Total | 1 sas | 2 corridor + escalier | 3 tunnel, question, jury, door |
 |---|---|---|---|---|
-| 2 | 14.5 s | 1.7 s | 5.2 s | 7.8 s |
-| 3 | 14.7 s | 1.5 s | 5.7 s | 7.5 s |
-| 4 | 15.2 s | 1.4 s | 6.4 s | 7.7 s |
-| 5 | 15.7 s | 1.2 s | 7.1 s | 7.6 s |
+| 2 | 14.7 s | 1.7 s | 5.2 s | 8.0 s |
+| 3 | 14.8 s | 1.5 s | 5.7 s | 7.6 s |
+| 4 | 15.4 s | 1.4 s | 6.4 s | 7.9 s |
+| 5 | 15.9 s | 1.2 s | 7.1 s | 7.8 s |
+
+(Since the traps, 2026-12-01; before: 14.5 / 14.7 / 15.2 / 15.7 s. The two hops cost 0.1-0.2 s: the
+bots jump at full speed.)
 
 The bots know every countdown and read nothing. `paced()` (each phase preceded by a pause where
 nobody moves): x2 28.8-31.6 s, x2.5 36.1-39.5 s, x3 43.3-47.3 s (40.1-44.5 s before the jury's desk).
@@ -180,6 +187,9 @@ Each shortcut in `coop10c.solution.ts` plays the solution up to the beat it trie
 | a friend prompts the trap question | Ruben's neighbour on q prompts, F0 walks on | « Garde la grille fermée » keeps it shut |
 | Ruben prompts the demo with the plate empty | the friends stop short of the plate (at 5 players one stands on it, 1 of 4) | no power |
 | Ruben holds the plate and dashes to the terminal (3+) | Ruben on the plate's left end with every friend but F0 (W-2 with him), F0 off it against e; Ruben runs to j pressing ↓ from the first step he touches it | the plate holds 0.15 s; Ruben touches j 0.16 s after it went off |
+| the team walks through the tunnel's spike (trap) | off the staircase to the trap question, walking (no hop) | F0 dies on the spike (49.7), at 2-5 players |
+| a hop on the bridge under the roof spikes (trap) | the team along S2 onto the bridge, F0 at 41.5 hops | F0's head meets the roof spikes (41.5, 10.7), at 2-5 players |
+| Ruben walks into the jury room without hopping the doorstep spike (trap) | the friends hop it on their way to the plate, Ruben walks in | Ruben dies on it (62.7), at 2-5 players |
 
 Not a shortcut at 2 players: F0 waiting beyond the plate while Ruben stands on it. When Ruben walks to
 j he drags F0 onto the plate (5.4 at most between them), which is the solution.
@@ -199,18 +209,69 @@ j he drags F0 onto the plate (5.4 at most between them), which is the solution.
 
 ## Recoveries (played to the end at 2-5 players)
 
-| Recovery | The mistake | The way back | Bot times 2 / 3 / 4 / 5 |
+| Recovery | The mistake | The way back | Bot times 2 / 3 / 4 / 5 (since the traps) |
 |---|---|---|---|
-| a friend hits the switch with Ruben at the back | Ruben's neighbour hits w with Ruben at x 6.1 (where La BU's z would have shut him out) | nothing to undo: everyone walks on | 14.6 / 14.8 / 15.3 / 15.8 s |
-| a late jumper at the countdown | F0 jumps 0.6 s after the others: he drops to the floor | Ruben jumps again on S2h (B), everyone back to the approach, the countdown again | 18.7 / 20.0 / 21.9 / 23.3 s |
-| Ruben hops under the switch with the friends on the bridge | Ruben hops on S2h under s: the bridge goes, the friends drop into the pit | hauled out of the pit onto the floor (3 up) by the ones on S1, the staircase again | 20.3 / 22.0 / 24.0 / 26.1 s |
-| a friend prompts the trap question again | once the grille is open, Ruben's neighbour goes back to q and prompts « Garde la grille fermée », the others past the grille | refused (`keepOn`): the grille stays open, everyone walks on | 15.9 / 15.8 / 16.3 / 16.8 s |
-| Ruben prompts the demo too early | Ruben prompts before every friend is on the plate: no power | the friends step on, Ruben prompts again | 15.0 / 15.3 / 15.8 / 16.3 s |
+| a friend hits the switch with Ruben at the back | Ruben's neighbour hits w with Ruben at x 6.1 (where La BU's z would have shut him out) | nothing to undo: everyone walks on | 14.7 / 15.5 / 16.1 / 16.6 s |
+| a late jumper at the countdown | F0 jumps 0.6 s after the others: he drops to the floor | Ruben jumps again on S2h (B), everyone back to the approach, the countdown again | 19.0 / 20.1 / 22.1 / 23.5 s |
+| Ruben hops under the switch with the friends on the bridge | Ruben hops on S2h under s: the bridge goes, the friends drop into the pit | hauled out of the pit onto the floor (3 up) by the ones on S1, the staircase again | 20.6 / 22.1 / 24.2 / 26.3 s |
+| a friend prompts the trap question again | once the grille is open, Ruben's neighbour goes back to q and prompts « Garde la grille fermée », the others past the grille | refused (`keepOn`): the grille stays open, everyone walks on | 16.0 / 15.9 / 16.5 / 17.0 s |
+| Ruben prompts the demo too early | Ruben prompts before every friend is on the plate: no power | the friends step on, Ruben prompts again | 15.4 / 15.6 / 16.2 / 16.7 s |
 
 ## Deadly moments
 
-None: every pit has a floor, no spikes, saw or deadline, and nobody can leave the level. The first
-beats never kill because nothing does.
+Three since 2026-12-01 (none before): the roof spikes over the bridge (a full jump there), the
+tunnel's floor spike and the jury room's doorstep spike (walking onto them). Every pit still has a
+floor, there is no saw and no deadline, and nobody can leave the level. The airlock, the corridor
+and the staircase up to the countdown (x < 39) kill nothing: the first beats stay safe.
+
+## Traps (2026-12-01)
+
+Dorian asked for traps on every level from 5 on. This level had none (a celebration, not a test);
+it now has three, all in its second half, none at the spawn, in the airlock, the corridor or on the
+staircase before the countdown. Proof scripts: `traps/` in the session scratchpad (`hopwin.mts`,
+`countdown.mts`, `lean.mts`, `idle.mts`, `all.mts`).
+
+| Trap | Where | What it punishes | Why it is fair |
+|---|---|---|---|
+| Roof spikes (`v`, `spikes` dir down) | x 40-43, row 10: hanging from the roof over the bridge's first half (strip 10-10.45) | a full jump on the bridge, and a friend leaping forward off S1's end on « saute ! » (at 5 players the friend in the last seat, 37.5, dies if he holds → during the jump; at 2-4 players the seats are further left and a forward jump lands on the bridge as before) | walking under them leaves 0.75 (head 11.1, hazard box 11.2); a jump straight up from anywhere on S1, even its very edge (centre 39.35), stays clear (`countdown.mts`); visible from S1 during the whole set-up; sign « sur place : le plafond pique ! » under « 3, 2, 1, saute ! » |
+| Tunnel spike (`^`) | (50, 11), under a notch in the tunnel's roof (x 48-52, rows 8-9 open: 4 high there) | walking along the tunnel without a hop; a hop taken far too early | in a 2-high tunnel a 1-cell spike cannot be cleared (the head bonks after 1.1 of rise: 0.01 s of window), hence the notch: a full-speed takeoff with the centre anywhere in 47.7-49.6 clears it (1.9 cells, 0.27 s; earlier falls short onto it, later is on it already), and the notch over it shows where to jump (`hopwin.mts`); not a queue point (the trap question's queue starts at x 53, 5 bunched bodies end at 54); sign « Remarque qui pique… / saute dans l'encoche ! » on the wall over the notch |
+| Doorstep spike (`^`) | (63, 11), the jury room's first column, the tunnel's roof notched over x 60-62 (4 high) | walking into the jury room without a hop | takeoff window 59.6-62.6 at full speed (3 cells, 0.43 s): only carelessness kills; Ruben touches the jury's terminal from any centre in 64.3-66.4 clear of it; nobody parks left of it during the jury beat (Ruben at j, the friends on the plate), so a friend leaving the plate never drags Ruben over it (a spike between j and the plate did: it was tried and dropped); sign « Objection ! Ça pique. » over it |
+
+Rules checked:
+
+- Deadly moments: 3 (none before). Bot times 14.7 / 14.8 / 15.4 / 15.9 s at 2 / 3 / 4 / 5 players
+  (14.5 / 14.7 / 15.2 / 15.7 s before).
+- The towers: the notches are past the pit (from x 48), so they change neither the 5-tower against
+  the pit's far wall (best feet 12.4) nor the leaning tower from the staircase's floor, whose roof is
+  unchanged (x 39-46). That leaning tower's top now dies on the roof spikes in 120 of its 496 jumps
+  instead of bonking (furthest x with its feet at the tunnel's height 44.06, before up to 45.5):
+  `coop10cDemo.test.ts` still passes unchanged (the top never lands in the tunnel), it just proves
+  the same thing with a death in some jumps (`lean.mts`).
+- Idle safety (`idle.mts`): the solution and every recovery cut at every phase boundary and 0.3 s
+  into every phase, then 30 s idle, 840 poses at 2-5 players: no death at rest. Two deaths, both in
+  « a friend prompts the trap question again » at 4 and 5 players, cut 0.3 s into the walk to the
+  plate: F0 was in the air over the doorstep spike when every key was released, and fell short onto
+  it. That is a jump let go of mid-air over a spike, not a team standing still.
+- No queue at a trap: the airlock, the approach and S1 (the staircase's queue), the trap question's
+  line (x 53-58), Ruben at the jury's terminal and the friends on the plate are all clear of them.
+- Rope: a friend walking on while someone stays still drags him along the floor, over a spike if
+  one is in the way (the tunnel's, if Ruben stayed on S2h while the others walked to the grille).
+  That is the usual betrayal (the walker is blamed, `rope`); nobody parks across a spike in the plan.
+
+Bots: the solution's walks (`goTo`) go through `stride` (coop10c.solution.ts), which takes a full
+jump when the centre is 0.35-0.9 before a floor spike's danger edge and never jumps under the roof
+spikes (39.2-44.8 at feet 12). The shortcut « Ruben prompts the demo with the plate empty », the
+recovery « Ruben prompts the demo too early » and the dash shortcut use it for Ruben too. No
+recovery changed, every one still finishes (times 0.1-0.4 s longer).
+
+New shortcuts (in `shortcuts`, failing by a death in their ATTEMPT phase at 2-5 players):
+
+- « the team walks through the tunnel's spike »: F0 dies at (49.7, 11.5).
+- « a hop on the bridge under the roof spikes »: F0 dies at (41.5, 10.7).
+- « Ruben walks into the jury room without hopping the doorstep spike »: Ruben dies at (62.7, 11.5).
+
+`coop10cDemo.test.ts`: the test « nothing in it kills » now pins exactly these three traps and that
+none is left of x 39 (the airlock, the corridor and the staircase stay safe).
 
 ## Ruben's active moment
 

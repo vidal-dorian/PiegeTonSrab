@@ -27,13 +27,13 @@ under the terminals and a friend on his head who types.
 01234567890123456789012345678901234567890123456789
 ################################################   0
 ################################################   1
-#########################...............c.e..###   2
-#########################...............c.e..###   3
-#########################...............c.e..###   4
-#########################...........uu..c.e.D###   5
-#########################...........vv..cKe.D###   6
-#########################.######qqqqqq##########   7
-#........g.....h..PPP.....######################   8
+#########################...........xxcyy.e..###   2
+#########################.............c...e..###   3
+#########################.............c...e..###   4
+#########################...........uuc...e.D###   5
+#########################...........vvc..Ke.D###   6
+#########################.######qqqqqq#..#######   7
+#........g.....h..PPP.....#############~~#######   8
 #........g.....h..........######################   9
 #........g.....h..........######################  10
 #S....11.g44.22h55.33.....######################  11
@@ -59,15 +59,17 @@ under the terminals and a friend on his head who types.
 | `q` | plate, the heavy plate | x 32-37, top 7 (the ledge's right end) | need W, the whole team (3 / 4 / 5 / 6 at 2 / 3 / 4 / 5 players), link `courant` |
 | `v` | terminal « Verrouille la sortie » | x 36-37, row 6 (where Ruben stands on `q`) | link `sortie`, set off, together `entree`, power `courant`; reply « J'ai ouvert la sortie. C'est ce que vous vouliez vraiment, non ? » |
 | `u` | terminal « Ouvre la cage » | x 36-37, row 5 (where a friend on Ruben's head is) | link `cage`, set on, together `entree`, power `courant`; reply « J'ai fermé la cage à double tour. Vous me remercierez plus tard. » |
-| `c` | gate, the cage | x 40, rows 2-6 | link `cage` |
-| `K` | key | x 41, row 6, between the two grilles | |
+| `c` | gate, the cage | x 38, rows 2-6, right against the plate (x 40 before the traps) | link `cage` |
+| — | the cage's pit (trap) | x 39-40, row 7 open, `~` in row 8: deadly one under the floor | |
+| `x` / `y` | spikes, on the ceiling (trap) | x 36-37 (over the stack) / x 39-40 (over the pit), row 2: points y 2-2.45 | dir down |
+| `K` | key | x 41, row 6, between the cage's pit and the exit grille | |
 | `e` | gate, the exit | x 42, rows 2-6 | link `sortie` |
 | `D` | door | x 44, rows 5-6 | |
 
 The high terminal `u` is drawn on top of the low one's monitor (`terminalBelow`); both screens
 are veiled grey with an orange power sign while the plate does not hold the whole team, and a wire
 runs from the plate to the stack. Signs over the ledge: « Tout le monde sur la plaque, » « un pote
-sur la tête de Ruben » « « 3, 2, 1, Entrée ! » ».
+sur la tête de Ruben » « « 3, 2, 1, Entrée ! » », and « Ça mord ! » over the cage's pit.
 
 ## Beats and the exact solution (bots)
 
@@ -114,14 +116,19 @@ newcomer takes the middle. The last one up steps into the chimney and jumps.
 - Walking back off the platform drops into the dip (2 deep): a hop gets out (recovery "Ruben drops
   off the platform into the dip").
 
-### 3. Le double terminal (x 26-44, no death)
+### 3. Le double terminal (x 26-44, the deadly moments since the traps)
 
 Ruben walks onto the heavy plate's right end (x 36.5): he stands in the low terminal `v`. His
 neighbour climbs onto his head: he is in the high terminal `u`. The others stand on the plate's left
 part (x 32-35): it needs the whole team. « 3, 2, 1, Entrée ! »: Ruben types `v` (« Verrouille la
 sortie »: Claude opens the exit grille), his neighbour types `u` (« Ouvre la cage »): both within a
-second, the cage's grille and the exit grille open. The neighbour walks off Ruben's head onto the
-key, opens the door, everyone goes in.
+second, the cage's grille and the exit grille open. Behind the cage's grille is its pit (traps,
+2026-12-01): Ruben walks to the grille's cell (x 38.45) carrying his neighbour, who steps down
+behind him (x 37.5; a jump from Ruben's head would meet the ceiling spikes), the others close up
+behind (0.95 apart). Then they jump the pit one at a time in rope order, Ruben first (he lands on
+the key, x 41.45, and takes it): whoever jumps has one rope neighbour across already and the other
+right behind him at the brink, so no link is stretched over the pit. The ones across move up
+towards the door, the first there opens it and goes in, and everyone follows.
 
 - A completed pair applies both terminals at once, each as its typist makes it: the cage opens only
   for a friend's `u`, the exit only for Ruben's `v`. The key lies between the two grilles and the
@@ -133,8 +140,10 @@ key, opens the door, everyone goes in.
   a friend's `u` reopens it; a friends-only pair shuts the exit, and only Ruben's `v` reopens it. With
   the first version's W-2, Ruben alone powered the plate at 2-3 players: after his neighbour had
   gone into the cage with the key, Ruben's pair shut it behind him and only the R-hold restart
-  cleared it. With W nobody can be past `c` while a pair completes (the plate stays powered 0.15 s
-  after a weight leaves, and `c` is 3 cells from it): shortcuts "Ruben shuts the cage behind his
+  cleared it. With W nobody can be past `c` while a pair completes: the plate stays powered 0.15 s
+  after a weight leaves, and past `c` (x 38, now against the plate) lies its pit; a body leaving
+  the plate's edge is still in the grille's cell 0.15 s later (7 cells/s), and a gate never closes
+  on a body: shortcuts "Ruben shuts the cage behind his
   friend" and "the friends shut the exit in front of Ruben" fail, and the test keeps the W-2 control
   (the cage shuts and the team never gets in). A wrong pair made with everyone on the plate is
   redone at once.
@@ -156,10 +165,13 @@ key, opens the door, everyone goes in.
 
 | Players | Total | Beat 1 | Beat 2 | Beat 3 |
 |---|---|---|---|---|
-| 2 | 10.9 s | 1.8 s | 5.4 s | 3.7 s |
-| 3 | 12.7 s | 1.6 s | 7.2 s | 3.9 s |
-| 4 | 14.2 s | 1.5 s | 8.8 s | 3.9 s |
-| 5 | 15.7 s | 1.4 s | 10.3 s | 3.9 s |
+| 2 | 11.8 s | 1.8 s | 5.3 s | 4.6 s |
+| 3 | 14.1 s | 1.6 s | 7.1 s | 5.3 s |
+| 4 | 16.3 s | 1.5 s | 8.7 s | 5.9 s |
+| 5 | 18.6 s | 1.4 s | 10.1 s | 6.7 s |
+
+(Since the traps of 2026-12-01; before them 10.9 / 12.7 / 14.2 / 15.7 s. Beat 3 grew by the jumps
+over the cage's pit, one at a time.)
 
 The bots know every prompt and type both terminals on the same step. Players who know the level
 should take 45-60 s: the reading of five prompts, Ruben's two gags, the platform's 1.75 s, one climb
@@ -175,16 +187,15 @@ reading and talking, not into execution.
 | Ledge | top 7, 2.5 over the platform | a jump from the platform's right third, up the chimney | 0.5; from its left third or middle the ceiling (y 8) caps the head |
 | Platform, stowed | top 8, flush under the ceiling | — | nobody fits on it (0 headroom); a jump through it from below bonks the ceiling |
 | Ledge by towers | — | — | best top 7.4 (a 5-tower in the dip, leaning into the chimney): 0.4 under the ledge. From the corridor's floor (it ends at x 21, 4 cells from the chimney) no leaning stack gets a head into the chimney; the ceiling caps the rest (placed stacks of 4 and 5, leaning 0 to 0.78 a level, `coop08Prompt.test.ts`) |
-| The key | between grilles `c` and `e` | walking, once the pair opened `c` | both grilles are full height |
+| The key | between the cage's pit and `e` | a jump of 3 over the pit from the grille's cell, once the pair opened `c` | both grilles are full height; from the floor the jump's head (3.1) stays 0.65 under the ceiling spikes |
 
 Windows: the double terminal ±1.0 s (either first); every other press is untimed. The bots use 0 s.
 
 Rope reach (centre to centre, along the path): the climber in the chimney to his neighbour on the
 platform's middle 1.1, on the ledge (x 27.3) 4.0-4.7 (round the ceiling's corner at (25, 8) and the
 lip); the newcomer at the corridor's end to the one on the platform's middle 4.7. Longest link in the
-bot runs: 4.99 / 5.21 / 5.17 / 5.21 (2 / 3 / 4 / 5 players, all while walking to the door); in the
-recoveries at most 5.34 (the double terminal out of step, 2 players, walking to the door), in the
-beat-3 shortcuts at most 5.15.
+bot runs: 4.82 / 4.83 / 4.84 / 4.83 (2 / 3 / 4 / 5 players, all in the climb; before the traps
+4.99-5.21, while walking to the door, which is now done in rope order over the pit).
 
 ## Variants by team size
 
@@ -207,8 +218,11 @@ and 5 players (`coopLevels.test.ts`).
 | the friends type the platform's prompt | Ruben in the dip, his neighbour types « Monte la plateforme » twice and hops for where the platform would be | it stays stowed: a friend's « Monte » keeps it up |
 | Ruben types both terminals | everyone on the plate, Ruben types `v`, jumps and types `u` within the second (and the plate's hold) | Claude inverts both: the exit opens, the cage stays shut |
 | a friend types both terminals | everyone on the plate, Ruben's neighbour on its right half types `v`, jumps and types `u` | both as written: the cage opens, the exit stays locked |
-| Ruben shuts the cage behind his friend | after the right pair: his neighbour with the key between the grilles, the next friend at x 38.5, the others on the plate with Ruben; Ruben types `v`, hops and types `u` | the plate needs the whole team: unpowered, the cage stays open. With W-2 (control in the test) it shuts and the team never gets in |
-| the friends shut the exit in front of Ruben | after the right pair: Ruben through the cage onto the key, the friends on the plate; Ruben's neighbour types `v`, hops and types `u` | unpowered without Ruben: the exit stays open. With W-2 it shut at every size (no lock there: Ruben could walk back through the open cage and redo the pair; past the exit he would be locked out, but then his neighbour, within 5.4 of him, cannot be on the plate that W-2 needed every friend on) |
+| Ruben shuts the cage behind his friend | after the right pair: his neighbour steps down to the grille's cell and jumps the cage's pit onto the key (x 41.5), Ruben on the plate's right end (x 37.45, within the rope's reach of the key); the neighbour's other rope neighbour rides on Ruben's head meanwhile, then jumps the pit onto his friend's head at 3 players (the chain's free end) or waits in the grille's cell from 4; the others on the plate. Ruben types `v`, hops and types `u` | the plate needs the whole team: unpowered, the cage stays open. With W-2 (control in the test, 2-3 players) it shuts and the team never gets in. (Before the traps the next friend waited at x 38.5, now the grille's cell: there he would keep the grille open himself) |
+| the friend walks off Ruben's head into the cage's pit (trap) | after the right pair, the friend on Ruben's head walks straight off it through the open cage for the key, as before the traps | falls into the pit and dies (x 40.2-40.6) at 2-5 players. Without the pit the level is won (control probe) |
+| the friend on Ruben's head jumps for joy (trap) | after the right pair, the friend on Ruben's head jumps straight up | his head reaches y 2.2: dies on the ceiling spikes over the stack (x 36.6) at 2-5 players. Without them he lands back on Ruben's head and the level is won (control probe) |
+| the friend leaps from Ruben's head over the pit (trap) | after the right pair, the friend on Ruben's head leaps from it for the key (a full jump, steering right) | dies at 2-5 players: at 2 on the ceiling spikes over the pit (x 38.7), from 3 in the pit, held back by his rope to the next friend still on the plate. Without the traps the level is won (control probe) |
+| the friends shut the exit in front of Ruben | after the right pair: his neighbour steps down onto the plate's right half, Ruben jumps the cage's pit onto the key, the friends on the plate; Ruben's neighbour types `v`, hops and types `u` | unpowered without Ruben: the exit stays open. With W-2 it shut at every size (no lock there: Ruben could walk back through the open cage and redo the pair; past the exit he would be locked out, but then his neighbour, within 5.4 of him, cannot be on the plate that W-2 needed every friend on) |
 
 Closed during the design: the first chimney had the corridor's floor end 2 cells from it (dip x
 23-25): a 4-tower leaning 0.7 a level from the corridor's end (or a 5-tower leaning 0.6) put its top's
@@ -241,9 +255,52 @@ from the platform; the rope only holds the climbers' order).
 
 ## Deadly moments
 
-None. The level has no hazard: no pit can kill (the dip has a floor 2 down), the ledge's lip drops
-into the chimney and the dip. The plan allows up to three late ones; this level spends its tension
-on the countdown instead.
+Two since the traps of 2026-12-01 (none before), both late, both in beat 3 after the countdown, both
+readable before they happen (details in "Traps (2026-12-01)"):
+
+1. The cage's pit (x 39-40, deadly one under the floor), between the cage's grille and the key:
+   walking off Ruben's head (or the grille's cell) into it, or being pulled into it by a rope left
+   behind on the plate.
+2. The ceiling spikes over the stack and the pit: a jump from Ruben's head (or any head there).
+
+Beats 1 and 2 still cannot kill: no pit there can (the dip has a floor 2 down), the ledge's lip drops
+into the chimney and the dip.
+
+## Traps (2026-12-01)
+
+Dorian asked for harder levels from 5 on. Both traps are late, in beat 3 after « Entrée ! »: the
+demo and the climb stay without hazard (the climb's dip is where its recoveries land, and the
+corridor and the ledge are where the team queues, so no trap fits there without killing an idle or
+queuing team).
+
+| Trap | Where | What it punishes | Why it is fair |
+|---|---|---|---|
+| The cage's pit | x 39-40, open in row 7, `~` in row 8 (deadly one under the floor); the cage's grille `c` moved from x 40 to x 38, right against the plate, so the pit lies between the grille and the key (x 41) | Walking off Ruben's head (or out of the grille's cell) for the key, as the level played before; leaping across with the next rope neighbour left far behind (the rope holds the leaper short) | Shut, the grille walls the pit off: nobody falls in, nobody is shoved in while the team crowds the plate (gates stop shoves), and nothing about the countdown changes. Open, it is 2 wide (a jump of 3 from the grille's cell, x 38.45, to the key's cell, x 41.45: well within a lone jump), in plain view under « Ça mord ! ». Across, the key's cell, the exit grille's cell and x 43 give room to land, and a friend standing across with his rope taut to the plate is pulled to the pit's edge (x 41.14, 30 s probed at 3-5 players) but not in |
+| Ceiling spikes | row 2, x 36-37 (over the stack) and x 39-40 (over the pit); points y 2-2.45 | A jump from Ruben's head: straight up for joy, or a leap for the key | Out of reach from the floor (the head peaks at 3.1, 0.65 under the points): every jump of the level (the mount onto Ruben, the hop into the high terminal from beside him, Ruben's own hop, the pit's jump) is safe. Only a head's jump (head at 2.2) reaches them, and the friend on Ruben's head can always step down first |
+
+Deadly moments: 2 (none before). Bot times: 11.8 / 14.1 / 16.3 / 18.6 s at 2 / 3 / 4 / 5 players
+(10.9 / 12.7 / 14.2 / 15.7 before).
+
+The solution: after the pair Ruben carries his neighbour to the grille's cell, the neighbour steps
+down behind him, the others close up 0.95 apart, and they jump the pit one at a time in rope order,
+Ruben first (he takes the key): each jumper has one neighbour across and the other at the brink
+behind him, so the longest link stays 4.84 (in the climb). Players will more likely send the friend
+on Ruben's head first; that works too (probe: he lands with the next friend 4.85 away, is pulled to
+the edge and stays there, idle 30 s at 2-5 players), as long as the others follow closely.
+
+The shortcuts "Ruben shuts the cage behind his friend" and "the friends shut the exit in front of
+Ruben" now cross the pit to reach the key; their poses changed (see "Shortcuts") but they still
+fail in their ATTEMPT phase at 2-5 players, and `coop08Prompt.test.ts` (W-2 control included)
+passes unchanged. New shortcuts, all failing by death at 2-5 players and all winning without the
+traps (control probes, 0 deaths): "the friend walks off Ruben's head into the cage's pit", "the
+friend on Ruben's head jumps for joy", "the friend leaps from Ruben's head over the pit".
+
+Trade-offs: the walk off Ruben's head for the key was the natural ending and now kills: players who
+knew the level will die there once (the sign and the open pit are in view the moment the cage
+opens). The leap from Ruben's head at 3-5 players kills through the rope rather than the spikes,
+which may feel unfair to the leaper; it teaches the level's rope rule (move together). The
+ceiling spikes are mostly a deterrent: they only bite a jump from a head. Not done: a browser look
+(no dev server port given), random play.
 
 ## Ruben's active moment
 
@@ -263,19 +320,27 @@ All finish at 2, 3, 4 and 5 players (`coopLevels.test.ts`):
 
 | Recovery | Times (2 / 3 / 4 / 5) |
 |---|---|
-| Ruben types terminal 1 (g stays shut; his neighbour types it after him) | 11.4 / 13.2 / 14.8 / 16.2 s |
-| Ruben shuts g behind the team (everyone past g, Ruben back to terminal 1 types it; idle 3 s; F0 types the twin `4`) | 17.0 / 18.5 / 19.7 / 21.0 s |
-| Ruben shuts h behind the team (everyone past h, Ruben back to terminal 2 types it; idle 3 s; F0 types the twin `5`) | 17.0 / 18.4 / 19.6 / 20.9 s |
-| a friend sends the platform back up under Ruben (he drops into the dip, hops out, types again) | 22.6 / 24.4 / 25.9 / 27.4 s |
-| Ruben drops off the platform into the dip (idle 5 s, hops out, climbs again) | 17.7 / 19.5 / 20.9 / 22.4 s |
-| the double terminal out of step (1.3 s apart: nothing; then together) | 12.9 / 14.8 / 16.2 / 17.7 s |
+| Ruben types terminal 1 (g stays shut; his neighbour types it after him) | 12.3 / 14.6 / 16.8 / 19.1 s |
+| Ruben shuts g behind the team (everyone past g, Ruben back to terminal 1 types it; idle 3 s; F0 types the twin `4`) | 17.9 / 19.8 / 21.7 / 23.9 s |
+| Ruben shuts h behind the team (everyone past h, Ruben back to terminal 2 types it; idle 3 s; F0 types the twin `5`) | 17.9 / 19.8 / 21.7 / 23.9 s |
+| a friend sends the platform back up under Ruben (he drops into the dip, hops out, types again) | 23.5 / 25.8 / 27.9 / 30.3 s |
+| Ruben drops off the platform into the dip (idle 5 s, hops out, climbs again) | 18.6 / 20.8 / 23.0 / 25.4 s |
+| the double terminal out of step (1.3 s apart: nothing; then together) | 13.8 / 16.1 / 18.3 / 20.6 s |
+
+(Times since the traps of 2026-12-01, which add the crossing of the cage's pit to each.)
 
 The two "shuts ... behind the team" recoveries are the critic's soft-locks played to the end; on the
 level without the twins they stall where F0 types the twin (`coop08Prompt.test.ts`, control).
 
 ## Probes
 
-- Idle sweep: the solution cut at every phase boundary and 0.3 s into every phase (250 poses over
+- Idle sweep since the traps (2026-12-01): the solution cut at every phase boundary and 0.3 s into
+  every phase, then 30 s idle: 270 runs; over the 6 recoveries 1876 runs. The only deaths (10 and
+  60) are all the same pose: the cut falls 0.3 s into a friend's jump over the cage's pit, he is in
+  the air over it with his keys let go and drops in. Nobody standing still dies; links at the end at
+  most 4.72. A team standing on the plate, at the brink or across is safe: the shut grille walls the
+  pit off until the pair.
+- Idle sweep before the traps: the solution cut at every phase boundary and 0.3 s into every phase (250 poses over
   2-5 players, after the critic fixes), then everyone idle 30 s: no death, no body moving in the last
   5 s, longest link 5.08.
 - The platform sent back up: at every phase boundary of the climb, the friend in front of terminal 3
@@ -316,7 +381,8 @@ level without the twins they stall where F0 types the twin (`coop08Prompt.test.t
    The stack on Ruben's head is the sign's hint; a hop from beside him also works (accepted).
 4. **The double terminal opens two grilles, one per typist.** The key sits between them, so the
    last pair must be the right one; no single typist (Ruben or a friend) can open both.
-5. **No deadly moment.** See "Deadly moments".
+5. **No deadly moment** at first; two late ones since the traps of 2026-12-01 (see "Deadly
+   moments").
 6. **Twin terminals in the demo.** The plan has one terminal per grille; a grille Ruben's prompt
    shuts after the team went through would lock him out (only a friend's prompt reopens it), so each
    grille has its terminal on both sides.
@@ -346,5 +412,6 @@ Notes for designers of terminal levels:
 - A non-together terminal keeps its `usedAt` for ever; only a together group clears it.
 - Ruben's inversion makes any grille that one terminal both opens and shuts a lock once the team
   is on both sides of it: either the terminal has a twin on the other side, or the terminal answers
-  only when nobody can be on the other side (here: a power plate at need W, 3 cells from the first
-  grille, so the 0.15 s hold cannot carry a press past it).
+  only when nobody can be on the other side (here: a power plate at need W, with the cage's pit
+  past the first grille since the traps, 3 cells of floor before them: either way the 0.15 s hold
+  cannot carry a press past it).

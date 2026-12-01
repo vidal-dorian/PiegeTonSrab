@@ -50,7 +50,16 @@ export class ObjectViews {
   private views = new Map<number, View>();
   private now = 0;
 
-  constructor(private scene: Phaser.Scene) {}
+  /**
+   * `coopSpikesDepth`: draw the race spikes "^" as co-op floor spikes, teeth only as tall as their
+   * deadly strip (cells, from the bottom of the cell; COOP_RACE_SPIKES_DEPTH). Co-op spikes are not
+   * solid and kill only in that strip, so the race's taller teeth let a body sink into them before
+   * it died. Race scenes leave it out.
+   */
+  constructor(
+    private scene: Phaser.Scene,
+    private opts: { coopSpikesDepth?: number } = {},
+  ) {}
 
   /** Create, keep or destroy views so they match `objects`. Objects in `dimmed` are drawn see-through. */
   sync(objects: readonly PlacedObject[], dimmed: ReadonlySet<number> = new Set()): void {
@@ -157,13 +166,16 @@ export class ObjectViews {
         // turned as a whole, so every direction gets the same art.
         orient(view, dirOf(obj));
         const h = CELL_PX / 2;
-        const plateTop = h - (1 - SPIKES_HEIGHT) * CELL_PX;
+        const coopDepth = this.opts.coopSpikesDepth;
+        // Co-op: a thin plate, and the tips at the top of the deadly strip (the cell's top stays empty).
+        const plateTop = coopDepth === undefined ? h - (1 - SPIKES_HEIGHT) * CELL_PX : h - 0.12 * CELL_PX;
+        const tipY = coopDepth === undefined ? -h + 1 : h - coopDepth * CELL_PX;
         const n = 3;
         const w = (CELL_PX - 4) / n;
         // Teeth run from the plate (their foot hides under it) to the deadly face, the cell edge.
         const teeth: Phaser.Math.Vector2[] = [new Phaser.Math.Vector2(-h + 2, plateTop + 3)];
         for (let i = 0; i < n; i++) {
-          teeth.push(new Phaser.Math.Vector2(-h + 2 + (i + 0.5) * w, -h + 1));
+          teeth.push(new Phaser.Math.Vector2(-h + 2 + (i + 0.5) * w, tipY));
           teeth.push(new Phaser.Math.Vector2(-h + 2 + (i + 1) * w, i < n - 1 ? plateTop : plateTop + 3));
         }
         const plate = { x: -h + 1, y: plateTop, w: CELL_PX - 2, h: h - 1 - plateTop };

@@ -11,7 +11,9 @@
  * 1. Le relais (x 1-21, floor top 19): F0 waits at gate g, the one behind him stands on plate p
  *    (3 cells short of it), F0 goes through to plate q and holds it for the others.
  * 2. Le marchepied (x 21-30): the PC tower c (need 2) is pushed by the line (Ruben pushes the row
- *    at 2 players) against the ledge (4 high); everyone hops onto it, then onto the ledge.
+ *    at 2 players) against the ledge (4 high); everyone hops onto it, then onto the ledge. Spikes
+ *    at the ledge's foot (27, 18), the PC tower's end spot: it covers them once pushed home; a hop
+ *    over it to the ledge's foot, or a fall into the gap of a tower left a cell short, dies.
  * 3. La catapulte (x 31-40): the 2-high corridor (floor top 14) ends at the well, the barbell b held
  *    over the near pad by the gate a. F0 goes down into the well onto the seesaw's far pad (row 16,
  *    two under the corridor) and holds left (the cap stops him walking off); his neighbour stands at
@@ -31,9 +33,13 @@
  * 4. L'escalier A/B (x 41-60, floor top 16): everyone on shelf S1 (A, top 14), Ruben at its left end
  *    under the switch s; « 3, 2, 1, saute ! »: they all jump, Ruben's head hits s, S1 goes and S2 (B,
  *    top 12) appears under them (Ruben lands one lower, on S2h), then across S2 to the tunnel. S2 is
- *    one shelf per landing column, so a late jumper only drops himself.
+ *    one shelf per landing column, so a late jumper only drops himself: onto the spike bed under
+ *    the staircase (x 48-59, row 15, 2 under S1), which kills him (Traps, 2026-12-01). The block
+ *    (47, 15) under S1's left end keeps the approach's queue out from under S1; S1's guard rail (9,
+ *    an A shelf cell at its right end) keeps its line from being shoved off into the bed.
  * 5. Le pont fragile (x 60-83, the 2-high tunnel, floor top 12): the fragile bridge h (x 69-71) holds
- *    one friend at a time; Ruben breaks it and drops into the pit under it (3 deep, floor top 15), and
+ *    one friend at a time (spikes on the tunnel's ceiling over its first two cells, x 69-70: a jump
+ *    onto or over it dies); Ruben breaks it and drops into the pit under it (3 deep, floor top 15), and
  *    the friends haul him up its far wall (« Remonte-le, vite ! »); then the door. A friend who went
  *    down with him climbs out on Ruben's head (feet 11.1 at the top, the lip at 12; alone, 12.0).
  *    The door is 10 cells past the lip (room for the haul at 5 players: 7.9).
@@ -56,15 +62,15 @@ export const coop09: CoopLevelDef = {
     "#####################............###..b..###############################################", // 7
     "#####################............###..a..###############################################", // 8
     "#####################............###.K...###############################################", // 9
-    "#####################............###uu.........s..................................D.####", // 10
+    "#####################............###uu.........s.....................xx...........D.####", // 10
     "#####################............#####............................................D.####", // 11
     "#####################............................24567777777#########hhh################", // 12
-    "#.............g.....................t..........38...........#########...################", // 13
+    "#.............g.....................t..........38....9......#########...################", // 13
     "#.............g................#######l........111111.......#########...################", // 14
-    "#.............g.............##########..y...................############################", // 15
-    "#.............g.............##########vvv############.......############################", // 16
+    "#.............g.............##########..y......#^^^^^^^^^^^^############################", // 15
+    "#.............g.............##########vvv###############################################", // 16
     "#.............g........c....############################################################", // 17
-    "#.S...........g........c....############################################################", // 18
+    "#.S...........g........c...^############################################################", // 18
     "##########pp#####qqqq###################################################################", // 19
     "########################################################################################", // 20
   ],
@@ -101,8 +107,17 @@ export const coop09: CoopLevelDef = {
     // 4. L'escalier A/B: S1 (A), then S2 (B) once the hit lands: S2h (3, 8) one lower over Ruben's
     // spot under the switch s (his head bonks s at the top of his jump), S2 (2, 4, 5, 6) one shelf
     // per landing column, then 7 over the pit to the tunnel. They never appear on a head.
+    // Traps (2026-12-01): the pit under S1 and S2 is a spike bed ("^", x 48-59, row 15; the pit's
+    // floor raised to 16), 2 under S1 and 4 under S2: whoever S1 leaves behind at the countdown (a
+    // late or early jumper) dies there, as does a jump from S1 for the tunnel. The rope never holds
+    // a faller over it: shelves do not wrap it, and the bed is 1.55 under S1's top.
     s: { kind: "switch" },
     "1": { kind: "shelf", group: "A" },
+    // Traps (2026-12-01): S1's guard rail, one A shelf cell at its right end, a body high: nobody
+    // walks or is shoved off S1 into the spike bed while the team lines up for the countdown. A
+    // shelf, not terrain: the rope passes through it, so it is no pulley that would hold a friend
+    // who jumped over it just above the spikes (a terrain cell there did, 0.9 above them).
+    "9": { kind: "shelf", group: "A" },
     "3": { kind: "shelf", group: "B", spareHeads: true },
     "8": { kind: "shelf", group: "B", spareHeads: true },
     "2": { kind: "shelf", group: "B", spareHeads: true },
@@ -112,6 +127,9 @@ export const coop09: CoopLevelDef = {
     "7": { kind: "shelf", group: "B", spareHeads: true },
     // 5. Le pont fragile: one friend at a time; Ruben (2) breaks it. The pit under it is 3 deep.
     h: { kind: "fragile" },
+    // Traps (2026-12-01): spikes on the tunnel's ceiling over the bridge. Walking under them is safe
+    // (a head 0.75 under their points); any jump there, onto or over the bridge, dies.
+    x: { kind: "spikes", dir: "down" },
   },
   signs: [
     { x: 6.5, y: 14.3, text: "Partiels : copie à rendre avant la DEADLINE" },
@@ -120,6 +138,7 @@ export const coop09: CoopLevelDef = {
     { x: 18.5, y: 17.4, text: "À ton tour !" },
     // 2. Le marchepied.
     { x: 24.5, y: 14.3, text: "La tour de PC : poussez-la au mur" },
+    { x: 24.5, y: 15.2, text: "(au pied du mur, ça pique)" },
     // 3. La catapulte: before the corridor (the room over its mouth), the barbell's in the well, the
     // flyer's beside the far pad (right of its terminal's screen). The terminals show their prompts.
     { x: 26.5, y: 10.0, text: "La barre : ↓ aux deux écrans, ensemble" },
@@ -131,8 +150,10 @@ export const coop09: CoopLevelDef = {
     { x: 50.7, y: 10.45, text: "Tous sur l'étagère," },
     { x: 50.7, y: 11.35, text: "Ruben sous le bloc" },
     { x: 56, y: 14.6, text: "« 3, 2, 1, saute ! » ensemble" },
+    { x: 56.5, y: 16.6, text: "En retard ? En brochette." },
     // 5. Le pont fragile.
     { x: 70, y: 9.45, text: "Pont fragile : un par un" },
+    { x: 70, y: 8.6, text: "Plafond à pics : on ne saute pas" },
     { x: 77.5, y: 9.45, text: "Remonte-le, vite !" },
   ],
   deadline: { x0: 0, delay: 3, speed: { "2": 1.1, "3": 1.1, "4": 1.1, "5": 1.1 } },

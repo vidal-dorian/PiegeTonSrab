@@ -428,6 +428,35 @@ export const shortcuts: Record<string, CoopSolution> = {
     { name: "ATTEMPT: Ruben runs and leaps over the bridge", do: { R: seq(walk(66.5, never), runJump(68.5, 73.5)) }, until: cond.all(cond.standsAbove("R", 12), (w) => body(w, "R").cx > 72.3, timer(0.1)), timeout: 4 },
     ...haulAndDoor(n).slice(1),
   ],
+
+  /**
+   * Traps (2026-12-01). Beat 2 the careless way: F0 hops over the PC tower to the ledge's foot
+   * instead of pushing it there. The spikes at the ledge's foot (x 27, under the PC tower's end
+   * spot) take him.
+   */
+  "over the PC tower to the ledge's foot": (n) => [
+    ...relais(n),
+    {
+      name: "ATTEMPT: F0 hops over the PC tower to the ledge's foot",
+      // The others close up behind the PC tower once he is over it (the rope gives him the reach).
+      do: { F0: seq(walk(22.3, { ...never, tol: 0.15 }), jumpTo(27.4)), ...Object.fromEntries(queue(line(n).slice(1), 22.4).map(([r, x]) => [r, when((w) => body(w, "F0").cx > 23.6, walk(x, never))])) },
+      until: cond.all(cond.near("F0", 27.4, 0.3), (w) => body(w, "F0").grounded),
+      timeout: 5,
+    },
+  ],
+
+  /**
+   * Traps (2026-12-01). The countdown with F0 late (0.6 s after the others): S1 goes from under him
+   * and he drops onto the spike bed under it (it was a 2-cell drop onto a floor, a recovery, before).
+   * The others may jump from 0.35 s before Ruben (0.45 s at 2 players) to 0.25 s after him.
+   */
+  "a late jumper at the countdown": (n) => [
+    ...relais(n),
+    ...marchepied(n),
+    ...catapulte(n),
+    ...toStaircase(n),
+    { ...countdown()[0]!, name: "ATTEMPT: « 3, 2, 1, saute ! » with F0 0.6 s late", do: { "*": () => hop(), F0: seq(wait(0.6), hop()) } },
+  ],
 };
 
 /**
@@ -511,8 +540,9 @@ export const smallTeamShortcuts: Record<string, CoopSolution> = {
 
 
   /**
-   * Beat 2 without the PC tower: over the tower to the ledge's foot, F0 on Ruben's head (a 2-tower)
-   * jumps for the ledge: its top rises 3.9, the ledge is 4 up.
+   * Beat 2 without the PC tower: over the tower towards the ledge's foot (short of its spikes, x 27),
+   * F0 on Ruben's head (a 2-tower) jumps for the ledge: its top rises 3.9, the ledge is 4 up, and he
+   * falls back onto the spikes at its foot (before the traps he landed there unhurt).
    */
   "a 2-tower at the ledge instead of the PC tower": (n) => {
     const l = line(n);
@@ -522,11 +552,11 @@ export const smallTeamShortcuts: Record<string, CoopSolution> = {
     const over = (x: number): Goal => seq(walk(22.3, { ...never, tol: 0.15 }), jumpTo(x), walk(x, { ...never, tol: 0.15 }));
     return [
       ...relais(n),
-      { name: "F0 over the PC tower to the ledge's foot", do: { F0: over(27.0), ...goTo(queue(l.slice(1), 22.3)) }, until: cond.near("F0", 27.0, 0.25), timeout: 10 },
+      { name: "F0 over the PC tower, short of the spikes at the ledge's foot", do: { F0: over(26.2), ...goTo(queue(l.slice(1), 22.3)) }, until: cond.near("F0", 26.2, 0.25), timeout: 10 },
       {
         name: "F0's neighbour over it too, behind F0; the others close up to the PC tower once he is over",
-        do: { F0: walk(27.2, never), [base]: over(25.9), ...Object.fromEntries(queue(rest, 22.3).map(([r, x]) => [r, when((w) => body(w, base).cx > 23.8, walk(x, never))])) },
-        until: cond.all(cond.near(base, 25.9, 0.25), allNear(queue(rest, 22.3))),
+        do: { F0: walk(26.3, never), [base]: over(25.1), ...Object.fromEntries(queue(rest, 22.3).map(([r, x]) => [r, when((w) => body(w, base).cx > 23.8, walk(x, never))])) },
+        until: cond.all(cond.near(base, 25.1, 0.25), allNear(queue(rest, 22.3))),
         timeout: 10,
       },
       climb("F0", base),
@@ -612,38 +642,4 @@ export const recoveries: Record<string, CoopSolution> = {
       ...pont(n),
     ];
   },
-
-  /**
-   * The countdown with F0 late (0.6 s after the others): S1 goes from under him and he drops to the
-   * floor while the others land on S2. Ruben, on S2h right under the switch, jumps again: S2 goes,
-   * everyone drops back to the floor (S1 waits until they are clear), and the countdown starts again.
-   */
-  "a late jumper at the countdown": (n) => [
-    ...relais(n),
-    ...marchepied(n),
-    ...catapulte(n),
-    ...toStaircase(n),
-    { name: "4. the countdown, F0 0.6 s late", do: { "*": () => hop(), F0: seq(wait(0.6), hop()) }, until: cond.all((w) => w.props.active === "B", (w) => w.bodies.every((b) => b.grounded), timer(1.5)), timeout: 4 },
-    {
-      name: "4. Ruben jumps again on S2h, under the switch: S2 goes, the others drop back onto S1",
-      do: { R: hop() },
-      until: cond.all((w) => w.props.active === "A", (w) => w.bodies.every((b) => b.grounded), (w) => w.bodies.every((b) => b.y + b.height > 13.5)),
-      timeout: 4,
-    },
-    ...rejoinS1(n),
-    ...countdown(),
-    ...pont(n),
-  ],
 };
-
-/**
- * After a failed countdown, back in B: everyone down to the approach (the ones on S1 walk off its
- * left end, the late one walks back under it), then up onto S1 again as the first time.
- */
-function rejoinS1(n: number): Phase[] {
-  const approach = queue(line(n), 45.6);
-  return [
-    { name: "4. everyone back down to the approach", do: goTo(approach, { jump: "never", drop: true }), until: allNear(approach, 0.3), timeout: 10 },
-    ...toStaircase(n).slice(1),
-  ];
-}
