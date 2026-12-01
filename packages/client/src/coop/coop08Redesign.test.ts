@@ -14,12 +14,16 @@
  * - Le bac à sable: the plate needs 7, more than any team weighs; the crate that fell into the pit
  *   comes home inside the pushers (the engine does not wait for a free home) and they walk out of it.
  * - La mise en prod: the toggle floats over a crawl: walking under it never flips it.
+ * - Fix round after the review: the solution at 1.5x human pace (2 and 5 players); the carried
+ *   « Range » (a stack typing it from Ruben's head) dies on L1's face spikes, and gets through
+ *   without them (control); saw B parked up is safe under the lip's ceiling; the platform's session
+ *   per team size; the display case over the start shows the saw and spikes safely.
  */
 import { describe, expect, it } from "vitest";
 import { BIT_DOWN, BIT_DOWN_PRESS, BIT_JUMP, BIT_JUMP_PRESS, BIT_LEFT, BIT_RIGHT, COOP_DT, CoopWorld, parseCoopLevel, type CoopEvent } from "@game/shared/coop";
-import { runSolution, type Phase } from "@game/shared/coop/bots";
+import { paced, runSolution, type Phase } from "@game/shared/coop/bots";
 import { coop08 } from "../../../shared/src/coop/levels/coop08";
-import { dipTrial, recoveries } from "../../../shared/src/coop/levels/coop08.solution";
+import { dipTrial, recoveries, shortcuts, solution } from "../../../shared/src/coop/levels/coop08.solution";
 
 const sec = (s: number) => Math.round(s / COOP_DT);
 const H = 0.9;
@@ -236,5 +240,71 @@ describe("Le Prompt (coop08 redesign)", () => {
     w.placeBody(0, 24.1, 8 - H);
     run(w, sec(0.5));
     expect(toggle()).toBe(true);
+  });
+
+  // --- Fix round after the review (2026-12-01) ---------------------------------------------------
+
+  it("human pace: the whole solution played 1.5 times as slow still finishes, at 2 and 5 players", () => {
+    for (const n of [2, 5]) {
+      const r = runSolution(coop08, n, paced(coop08, n, solution, 1.5));
+      expect(r.failure, `${n} players`).toBeUndefined();
+    }
+  });
+
+  it("the review's carried « Range »: dies on L1's face spikes now; without them (control) the carry gets onto L1 at 2-4", () => {
+    const carry = shortcuts["a tower carried to the wall on a friend's « Range les piques »"]!;
+    const noFace = { ...coop08, rows: coop08.rows.map((r) => r.replace(/f/g, ".")) };
+    for (const n of [2, 3, 4]) {
+      const r = runSolution(coop08, n, carry);
+      expect(r.failure ?? "", `${n} players`).toMatch(/^ATTEMPT: the carry: sprint.*died/);
+      const c = runSolution(noFace, n, carry);
+      expect(c.failure ?? "", `control at ${n}`).not.toMatch(/^ATTEMPT/);
+    }
+  });
+
+  it("saw B parked up is safe: a full hop on L3's lip, or a stack's top jumping there, never touches it", () => {
+    for (const x of [79.4, 80.0, 80.6]) {
+      for (const stacked of [false, true]) {
+        const w = world(2);
+        run(w, sec(3)); // B up
+        expect(sawP(w, "B")).toBe(1);
+        // Ruben on the lip (floor top 17), the friend on his head or beside him on L3.
+        w.placeBody(1, x - 0.4, 17 - H);
+        if (stacked) w.placeBody(0, x - 0.4, 17 - 2 * H);
+        else w.placeBody(0, 83.6, 17 - H);
+        run(w, 20);
+        const jumper = stacked ? 0 : 1;
+        const ev = run(w, sec(1.5), (s) => {
+          const bits = [0, 0];
+          bits[jumper] = (s === 0 ? BIT_JUMP_PRESS : 0) | (s < 60 ? BIT_JUMP : 0);
+          return bits;
+        });
+        expect(ev.some((e) => e.kind === "death"), `x=${x} stacked=${stacked}`).toBe(false);
+      }
+    }
+  });
+
+  it("the platform's session: 12 s at 2-3 players, 16 s at 4-5", () => {
+    for (const [n, s] of [[2, 12], [3, 12], [4, 16], [5, 16]] as const) {
+      const t = parseCoopLevel(coop08, n).things.find((x) => x.def.kind === "terminal" && x.def.link === "plateforme")!;
+      expect(t.def.kind === "terminal" && t.def.timer, `${n} players`).toBe(s);
+    }
+  });
+
+  it("the display case over the start: the grille's prompt moves the saw and puts the spikes away, behind glass", () => {
+    const w = world(2);
+    w.placeBody(0, 7.1, 26 - H); // on terminal 1
+    w.placeBody(1, 3, 26 - H);
+    run(w, 10);
+    const caseSpikes = w.props.spikes.find((s) => s.thing.char === "Y")!;
+    expect(w.props.spikesOut(caseSpikes, w.levelTick)).toBe(true);
+    press(w, 0);
+    const ev = run(w, sec(3.5));
+    expect(sawP(w, "Z")).toBe(1);
+    expect(w.props.spikesOut(caseSpikes, w.levelTick)).toBe(false);
+    expect(ev.some((e) => e.kind === "death")).toBe(false);
+    // Nobody can reach it: glass under it, rock around it (the most a body can rise in the corridor is its 4-high ceiling).
+    const lv = parseCoopLevel(coop08, 2);
+    for (let x = 2; x <= 8; x++) expect(lv.glass.has(21 * lv.width + x)).toBe(true);
   });
 });

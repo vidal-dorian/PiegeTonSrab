@@ -50,17 +50,17 @@ Rows are y (top 0); "top 26" means feet at y 26.
 #################################################################################..#########.......#  11
 ###############################################################################..~~#########.#######  12
 #############################################################################....##..PPP.....#######  13
-######################################################################..#####....##..........#######  14
+######################################################################..#####..####..........#######  14
 ######################################################################..#####..BB............#######  15
 ###########################################################.............#####..BB.....mm.....#######  16
 ###########################################################.............#####..#########.....#######  17
-###########################################################...........AA.......#########.....#######  18
-###########################################################...........AA.77....#####################  19
-###########################################################...........##############################  20
-###########################################################...........##############################  21
+##.......##################################################...........AA.......#########.....#######  18
+##Z......##################################################...........AA.77....#####################  19
+##YYYYYYY##################################################...........##############################  20
+##%%%%%%%##################################################...........##############################  21
 #.........g.........................................................66##############################  22
-#.........g..................................................#######################################  23
-#.........g..................................................#######################################  24
+#.........g.................................................f#######################################  23
+#.........g.................................................f#######################################  24
 #S.....11.g22..........33...........!!........55.44pppppppppp#######################################  25
 ##############oooo#######bbbbbbbb#####dddddddd######################################################  26
 ##############...................#####........######################################################  27
@@ -75,6 +75,7 @@ Rows are y (top 0); "top 26" means feet at y 26.
 | Char | Thing | Where | Settings |
 |---|---|---|---|
 | `1`, `2` | terminal « Ouvre la grille » and its twin | x 7-8 and 11-12, row 25 | link `demo`, on; reply « J'ai fermé la grille, comme demandé. Autre chose ? » |
+| `Z`, `Y`, `%` | the display case over the start: a saw and spikes behind glass | room x 2-8, rows 18-20; glass row 21 (the corridor's ceiling there) | saw `Z` (x 2, row 19) dx 6, speed 2, link `demo`; spikes `Y` (row 20) up, out unless `demo` |
 | `g` | grille | x 10, rows 22-25 | link `demo` |
 | `o` | still mover (one-way floor) over the stairwell | x 14-17, row 26 | link `escalier` (nothing drives it) |
 | — | dip | x 14-45, rows 27-32, floor top 33 (7 under the bridges); the near floor x 18-24 is a 1-thick shelf over it; stairs at its left end: x 17 (top 31), x 16 (top 30), x 14-15 (top 28), then up through `o` | |
@@ -86,13 +87,15 @@ Rows are y (top 0); "top 26" means feet at y 26.
 | `5` | « Range les piques » | x 46-47, row 25 | link `piques`, on, **timer 3 s**; reply « J'ai sorti les piques. C'est plus sûr, non ? » |
 | `4` | « Sors les piques » | x 49-50, row 25 | link `piques`, off, **no timer**; reply « J'ai rangé les piques. Pour de bon : je n'ai pas mis de minuteur. » |
 | `p` | spikes, up | x 51-60, row 25 | out unless `piques` |
+| `f` | spikes, left, on L1's face | x 60, rows 23-24 | out unless `piques` (with `p`) |
 | — | L1 | x 61-69, top 23 (3 over the spikes' floor); room up to row 16 | |
 | `6`, `7` | « Écarte la scie » and its twin | x 68-69 row 22 (L1), x 73-74 row 19 (the pocket) | link `scie`, on, **timer 10 s** |
 | `A` | saw, 2x2, on L2's lip | x 70-71, rows 18-19; up 4 into its slot while `scie` | speed 2 |
 | — | L2 (the pocket) | x 70-78, top 20; 2 high (x 70-76), then open over x 77-78 | |
-| `B` | saw, 2x2, inverted, on L3's lip | x 79-80, rows 15-16; up 3 into its slot while `scie` is off | speed 2 |
+| `B` | saw, 2x2, inverted, on L3's lip | x 79-80, rows 15-16; up 3 into its slot (rows 12-13) while `scie` is off | speed 2 |
+| — | the lip's ceiling | x 79-80, row 14: the lip is 2 high like the mouth, and B parks behind it (saws pass terrain) | |
 | — | L3 | x 79-87, top 17; its mouth x 81-82 is 2 high; the corridor x 83-87 4 high (ceiling row 12, running on over the dip's left part) | |
-| `m` | « Monte la plateforme » | x 86-87, row 16 | link `plateforme`, off, **timer 12 s** |
+| `m` / `M` | « Monte la plateforme » | x 86-87, row 16 | link `plateforme`, off, **timer 12 s** at 2-3 players (`m`), **16 s** at 4-5 (`M`, through `cells`) |
 | `P` | platform, 3 wide | stowed x 85-87, top 13 (flush under the ceiling); out: x 90-92, top 14.5 | dx 5, dy 1.5, speed 3 |
 | — | dip, chimney, ledge | dip x 88-92, floor top 19; chimney x 92 (1 wide) up to the ledge x 93-98, top 12, and the room above it | |
 | `\|` | crate stops | x 89 and x 72, row 9 | |
@@ -112,8 +115,8 @@ No two terminals touch: a body between two adjacent terminals types the left one
 the tests' session. The test pins at least one free cell between any two terminals.
 
 Signs (hints only): « ↓ : demande à Claude », « Session expirée », « 3 s » (bridge and Range),
-« À toi, Ruben ? » (island), « Les tests », « Ça pique. », « La CI », « Une scie chasse l'autre »,
-« Plateforme rangée », « Le bac à sable », « Il faut du poids », « Mise en prod », « Pas de prod
+« Et l'inverse ? » (island), « Les tests », « Ça pique. », « La CI », « Une scie chasse l'autre »,
+« Plateforme rangée » (in the dip, under where it comes out), « Le bac à sable », « Il faut du poids », « Mise en prod », « Pas de prod
 sans tests ».
 
 ## Beats and the exact solution (bots)
@@ -126,10 +129,14 @@ neighbour (the last friend), who types the friends' prompts and climbs on Ruben'
 1. **Grille.** Ruben stands against `g`, nb at terminal 1 types « Ouvre la grille »: it opens.
    Ruben's own prompt there (« J'ai fermé la grille, comme demandé ») shows the inversion. A grille
    Ruben shuts from either side has a terminal on both sides (rule of Part 1), so a friend reopens it.
+   The same prompt slides a saw across a display case over the start and puts its spikes away,
+   behind glass: the campaign's first terminal-driven hazards, shown where nobody can be hurt
+   (cross-level review).
 2. **Session expirée.** The line forms at the near edge, Ruben in front and nb on terminal 3.
    « Déploie le pont » makes bridge 1 solid for 3 s, and everyone runs onto the island (bots: 1.8 s).
 3. **On the island** a friend's « Replie le pont » does nothing (the bridge is folded). Ruben's
-   deploys bridge 2 for 3 s (« À toi, Ruben ? »), and everyone runs onto the landing.
+   deploys bridge 2 for 3 s (the sign only asks « Et l'inverse ? »), and everyone runs onto the
+   landing.
 
 The aha is that the session starts on the press, so the line forms first. Ruben's prompt during a
 friend's session folds the bridge under the others. That is harmless here, and it prepares beat 2.
@@ -150,6 +157,13 @@ Two terminals on the same link: « Range les piques » (3 s) and « Sors les piq
   the strip is 10 long and ends at a wall 3 high (L1), so a stack and a haul are needed. 3 s is
   never enough: the shortcut "a friend's « Range les piques » and a race to L1" dies at every size.
   Players can test this safely by typing with nobody on the spikes and watching the countdown.
+- **The carry (closed in the review round).** A friend on Ruben's head touches terminal 5 and can
+  type it from up there; Ruben then sprints the strip with the stack, the riders jump onto L1 and
+  Ruben jumps at the wall's foot. Before the fix he hung against L1's face above the 0.45-deep floor
+  strip when the 3 s ran out and was hauled up (2-4 players). Now spikes on L1's face (`f`, the same
+  link) come out with the floor ones: whoever still hangs there dies. The shortcut "a tower carried
+  to the wall on a friend's « Range les piques »" plays the review's jump points at every size, and
+  the test keeps a control without the face spikes, where the carry gets onto L1 at 2-4.
 - **The aha.** Ruben's « Sors les piques », inverted and untimed, puts them away for good. His reply
   says so: « Pour de bon : je n'ai pas mis de minuteur. »
 - **Deadly variants.** Ruben's « Range » during a friend's session brings them out at once (cancel).
@@ -171,7 +185,10 @@ L3's lip) down. When the session expires, A comes back down behind the team and 
   over the lip and B is up, so the stack in the pocket's tall end (x 77-78) gets nb onto L3, and the
   haul follows.
 - Both lips have a 2-high ceiling, so no jump goes over a saw. The pocket is 2 high, so no tower
-  there.
+  there. Parked up, B sits behind L3's lip ceiling (row 14): its safe state is safe. Before the
+  review round its slot was open over the lip and a full hop there reached it (head 13.1, B's
+  underside 13.9), also for hauled players pressing jump; the test hops at x 79.4-80.6, alone and
+  from Ruben's head, and fails without that ceiling.
 - **Twin 7.** At 2 players, if the session runs out with only Ruben still on L1, Ruben's own press at
   6 does nothing (« Écarte » inverted is "off", already off). The friend in the pocket restarts it at
   the twin 7 (test).
@@ -185,14 +202,16 @@ L3's lip) down. When the session expires, A comes back down behind the team and 
 The old level's best beat, now with a session: the platform is stowed flush under L3's ceiling.
 
 - **The aha.** « Monte la plateforme » is already true for a friend, so only Ruben's inverted prompt
-  brings it down and out over the dip (« Plateforme rangée »), for 12 s.
+  brings it down and out over the dip (« Plateforme rangée »), for 12 s at 2-3 players and 16 s at
+  4-5 (the review: at 1.5x the bots' pace the 5-player climb needed more than 12 s).
 - **The climb goes in rope order from Ruben's end.** Each one hops from the corridor's end onto the
   platform's left third. The one before him steps into the chimney (the platform's right third) and
   jumps onto the ledge. Then the ledge leads onto the upper floor (2 up, to the left).
 - The bots first swap Ruben and nb at the corridor's end (nb hops back over him), because starting
   with a mid-chain climber leaves two rope neighbours below him (they hold him off the platform's
   middle at 3+ players).
-- **Times.** The climb takes 2.8 s at 2 players and 7.5 s at 5, plus the 1.8 s roll-out, out of 12 s.
+- **Times.** The climb takes 2.8 s at 2 players and 7.5 s at 5, plus the 1.8 s roll-out, out of 12 s
+  (2-3) or 16 s (4-5).
 - **When the session expires**, the platform goes back up. The ceiling stops a rider's head, the
   platform slides away under him, and he drops into the dip (2 deep). Ruben hops out and types again
   (recovery).
@@ -253,10 +272,13 @@ toggle logic, mostly by testing safely, and some by dying.
 
 ## Variants by team size
 
-No cell or thing changes with the team size. Timers are sized for 5 players:
+One thing changes with the team size: the platform's terminal (`m`, 12 s, at 2-3 players; `M`,
+16 s, at 4-5). Timers are sized for 5 players, and the whole solution still finishes when played 1.5
+times as slow (bots.ts `paced`): 72.2 / 76.5 / 81.2 / 87.1 s at 2 / 3 / 4 / 5 players (test at 2 and
+5). At 1.75x the run of beat 6 and the 5-player bridges fail. The margins at the bots' pace:
 - bridges: 1.8 s used of 3;
 - the saw session: 5.7 s used at 5 players to be in the pocket, of 10;
-- the platform: about 9.3 s used of 12;
+- the platform: about 9.3 s used of 16 at 5 players;
 - the crate: 4.5 s used of 7;
 - the run: about 5 s used of the tests' 7.
 
@@ -271,6 +293,7 @@ platform climb are the same at every size.
 | a tower at the near edge, leaning out over the gap | the 4-high ceiling: no 3rd level stands, a 2-tower's top falls short into the dip |
 | a friend types « Replie le pont » | it stays folded; he walks into the dip |
 | a friend's « Range les piques » and a race to L1 | the spikes come back while someone is on them (death at every size) |
+| a tower carried to the wall on a friend's « Range les piques » (review) | the face spikes come back with the floor ones and kill whoever still hangs on L1's face (every size; control without them: gets through at 2-4) |
 | a tower at the landing's end, over the spikes | the 4-high ceiling; a 2-tower's top lands on the spikes |
 | onto L2 without the prompt | saw A at home over the lip kills the jumper |
 | a tower on L1 over saw A | the top dies on A (2 players); placed stacks of 4-5, leaning and steering, never get a top into the pocket (test) |
@@ -293,9 +316,11 @@ platform climb are the same at every size.
 
 ## Deadly moments (5, none in beat 1 or 4)
 
-1. The spikes of Les tests: a friend's 3 s session runs out, or Ruben's « Range » cancels it.
+1. The spikes of Les tests (the floor strip and L1's face): a friend's 3 s session runs out, or
+   Ruben's « Range » cancels it.
 2. Saw A coming back over L2's lip (the session expires, or Ruben cancels it).
-3. Saw B coming down over L3's lip (typing again while someone climbs).
+3. Saw B coming down over L3's lip (typing again while someone climbs). Parked up, it cannot be
+   reached from the lip.
 4. The trapdoor's pit: the session ends with a pusher on it.
 5. The run of La mise en prod: the tests' spikes (their session ends) and the big saw (the porte
    session ends or the toggle is jumped on).
@@ -347,13 +372,29 @@ then pass each other on the narrow shelf. Humans just hop over one another.
     pocket.
 - **Timers at their worst for 5 players**: see Variants. The tightest is the run of beat 6, with
   about 2 s to spare for the bots.
-- **Not done**: random play, and the browser. The client drawing of timers, toggles, expression wires
-  and saws is on the lead's branch (`86c1664`), not in this worktree.
+- **Browser**: screenshots of this worktree's build after the merge (the review fix round; signs,
+  the display case, saw B in its slot behind the lip's ceiling). **Not done**: random play.
+
+## Review fix round (2026-12-01)
+
+Fixed from the independent review:
+- the carried « Range » (face spikes, new shortcut, control in the test);
+- saw B's parked state reachable from L3's lip (the lip's ceiling, test);
+- the platform's session at 1.5x pace for 5 players (12 / 16 s per size; the pace test);
+- « À toi, Ruben ? » named the typist, now « Et l'inverse ? »;
+- « Plateforme rangée » crossed a wall and sat in the corridor's name-label zone, now in the dip;
+- the safe showing of terminal-driven hazards (the display case).
+
+Signs checked on screenshots of this worktree's build (`?coopLocal=5&level=coop08`, spawns 1, 30,
+36, 62, 66, 93).
+
+Not changed: the review's low note that most terminal puzzles resolve as "Ruben types the opposite
+prompt". Beats 2, 3 and 6 add a timer twist, an order or a toggle on top.
 
 ## Open issues
 
-1. **Bot time is 52.6 s at 2 players, against the 80-110 s target.** Note also that
-   `coopLevels.test.ts` caps 2 players at 90 s. The level has six beats and five timed mechanics, and
+1. **Bot time is 52.6 s at 2 players, against the 80-110 s target** (72.2 s at the 1.5x human
+   pace). The level has six beats and five timed mechanics, and
    most of its human time is reasoning the bots skip. Getting to 80 s would mean padding: longer
    walks, or waits of several seconds per beat.
 2. **The crate's return home ignores bodies (engine).** A crate that touches `~` teleports home even

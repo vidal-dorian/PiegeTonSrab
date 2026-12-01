@@ -309,12 +309,12 @@ function climbOrder(n: number): Role[] {
   return line(n);
 }
 
-/** Beat 4, la plateforme: Ruben asks « Monte la plateforme »: Claude brings it down and out for 12 s. */
+/** Beat 4, la plateforme: Ruben asks « Monte la plateforme »: Claude brings it down and out for its session (12 s at 2-3 players, 16 s at 4-5). */
 function platform(n: number): Phase[] {
   const nb = nbOf(n);
   return [
     { name: `4. Ruben to the corridor's end, ${nb} steps back over him`, do: { R: walk(P_EDGE, { ...never, tol: 0.1 }), [nb]: walk(P_EDGE - 0.95, { tol: 0.15 }) }, until: cond.all(cond.near("R", P_EDGE, 0.15), cond.near(nb, P_EDGE - 0.95, 0.3)), timeout: 6 },
-    { name: "4. « Ruben, vas-y, toi ! »: Ruben asks « Monte la plateforme », it comes down for 12 s", do: { R: use() }, until: platformAt(1), timeout: 4 },
+    { name: "4. « Ruben, vas-y, toi ! »: Ruben asks « Monte la plateforme », it comes down for its session", do: { R: use() }, until: platformAt(1), timeout: 4 },
   ];
 }
 
@@ -532,6 +532,69 @@ export const shortcuts: Record<string, CoopSolution> = {
     ];
   },
 
+  /**
+   * Les tests, the review's carry: a tower on Ruben (up to 4: the landing is 4 high), the friend on
+   * his head types the timed « Range les piques » from up there, Ruben sprints the strip with the
+   * tower, the riders jump from the heads onto L1 (top first) and haul, Ruben jumps at the wall's foot.
+   * Before the face spikes (f) Ruben hung against L1's face above the floor strip when the 3 s ran out
+   * and was hauled up at 2-4 players; now the face spikes come out with the floor ones and kill him.
+   */
+  "a tower carried to the wall on a friend's « Range les piques »": (n) => {
+    const line0 = line(n);
+    const stack = line0.slice(0, Math.min(n, 4)); // bottom up: Ruben, his neighbour, ...
+    const walkers = line0.slice(stack.length);
+    const rubenRun: Goal = (() => {
+      let jumped = 0;
+      return {
+        label: "sprint and jump at the wall's foot",
+        step: (c) => {
+          const b = c.w.bodies[c.i]!;
+          if (jumped > 0) {
+            jumped++;
+            return BIT_RIGHT | (jumped < 50 ? BIT_JUMP : 0);
+          }
+          if (b.grounded && b.x + b.width > 60.7) {
+            jumped = 1;
+            return BIT_RIGHT | BIT_JUMP | BIT_JUMP_PRESS;
+          }
+          return BIT_RIGHT;
+        },
+      };
+    })();
+    const rideJump = (at: number, land: number, end: number): Goal => {
+      let j: Goal | null = null;
+      let t = 0;
+      return {
+        label: "ride, jump onto L1, walk on",
+        step: (c) => {
+          if (!j && body(c.w, "R").cx >= at) j = seq(jumpTo(land), walk(end, { ...never, tol: 0.2 }));
+          return j ? j.step({ ...c, t: t++ }) : 0;
+        },
+      };
+    };
+    const phases: Phase[] = [...atLanding(n)];
+    for (let i = 1; i < stack.length; i++) {
+      phases.push({ name: `ATTEMPT: the carry: ${stack[i]} climbs onto ${stack[i - 1]}`, do: { [stack[i]!]: mount(stack[i - 1]!) }, until: cond.on(stack[i]!, stack[i - 1]!), timeout: 8 });
+    }
+    const allOn = (w: CoopWorld) => stack.slice(1).every((r, i) => cond.on(r, stack[i]!)(w));
+    phases.push(
+      { name: "ATTEMPT: the carry: Ruben to terminal 5 with the tower", do: { R: walk(47.6, { ...never, tol: 0.08 }) }, until: (w) => Math.abs(body(w, "R").cx - 47.6) < 0.1 && Math.abs(body(w, "R").vx) < 0.2 && allOn(w), timeout: 8 },
+      { name: `ATTEMPT: the carry: ${stack[1]}, on Ruben's head, types « Range les piques »`, do: { [stack[1]!]: use() }, until: (w) => !spikesOut(w, "p"), timeout: 1 },
+    );
+    const d: Phase["do"] = { R: rubenRun };
+    // The review's jump points (top rider first): [Ruben's x when he jumps, where he lands, where he walks].
+    const jumps: Record<number, Array<[number, number, number]>> = {
+      2: [[58.5, 62.4, 66]],
+      3: [[57.5, 63.4, 67.5], [58.8, 62.4, 66.4]],
+      4: [[56.5, 63.4, 68], [57.7, 62.5, 67], [58.9, 61.6, 66]],
+    };
+    const plan = jumps[Math.min(n, 4)]!;
+    stack.slice(1).reverse().forEach((r, i) => (d[r] = rideJump(...plan[i]!)));
+    walkers.forEach((r) => (d[r] = walk(64, { tol: 0.3 })));
+    phases.push({ name: "ATTEMPT: the carry: sprint, jumps onto L1, haul", do: d, until: (w) => w.bodies.every((b) => b.grounded && b.y + b.height <= 23.01) && body(w, "R").cx > 61.2, timeout: 8 });
+    return [...phases, ...from(n, "saws")];
+  },
+
   /** Les tests without a prompt: the tallest tower at the landing's end (the 4-high corridor), leaning towards L1, the top jumps. */
   "a tower at the landing's end, over the spikes": (n) => [
     ...atLanding(n),
@@ -732,7 +795,7 @@ export const recoveries: Record<string, CoopSolution> = {
       ...upTo(n, "platform"),
       ...p,
       ...c.slice(0, 2),
-      { name: "MISTAKE: Ruben waits on the platform: the session runs out, it goes back up", do: {}, until: cond.all(platformAt(0), (w) => body(w, "R").grounded), timeout: 16 },
+      { name: "MISTAKE: Ruben waits on the platform: the session runs out, it goes back up", do: {}, until: cond.all(platformAt(0), (w) => body(w, "R").grounded), timeout: 22 },
       { name: "Ruben is in the dip (or back on the corridor)", do: {}, until: (w) => body(w, "R").grounded && feetOf(w, "R") >= 17 - 1e-3, timeout: 3 },
       { name: "Ruben hops out of the dip to the corridor's end", do: { R: walk(P_EDGE, { tol: 0.12 }) }, until: cond.near("R", P_EDGE, 0.2), timeout: 6 },
       platform(n)[1]!,
