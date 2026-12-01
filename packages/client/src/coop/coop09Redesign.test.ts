@@ -1,7 +1,7 @@
 /**
  * Les Partiels (coop09), the redesign: the numbers and behaviours docs/coop-levels/coop09.md relies on.
  *
- * - The wall: delay 4 s, 0.9 / 0.84 / 0.72 / 0.66 cells/s; the bots keep a wide margin, a team playing
+ * - The wall: delay 4 s, 0.95 / 0.84 / 0.72 / 0.66 cells/s; the bots keep a wide margin, a team playing
  *   the solution 1.25 and 2 times as slow (bots.ts `paced`) still finishes, 2.5 times as slow is caught.
  * - Ponctualité: the minuterie needs the whole team and holds the bridge 3.5 s after the first one leaves.
  * - Le correcteur: the clock saws are down a third of their period, in counter-phase.
@@ -9,12 +9,15 @@
  *   while B is off.
  * - Le labo: a friend's « Fermer la session » does nothing, Ruben's opens the bridge for 6 s.
  * - The shortcuts only the small team can set up fail at 2 players.
+ * - The review's holes stay closed: plate r is load-bearing (without it the last one off plate m dies
+ *   on the door spikes), and the PC cannot be pushed back into épreuve 1's ditch (a crate stop).
+ * - Human pace: the solution at paced(1.5) still beats every timer, clock and the wall (2 and 5 players).
  */
 import { describe, expect, it } from "vitest";
 import { BIT_DOWN, BIT_DOWN_PRESS, CoopWorld, parseCoopLevel } from "@game/shared/coop";
-import { paced, runSolution } from "@game/shared/coop/bots";
+import { cond, hold, jumpTo, paced, runSolution, seq, walk, when, type Phase } from "@game/shared/coop/bots";
 import { coop09 } from "../../../shared/src/coop/levels/coop09";
-import { smallTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop09.solution";
+import { parts, smallTeamShortcuts, solution } from "../../../shared/src/coop/levels/coop09.solution";
 
 const DT = 1 / 120;
 const H = 0.9;
@@ -55,7 +58,7 @@ describe("Les Partiels (redesign): the deadline", () => {
   it("waits 4 s, then walks slower for bigger teams", () => {
     const speeds = [2, 3, 4, 5].map((n) => parseCoopLevel(coop09, n).deadline!);
     expect(speeds.map((d) => d.delay)).toEqual([4, 4, 4, 4]);
-    expect(speeds.map((d) => d.speed)).toEqual([0.9, 0.84, 0.72, 0.66]);
+    expect(speeds.map((d) => d.speed)).toEqual([0.95, 0.84, 0.72, 0.66]);
   });
 
   it("leaves the bots more than 25 s, and lets a team 1.25 and 2 times as slow through", () => {
@@ -206,6 +209,40 @@ describe("Les Partiels (redesign): the beats", () => {
     steps(w, sec(0.5));
     expect(bridge().open).toBe(true);
   });
+});
+
+describe("Les Partiels (redesign): the review's holes stay closed", () => {
+  it("plate r is load-bearing: on a copy without it, the solution dies on the door spikes (x 37)", () => {
+    const { r: _r, ...legend } = coop09.legend as Record<string, unknown>;
+    void _r;
+    const noR = { ...coop09, rows: coop09.rows.map((row) => row.replace(/rr/g, "##")), legend } as typeof coop09;
+    for (const n of [2, 3, 4, 5]) {
+      const r = runSolution(noR, n, solution);
+      expect(r.ok, `${n} players`).toBe(false);
+      expect(r.failure ?? "", `${n} players`).toMatch(/died \(hazard\) at \(3[78]\./);
+    }
+  });
+
+  it("the PC cannot be pushed back into épreuve 1's ditch (2 players walk into it from its right)", () => {
+    const s = (m: number): Phase[] => [
+      ...parts.ponctualite(m),
+      { name: "over the PC, one by one, while the first saw is up", do: { F0: seq(jumpTo(25.9), walk(25.9, { jump: "never", tol: 0.15 })), R: seq(when((w) => w.bodies[0]!.cx > 25.4, jumpTo(25.0)), walk(25.0, { jump: "never", tol: 0.15 })) }, until: cond.all(cond.near("F0", 25.9, 0.2), cond.near("R", 25.0, 0.2)), timeout: 8 },
+      { name: "both walk back left into the PC", do: { F0: hold(-1), R: hold(-1) }, until: (w) => w.tick > 0 && false, timeout: 3 },
+    ];
+    const r = runSolution(coop09, 2, s);
+    expect(r.failure ?? "").toMatch(/^both walk back left into the PC: timed out/);
+    const pc = r.world.props.crates.find((c) => c.thing.char === "c")!;
+    expect(pc.x).toBeGreaterThanOrEqual(24 - 1e-3);
+    expect(pc.y).toBeCloseTo(23, 3);
+  });
+
+  it("human pace: the solution at paced(1.5) finishes under the wall at 2 and 5 players", () => {
+    for (const n of [2, 5]) {
+      const m = margin(n, paced(coop09, n, solution, 1.5));
+      expect(m.ok, `x1.5 at ${n} players`).toBe(true);
+      expect(m.margin, `x1.5 at ${n} players`).toBeGreaterThan(5);
+    }
+  }, 60_000);
 });
 
 describe("Les Partiels (redesign): the shortcuts the small team can set up", () => {
