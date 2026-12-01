@@ -14,7 +14,75 @@ const never = { jump: "never" as const };
 /** Front to back: F0 leads, Ruben last. */
 const line = (n: number): Role[] => [...friends(n), "R"];
 const allNear = (spots: Array<[Role, number]>, tol = 0.3) => cond.all(...spots.map(([r, x]) => cond.near(r, x, tol)));
-const goTo = (spots: Array<[Role, number]>, o: Parameters<typeof walk>[1] = never): Phase["do"] => Object.fromEntries(spots.map(([r, x]) => [r, walk(x, o)]));
+const goTo = (spots: Array<[Role, number]>, o: Parameters<typeof walk>[1] = never): Phase["do"] => Object.fromEntries(spots.map(([r, x]) => [r, stride(x, o)]));
+
+// --- The traps (2026-12-01) ----------------------------------------------------------------------
+/**
+ * Floor spikes on the way (cell x, floor top): the tunnel's, under the notch in its roof (x 48-52,
+ * 3 high there), and the jury room's doorstep (x 63, the notch over the tunnel's last two cells,
+ * x 61-62, lets the hop start in the tunnel).
+ */
+const SPIKES: Array<{ x: number; floor: number }> = [
+  { x: 50, floor: 12 },
+  { x: 63, floor: 12 },
+];
+/** A walking body's hazard box overlaps a spike cell while its centre is within this of it (0.4 - 0.1 inset). */
+const SPIKE_REACH = 0.3;
+/** Where a body on S2 or the bridge (feet 12) must not jump: under the roof spikes (x 40-43), with a cell of margin. */
+const noHop = (cx: number, feet: number) => Math.abs(feet - 12) < 0.1 && cx > 39.2 && cx < 44.8;
+
+function dirOf(d: number): number {
+  return d > 0 ? BIT_RIGHT : d < 0 ? BIT_LEFT : 0;
+}
+
+/**
+ * walk(x, o), plus the traps: a full jump over a floor spike on the way, taken when the centre is
+ * 0.35-0.9 before the spike's danger edge (in the tunnel's 3-high notch a takeoff from 1.5 before it
+ * to its edge clears it), steering on over it, then towards x once past; and no jump at all under
+ * the roof spikes over the bridge (a stuck walker there waits instead of hopping).
+ */
+export function stride(x: number, o: Parameters<typeof walk>[1] = never): Goal {
+  const inner = walk(x, o);
+  let hopT = -1;
+  let hopDir = 0;
+  let clearX = 0;
+  return {
+    label: `walk ${x} (over the spikes)`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      const feet = b.y + b.height;
+      if (hopT >= 0) {
+        hopT++;
+        if (b.grounded && hopT > 6) hopT = -1;
+        else {
+          const past = hopDir > 0 ? b.cx > clearX : b.cx < clearX;
+          const jump = hopT < 50 ? BIT_JUMP : 0;
+          if (!past) return dirOf(hopDir) | jump;
+          return (inner.step(c) & ~(BIT_JUMP | BIT_JUMP_PRESS)) | jump;
+        }
+      }
+      const d = Math.sign(x - b.cx);
+      if (b.grounded && d !== 0) {
+        for (const s of SPIKES) {
+          if (Math.abs(feet - s.floor) > 0.05) continue;
+          const lo = s.x - SPIKE_REACH;
+          const hi = s.x + 1 + SPIKE_REACH;
+          const ahead = d > 0 ? lo - b.cx : b.cx - hi;
+          const beyond = d > 0 ? x > hi : x < lo;
+          if (beyond && ahead > 0.35 && ahead < 0.9) {
+            hopT = 0;
+            hopDir = d;
+            clearX = d > 0 ? hi + 0.2 : lo - 0.2;
+            return dirOf(d) | BIT_JUMP | BIT_JUMP_PRESS;
+          }
+        }
+      }
+      const bits = inner.step(c);
+      return noHop(b.cx, feet) ? bits & ~(BIT_JUMP | BIT_JUMP_PRESS) : bits;
+    },
+    done: (c) => hopT < 0 && inner.done!(c),
+  };
+}
 /** Front to back from x (the front on the right), spaced by gap. */
 const queue = (roles: Role[], x: number, gap = 1.0): Array<[Role, number]> => roles.map((r, k) => [r, x - gap * k]);
 export const feetOf = (w: CoopWorld, r: Role) => body(w, r).y + body(w, r).height;
@@ -307,7 +375,7 @@ export const shortcuts: Record<string, CoopSolution> = {
     const gap = shortOfPlate(n);
     return [
       ...upToJury(n),
-      { name: "Ruben at the jury's terminal, the friends short of the plate", do: { ...goTo(gap), R: walk(AT_JURY, never) }, until: cond.all(allNear([...gap, ["R", AT_JURY]], 0.3), (w) => !cond.plateActive("p")(w)), timeout: 10 },
+      { name: "Ruben at the jury's terminal, the friends short of the plate", do: { ...goTo(gap), R: stride(AT_JURY) }, until: cond.all(allNear([...gap, ["R", AT_JURY]], 0.3), (w) => !cond.plateActive("p")(w)), timeout: 10 },
       { name: "ATTEMPT: Ruben prompts « Lance la démo » with the plate empty", do: { R: use() }, until: cond.gateOpen("e"), timeout: 2 },
       ...fromJury(n),
     ];
@@ -323,6 +391,40 @@ export const shortcuts: Record<string, CoopSolution> = {
     ...desk(n).slice(1),
     { name: "the key's carrier opens the door, everyone in", do: { "*": () => enter() }, until: cond.won, timeout: 20 },
   ],
+
+  // The traps (2026-12-01): careless attempts that must fail by a death (the checker's output
+  // reads « ... died (hazard) » in the ATTEMPT phase).
+
+  /** The tunnel's spike (x 50, under the notch): the team walks along the tunnel without a hop. The front one walks onto it and dies. */
+  "the team walks through the tunnel's spike": (n) => {
+    const spots = queue(line(n), AT_GRILLE, 0.95).map(([r, x]): [Role, number] => [r, r === "R" ? Math.min(x, ON_Q) : x]);
+    return [
+      ...sas(n),
+      ...escalier(n),
+      { name: "ATTEMPT: off the staircase and along the tunnel to the trap question, walking over the spike", do: Object.fromEntries(spots.map(([r, x]) => [r, walk(x, {})])), until: allNear(spots, 0.3), timeout: 12 },
+      ...question(),
+      ...fromJury(n),
+    ];
+  },
+
+  /** The roof spikes over the bridge (x 40-43): F0 hops on the bridge on his way to the tunnel. His head meets them. */
+  "a hop on the bridge under the roof spikes": (n) => [
+    ...sas(n),
+    ...escalier(n),
+    { name: "the team along S2 onto the bridge, F0 under the roof spikes", do: goTo(queue(line(n), 41.5, 0.95), {}), until: allNear(queue(line(n), 41.5, 0.95), 0.25), timeout: 8 },
+    { name: "ATTEMPT: F0 hops on the bridge, then walks on into the tunnel", do: { F0: seq(hop(), walk(TUNNEL + 1, never)) }, until: cond.near("F0", TUNNEL + 1, 0.3), timeout: 4 },
+    ...laDemo(n),
+  ],
+
+  /** The jury room's doorstep spike (x 63): the friends hop it on their way to the plate, Ruben walks in without a hop. */
+  "Ruben walks into the jury room without hopping the doorstep spike": (n) => {
+    const spots: Array<[Role, number]> = [...plateSpots(n), ["R", AT_JURY]];
+    return [
+      ...upToJury(n),
+      { name: "ATTEMPT: into the jury room, the friends hopping the doorstep spike, Ruben walking onto it", do: { ...goTo(plateSpots(n)), R: walk(AT_JURY, never) }, until: cond.all(allNear(spots, 0.3), cond.plateActive("p")), timeout: 10 },
+      ...demo(n),
+    ];
+  },
 };
 
 /**
@@ -346,7 +448,7 @@ export const bigTeamShortcuts: Record<string, CoopSolution> = {
       ...upToJury(n),
       {
         name: "into the jury room: Ruben on the plate's left end, F0 off it against e, the others on it",
-        do: { ...goTo(onPlate), F0: walk(73.56, { ...never, tol: 0.06 }), R: walk(69.5, never) },
+        do: { ...goTo(onPlate), F0: stride(73.56, { ...never, tol: 0.06 }), R: stride(69.5) },
         until: cond.all(allNear([...onPlate, ["R", 69.5]], 0.25), offPlate, (w) => body(w, "F0").grounded, cond.plateActive("p")),
         timeout: 10,
       },
@@ -436,7 +538,7 @@ export const recoveries: Record<string, CoopSolution> = {
     const short = shortOfPlate(n);
     return [
       ...upToJury(n),
-      { name: "Ruben at the jury's terminal, the friends still short of the plate", do: { ...goTo(short), R: walk(AT_JURY, never) }, until: cond.all(allNear([...short, ["R", AT_JURY]], 0.3), (w) => !cond.plateActive("p")(w)), timeout: 10 },
+      { name: "Ruben at the jury's terminal, the friends still short of the plate", do: { ...goTo(short), R: stride(AT_JURY) }, until: cond.all(allNear([...short, ["R", AT_JURY]], 0.3), (w) => !cond.plateActive("p")(w)), timeout: 10 },
       { name: "Ruben prompts too early: no power, nothing happens", do: { R: use() }, until: cond.all(timer(0.5), (w) => !cond.gateOpen("e")(w)), timeout: 2 },
       ...fromJury(n),
     ];
