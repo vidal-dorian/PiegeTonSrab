@@ -8,10 +8,15 @@
  */
 import type { CardKind, Dir, PlacedObject } from "./objects";
 import type { RoundVerdict, ScoreLine } from "./rules";
+import type { SideTotal } from "./teams";
 
 export const SERVER_PORT = 2567;
 export const ROOM_NAME = "game";
-export const MAX_PLAYERS = 5;
+/**
+ * Players in a versus room (raised from 5 to 6 on 2026-12-02). Also the number of colours and
+ * spawn seats; co-op has its own cap (COOP.maxPlayers).
+ */
+export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 16;
 /**
  * Error code of a join the session refused (game already started, room full): the client
@@ -42,7 +47,10 @@ export const TIMING = {
   blockDelay: 300,
   /** The same player can't stomp the same victim twice within this long. */
   stompCooldown: 350,
-  /** No bumping or stomping this soon after the race starts: everyone starts on the same cell. */
+  /**
+   * No bumping or stomping this soon after the race starts: bodies start side by side on the
+   * spawn pad, and the 6th seat shares S with seat 0 (level.ts, SPAWN_SEAT_OFFSETS).
+   */
   contactGrace: 800,
   /** A dead player's block requests are answered at most this often (each one can cost a path check). */
   blockThrottle: 500,
@@ -70,9 +78,18 @@ export const STOMP_MAX_DISTANCE = 3;
 export interface LobbyPlayer {
   id: string;
   name: string;
-  /** Index in the player colour list: 0 black, 1 white, 2 blue, 3 green, 4 purple. */
+  /**
+   * Index in the player colour list (0 black, 1 white, 2 blue, 3 green, 4 purple, 5 pink).
+   * Unique in the room: it is also the player's spawn seat and their identity on screen.
+   * Never the team (see `team`).
+   */
   color: number;
   connected: boolean;
+  /**
+   * The team this player picked (index in TEAMS, teams.ts), or null: plays alone. The current
+   * pick, for the lobby; scoring uses the snapshot taken at game start (`gameStart.teams`).
+   */
+  team: number | null;
 }
 
 export interface LobbyInfo {
@@ -138,6 +155,13 @@ export type ServerMessage =
       holdMs: number;
       /** Scores so far, for a player who joins a running game again (absent at a real start). */
       totals?: Record<string, number>;
+      /**
+       * Team of every player of this game (player id -> TEAMS index, or null: alone), frozen
+       * when the game started: what scoring, the eraser and kill credit use for the whole game,
+       * even after a player left or changed their lobby pick. Feed it to the teams.ts helpers.
+       * Sent again on a resync, and renamed with a "renamed" message like any player id.
+       */
+      teams: Record<string, number | null>;
     }
   /**
    * A player came back under a new connection id (see GameSession.takeOver): clients rename
@@ -208,7 +232,17 @@ export type ServerMessage =
       totals: Record<string, number>;
       endsAt: number;
     }
-  | { type: "over"; winner: string; totals: Record<string, number>; rounds: number }
+  | {
+      type: "over";
+      /** The winner: the best-scoring member of the winning side (the lone winner). */
+      winner: string;
+      /** The winning team (TEAMS index), or null when a player alone won. */
+      winnerTeam: number | null;
+      totals: Record<string, number>;
+      /** Every side's total, best first (see sideTotals in teams.ts). */
+      sides: SideTotal[];
+      rounds: number;
+    }
   | { type: "pong"; c: number; s: number }
   | { type: "error"; message: string };
 
@@ -217,6 +251,11 @@ export type ServerMessage =
 export type ClientMessage =
   | { type: "setTarget"; targetScore: number }
   | { type: "start" }
+  /**
+   * Pick a team (index in TEAMS) or none (null: play alone). Accepted in the lobby and on the
+   * end screen (for a rematch); anything else, or an invalid value, is ignored silently.
+   */
+  | { type: "setTeam"; team: number | null }
   /**
    * Current choice during placement; `done` when the player pressed "Valider la pose". A
    * validated choice may hold fewer objects than needed (the others were discarded).

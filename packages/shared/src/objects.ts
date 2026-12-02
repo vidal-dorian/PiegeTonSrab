@@ -314,13 +314,19 @@ export interface KillerPrefs {
   victimId?: string | null;
   /** Players who recently pushed the victim (see TIMING.pushCredit). */
   pusherIds?: readonly string[];
+  /**
+   * The victim's teammates (teammatesOf in teams.ts, from the game's team snapshot): their
+   * traps score nothing on the victim, so they rank after every opponent's trap.
+   */
+  teammateIds?: readonly string[];
 }
 
 /**
  * The object that kills a body touching hazards at round time `t`, or null. When several
- * touch in the same step: a trap of a recent pusher, then a trap of any other player, then
- * map objects and the victim's own traps; within a rank the hazard whose centre is closest
- * to the body's centre, then the newest object (highest id).
+ * touch in the same step: a trap of a recent pusher (not a teammate), then a trap of any
+ * other opponent, then a teammate's trap (worth nothing), then map objects and the victim's
+ * own traps; within a rank the hazard whose centre is closest to the body's centre, then the
+ * newest object (highest id). So a kill that can go to an opponent always does.
  */
 export function findKiller(
   objects: readonly PlacedObject[],
@@ -340,7 +346,7 @@ export function findKiller(
     for (const hz of hazardsOf(obj, t)) {
       if (!boxHitsHazard(box, hz, vy, vx)) continue;
       const o = obj.ownerId;
-      const rank = o && o !== prefs.victimId ? (prefs.pusherIds?.includes(o) ? 0 : 1) : 2;
+      const rank = !o || o === prefs.victimId ? 3 : prefs.teammateIds?.includes(o) ? 2 : prefs.pusherIds?.includes(o) ? 0 : 1;
       const hx = hz.shape === "circle" ? hz.cx : hz.x + hz.w / 2;
       const hy = hz.shape === "circle" ? hz.cy : hz.y + hz.h / 2;
       const d = (hx - cx) ** 2 + (hy - cy) ** 2;
@@ -527,7 +533,8 @@ export function objectsLeaningOn(objects: readonly PlacedObject[], target: Place
 
 /**
  * The object `playerId` may erase at (x, y), or null with the reason (in French, shown to
- * the player). Only objects placed by other players: not the level's own, not your own.
+ * the player). Only objects placed by opponents: not the level's own, not your own, not a
+ * teammate's (`teammateIds`: teammatesOf in teams.ts, from the game's team snapshot).
  * Whether erasing keeps a path to the finish is checked separately (erasureKeepsPath).
  */
 export function erasableAt(
@@ -535,17 +542,24 @@ export function erasableAt(
   x: number,
   y: number,
   playerId: string,
+  teammateIds: readonly string[] = [],
 ): { target: PlacedObject; reason: null } | { target: null; reason: string } {
   const target = objects.find((o) => o.x === x && o.y === y);
   if (!target) return { target: null, reason: "Rien à gommer ici" };
   if (target.ownerId === undefined) return { target: null, reason: "Fait partie du niveau" };
   if (target.ownerId === playerId) return { target: null, reason: "C'est ton objet" };
+  if (teammateIds.includes(target.ownerId)) return { target: null, reason: "C'est l'objet d'un coéquipier" };
   // Spikes lean on it: they would be left floating in mid-air.
   if (objectsLeaningOn(objects, target).length > 0) return { target: null, reason: "Des pics sont posés dessus" };
   return { target, reason: null };
 }
 
-/** Whether a player has anything to erase, so the eraser is only dealt when it is useful. */
-export function hasErasable(objects: readonly PlacedObject[], playerId: string): boolean {
-  return objects.some((o) => o.ownerId !== undefined && o.ownerId !== playerId && erasableAt(objects, o.x, o.y, playerId).target);
+/**
+ * Whether a player has anything to erase (an opponent's object, see erasableAt), so the
+ * eraser is only dealt when it is useful.
+ */
+export function hasErasable(objects: readonly PlacedObject[], playerId: string, teammateIds: readonly string[] = []): boolean {
+  return objects.some(
+    (o) => o.ownerId !== undefined && o.ownerId !== playerId && erasableAt(objects, o.x, o.y, playerId, teammateIds).target,
+  );
 }
