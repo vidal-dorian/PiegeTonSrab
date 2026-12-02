@@ -107,10 +107,11 @@ export function parseLevel(def: LevelDefinition): Level {
 
 // --- Spawn pad -----------------------------------------------------------------------------
 //
-// Up to five players start each race together. Stacked on the single "S" cell they would all
+// Up to six players start each race together. Stacked on the single "S" cell they would all
 // overlap (and a trap placed next to S would kill everyone at once), so the start is a pad:
 // the S cell, SPAWN_PAD_HALF_WIDTH cells on each side on the same row, and SPAWN_PAD_HEADROOM
-// rows above those cells. Each seat (the player's colour index) gets its own cell on the pad.
+// rows above those cells. Seats 0..4 (the player's colour index) each get their own cell on
+// the pad; the 6th seat (5) shares S with seat 0, see SPAWN_SEAT_OFFSETS.
 // The pad sits inside the wider protected start zone (see "Protected zones" below): nothing
 // may be placed there (objects.ts, canPlaceAt) and cannon balls break at its edge
 // (objects.ts, prepareObjects), so no cannon can fire into it.
@@ -119,7 +120,7 @@ export function parseLevel(def: LevelDefinition): Level {
 // with headroom that no object can ever occupy, so every seat can walk to S and S's reach
 // is everyone's reach. spawnPadProblems is what guarantees that floor exists.
 
-/** Pad cells on each side of S, on the S row. 2 gives five cells: one per seat. */
+/** Pad cells on each side of S, on the S row. 2 gives five cells: one per seat 0..4. */
 export const SPAWN_PAD_HALF_WIDTH = 2;
 /** Empty rows required above the pad floor, so a player can stand and jump off any seat. */
 export const SPAWN_PAD_HEADROOM = 2;
@@ -128,8 +129,14 @@ export const SPAWN_PAD_HEADROOM = 2;
  * practice and the tutorial use seat 0, so they spawn exactly where they always did); the
  * next seats alternate left and right so a small room stays bunched around S.
  * The body is 0.8 cells wide and centred in its cell, so neighbours stand 0.2 cells apart.
+ *
+ * The 6th seat (rooms of 6 since 2026-12-02) shares S with seat 0: six bodies don't fit in
+ * five cells without sub-cell positions, and the maps were not reworked. The overlap is
+ * harmless: no contact counts in the first TIMING.contactGrace, a bump only fires on a new
+ * touch, never inside the protected start zone, and nothing can be placed within one cell of
+ * any seat. This relaxes the 2026-11-25 "not stacked" decision for the 6th player only.
  */
-export const SPAWN_SEAT_OFFSETS: readonly number[] = [0, -1, 1, -2, 2];
+export const SPAWN_SEAT_OFFSETS: readonly number[] = [0, -1, 1, -2, 2, 0];
 
 /** Whether (x, y) is on the spawn pad (floor row or headroom). Cells outside the level never are. */
 export function isSpawnPadCell(level: Level, x: number, y: number): boolean {
@@ -166,7 +173,7 @@ function isStandingCell(level: Level, x: number, y: number): boolean {
 }
 
 /**
- * The cell a seat (player colour index, 0..4) spawns in. On a level whose pad is broken the
+ * The cell a seat (player colour index, 0..5) spawns in. On a level whose pad is broken the
  * seat falls back to S, so a bad map stacks players as before instead of spawning one in a
  * wall or over a pit.
  */

@@ -33,11 +33,12 @@ Default:
 - Draw: each player is offered random objects and keeps as many as they place this round (see below). Proposed: offer the number to keep plus 2 (4 offered for 2 kept, 5 for 3).
 - Placement is simultaneous and hidden: players see who has finished placing, never where.
 - Placement rules: an object cannot be placed on the spawn pad (see below), on the finish, or on top of another object.
-- Players per room: 2 to 5 (raised from 4 by Dorian on 2026-11-25). The game is designed for 3 to 5; with 2 it still works but traps matter less.
+- Players per room: 2 to 6 (raised from 4 to 5 by Dorian on 2026-11-25, then to 6 on 2026-12-02 together with teams, see "Teams (versus)"). The game is designed for 3 to 6; with 2 it still works but traps matter less. The maps were not reworked for 6.
 
 Decided (2026-11-25, with Dorian): the start is a protected 5-seat spawn pad, so five players do not start stacked on one cell (where one trap next to S would kill everyone at once).
 
 - The pad is the S cell plus 2 cells on each side on the same row (5 floor cells), and the 2 rows above them. Each seat (the player's colour index) spawns on its own pad cell: offsets 0, -1, +1, -2, +2 from S, so seat 0 (solo, practice, tutorial) is S itself and a small room stays bunched around S.
+- Since 2026-12-02 (rooms of 6) a 6th seat exists: offset 0, so seat 5 shares S with seat 0 (`SPAWN_SEAT_OFFSETS = [0, -1, 1, -2, 2, 0]`). This relaxes the "not stacked" decision above for the 6th player only (a default, not yet discussed with Dorian): seats 0 to 4 and `respawn` of seat 0 are unchanged, and two bodies on one cell are harmless at the start because contacts are off in the start zone and during the first 0.8 s. The other way, a 7-cell pad, would have needed every map's pad widened.
 - Nothing can ever be placed on the pad: no round object, no dead player's block, no practice-editor object (`canPlaceAt` in `objects.ts` refuses every pad cell). Since 2026-11-26 the pad sits inside a wider protected start zone (see "Protected zones and spikes on walls" below).
 - A map's pad must be empty floor on solid ground (terrain or a map `=` platform, not a spring) with 2 empty rows above. `check-level` reports a broken pad and `packages/client/src/spawn.test.ts` checks every map. On a map whose pad is broken, a seat falls back to S. Code: the "Spawn pad" part of `packages/shared/src/level.ts`.
 - Reachability stays rooted at S alone: the pad is flat, free floor that nothing can occupy, so every seat can walk to S.
@@ -48,7 +49,7 @@ Decided (2026-11-24):
 
 - Each player places 3 objects per round at the start of a game, then 2 objects per round once a given number of rounds have been played. Keep both counts and the switch-over round in the game config so they can be changed after playtests. This replaces the earlier one-object-per-round design wherever it appears below.
 - Decided (2026-11-25, by Dorian): 3 objects in rounds 1 to 3, then 2 from round 4 on (`objectsEarly` 3, `objectsLate` 2, `switchAfterRound` 3 in `DEFAULT_GAME_CONFIG`). This settles both the switch-over round and the earlier doubt about "2 objects drawn at random".
-- Decided (2026-11-25, by Dorian): with 5 players, 2 objects from round 1 (`lateOnlyFromPlayers` 5). Objects pile up on one map, so 5 players at 3-then-2 filled it about 25 % faster than 4; this keeps a full room close to a 4-player game.
+- Decided (2026-11-25, by Dorian): with 5 players, 2 objects from round 1 (`lateOnlyFromPlayers` 5). Rooms of 6 (2026-12-02) get the same 2 objects from round 1; the stress test below was not run again at 6 players. Objects pile up on one map, so 5 players at 3-then-2 filled it about 25 % faster than 4; this keeps a full room close to a 4-player game.
 - Placement lasts 35 seconds (replaces the 25-second default).
 - Some levels scroll horizontally, with a camera following the player. Single-screen levels (32 by 18 cells, as in the mockups) remain possible; the level format and the camera must support any width.
 - The placement screen shows the whole level zoomed out to fit, so no scrolling is needed while placing.
@@ -99,9 +100,10 @@ Defaults added while building step 4 (2026-11-24), not yet discussed with Dorian
 
 - Colyseus is used for rooms, connections and reconnection only. Its automatic state sync is not used: every exchange is an explicit message, all listed in `packages/shared/src/protocol.ts`.
 - All game logic (lobby, rounds, placement checks, scoring) is one network-free class, `GameSession`, in the shared package. The server room only plugs it into Colyseus, and the offline solo mode runs the same class in the browser.
-- A room is joined with a 4-letter code (no I or O) or a link `?salon=CODE`. Up to 5 players (`MAX_PLAYERS`), colours by order of arrival (black, white, blue, green, purple; `packages/client/src/render/playerColors.ts`, one colour per seat). The first player is the host and picks 10 or 25 points; if the host leaves, the next player becomes host.
+- A room is joined with a 4-letter code (no I or O) or a link `?salon=CODE`. Up to 6 players (`MAX_PLAYERS`, 5 before 2026-12-02), colours by order of arrival (black, white, blue, green, purple, pink; `packages/client/src/render/playerColors.ts`, one colour per seat; only ever append to that list, co-op and the tutorial use the indices). The first player is the host and picks 10 or 25 points; if the host leaves, the next player becomes host.
 - The host can start alone; the solo scoring exception then applies. This is meant for testing.
 - Nobody can join a game in progress. A dropped player has 30 seconds to reconnect and gets the current phase back.
+- A page reloaded in the lobby arrives as a new connection while the old one waits out its 30 s window. Since 2026-12-02 the new connection takes that disconnected entry back when the browser key matches (`GameSession.addPlayer`): team, colour/seat and host role are kept and no second seat is used. Only a disconnected entry is taken: a second tab of a connected player still gets a seat of its own.
 - Placement checks on the client and on the server both use `DEFAULT_MOVEMENT`, so tuning-panel values must be pasted there before they count for the server. The tuning panel (Tab) exists in dev builds only (Decided 2026-11-25, by Dorian: in a real game it let anyone change their own gravity); production builds play with the defaults and clear values an older build saved.
 - Other players are drawn 100 ms in the past, interpolated between position updates (20 per second).
 - A dead player's block becomes solid 300 ms after the server accepts it, and never inside a running player's body.
@@ -153,6 +155,8 @@ Defaults chosen to implement them (2026-11-26, not yet discussed with Dorian):
 
 ## Map stress test for 5 players
 
+Rooms take 6 players since 2026-12-02; the maps were kept as they are (Decided by Dorian) and this stress test was not run again with `--players 6` (6 players place 2 objects each from round 1, as 5 do, so a full room adds one player's objects per round).
+
 Added on 2026-11-25 (defaults, not yet discussed with Dorian). Objects stay on the map for the whole game, so a map that is fine at round 1 can be a wall of saws by round 10 with 5 players. `check-level` only looks at the empty map, so `packages/shared/scripts/stress-level.ts` replays the placement side of a whole game:
 
 ```bash
@@ -189,6 +193,8 @@ Result on 2026-11-26, after the protected zones and turned spikes and springs (5
 Everything else holds: T1 (closest: Le Grand Huit, 59 % pooled over rounds 14-16), T2 (≤ 22 % at round 10), T4 standing cells (≥ 57 %), T5 (≥ 19 free cells around F; the finish zone guarantees room there). La Jungle's spike patches are now solid one-cell blocks you hop over; running into their side no longer kills.
 
 Fix on 2026-12-02 (found by the 16-round stress run of the new map Le Volcan): the quick path check missed the cells above the map. Players move through the open sky above row 0, and the reach graph records those cells (`y * width + x`, so negative numbers), but `footprintCells` dropped every cell with `y < 0`. Spikes on the top row pointing up have their strip there, so the guard kept a path over the top edge that the full rebuild found cut, and Le Volcan became unreachable from round 11 on one seed. The footprint now keeps those cells. A regression test (`mechanics.test.ts`, "spikes on the top row pointing up") replays the cut-down case and fails with the old footprint. The change only makes the quick check stricter, so it can only turn a wrong acceptance into a full rebuild.
+
+Fix on 2026-12-02 (CI): the co-op replay budget test (`coopPredictBench.test.ts`, "replays 20 steps of a 5-player level in under 2 ms") compared wall-clock time with 2 ms and failed in 4 of 11 GitHub runs (medians 2.0 to 2.45 ms for code that costs about 1 ms on a quiet machine), even with its 5 retries. Two causes: the first levels were measured with cold code (coop03 at 1.95 ms alone, 0.84 ms once warm), and the runner's speed and load. Now every level is warmed up before any is measured, and each replay is timed next to a fixed reference workload (`refWork`), alternating which runs first; the budget applies to the median ratio, turned back into milliseconds at the dev container's speed (`REF_BASELINE_MS` = 1.6 ms, refWork's median there). Measured: 0.39 to 0.97 ms alone, the same with the test pinned to one CPU next to two busy loops (raw times up 15 to 35 %), up to 1.30 ms in the full suite; a replay made three times slower fails (coop03 at 2.24 ms). If the code is ever moved to much faster or slower hardware as the reference, re-measure `REF_BASELINE_MS` there.
 
 ## Map likeness check
 
@@ -266,6 +272,7 @@ Your 2 most valuable victims per round count at full value (`killCap`); each fur
 - Dying to your own object gives you nothing.
 - Death happens on the first step with any lethal contact. If several hazards touch in that step, the kill goes to a trap of a recent pusher, then to another player's trap (the one closest to the body's centre, then the newest), and only then to a map object or the victim's own trap (`findKiller`).
 - Scores can be halves: they are shown with a French decimal comma ("2,5"); `gameWinner` and the target score work unchanged.
+- With teams (2026-12-02, see "Teams (versus)"): each player still scores exactly as in the table; a team's score is the sum of its members' points, and a side (a team, or a player alone) wins at the target alone in first place. A trap kills teammates too, but a teammate kill scores 0, takes none of the owner's 2 full-value victims, and is listed apart on the score screen. When a victim touches several traps in one step, an opponent's trap gets the kill before a teammate's (`findKiller`: a pusher's trap, then an opponent's, then a teammate's, then map objects and the victim's own).
 
 Decided (2026-11-25, by Dorian), push-kills:
 
@@ -288,6 +295,34 @@ Defaults added with the 0.5 rule (2026-11-25, after an audit of 27 reproduced sc
 - A racer who drops and reconnects during the countdown or the race runs again, and their trap death counts. A client that rejoins gets its real status (dead or finished players resume as spectators) and the round's trap deaths so far, so its kill notices stay right.
 - The server only credits an object of the kill family (`OBJECT_DEFS[kind].family === "kill"`) and never a fall.
 - A pit right after another player's spring or vine still scores 0: springs and vines are help objects, not traps.
+
+## Teams (versus)
+
+Decided (2026-12-02, by Dorian):
+
+- Players form teams in the lobby: each player picks a team, or none and plays alone. Any number of teams, any number of players per team.
+- A team's score is the sum of its members' points. Each player scores exactly as before (see Scoring).
+- Traps kill teammates too, but a teammate kill scores nothing.
+- Rooms hold at most 6 players (was 5). The maps are not reworked.
+- Teams are picked by each player clicking a team in the lobby.
+
+Defaults (2026-12-02), not yet discussed with Dorian:
+
+- A "side" is a team or a player alone; sides compete. Nobody in a team is the free-for-all and behaves exactly as before (a property test checks it). Every team rule is a pure function of `packages/shared/src/teams.ts` (`sideKey`, `areTeammates`, `teammatesOf`, `sideTotals`, `winningSide`, `leadingSide`, `startBlocker`), used by the session, the in-race kill notices, the score screens and the crown, so they never disagree.
+- Six teams (one per possible player), each with a French name, an ink symbol and a colour: Équipe Étoile, Cercle, Triangle, Carré, Losange, Croix (colours in "Art direction"). `Player.color` stays the body colour, spawn seat and identity; the team is a separate field.
+- Team membership for scoring is a snapshot taken when the game starts (`gameStart.teams`, sent again on a resync and renamed when a player comes back under a new id), so it survives a player leaving; a member who left still counts for the team's total. The lobby pick (`LobbyPlayer.team`) can change in the lobby and on the end screen, for the next game.
+- Protocol: `setTeam { team: number | null }` is accepted in the lobby and on the end screen (a rematch with new teams), ignored silently anywhere else or when invalid (never an `error`, which the lobby treats as fatal). `over` keeps `winner` (the best member of the winning side) and adds `winnerTeam` and `sides` (every side's total, best first). Teams persist across "Rejouer" and "Retour au salon".
+- Start rule: with 2 or more connected players there must be at least 2 sides; otherwise the server ignores `start`, and the lobby (and the end screen's "Rejouer") is disabled with "Il faut au moins deux camps.". One player alone can always start (solo test).
+- "First", "only finisher" and "everyone finished" stay per player: a whole team finishing is not "everyone finished".
+- Push credit unchanged: +2 only when the pusher owns the trap; pushing an opponent into a teammate's trap gives that teammate +1, which the team gets.
+- Eraser: a player can't erase a teammate's object ("C'est l'objet d'un coéquipier"), like their own; the eraser is only dealt when an opponent's object can be erased.
+- Interface: the lobby shows "Ton équipe" chips (Seul + the six teams, symbol and name) for every player, each player's team badge, teammates listed together, and the player count out of 6. In the race and on the placement screen's status pills each player wears their team's symbol. The top bar shows the player's team total (with their own points beside it) and the other sides' totals, each team with its badge and short name ("● Cercle 2"), or the badge alone from 4 other sides on, to stay on one line. The round score screen groups players by side with a subtotal row per team; the "Pièges" cell lists teammates killed apart ("1 (1 coéquipier tué)"). The crown goes to every member of the side leading alone with points. The end screen says "L'équipe Étoile gagne !" with the members, and offers the team chips for the next game. A teammate kill shows "Alice a tué son coéquipier Bob (0 point)" with no burst; when someone else pushed the victim in, the notice names the pusher instead ("Eve a poussé Bob dans le piège de son coéquipier Alice (0 point)"). The texts are in `packages/client/src/ui/killNotice.ts`. The score screen's only-finisher column is "Seul arrivé", since "Seul" is the no-team chip. The rules screen has an "En équipe" section.
+
+What to playtest:
+
+- Uneven teams: with summed points a team of 3 reaches 10 or 25 much faster than a lone player or a team of 2. Is that fun as it is, or should a team's total be scaled (average, or a target that grows with the team)?
+- Seat 5 stacked on S with seat 0: does the shared start cell feel wrong, given that contacts are off at the start?
+- Are the team stickers readable at race speed, and are yellow and lime, or sky blue and the blue body, ever confused?
 
 ## Rules screen and tutorial
 
@@ -372,7 +407,8 @@ Colour rules (Decided):
 
 - Red means it kills. Nothing else is red.
 - Orange means it helps, and is also used for the interface (timer, finish flag, main button).
-- Players are black, white, blue, green and, since rooms take 5 players, purple (`#8a4fc7`). No player is orange or red.
+- Players are black, white, blue, green and, since rooms take 5 players, purple (`#8a4fc7`), and since rooms take 6 (2026-12-02, default not yet discussed with Dorian), pink (`#e0609e`). No player is orange or red.
+- Teams (2026-12-02, default not yet discussed with Dorian): six team colours that are none of the above, each always shown with its ink symbol and usually its name, never by colour alone: yellow star `#e8b923`, turquoise circle `#1fa59a`, lime triangle `#93c02b`, brown square `#7b4b2a`, sky blue diamond `#7cc6ec`, grey cross `#8c8c8c` (`TEAMS` in `packages/shared/src/teams.ts`). In the race a player wears their team's symbol low on the body, like a sticker with a white rim (readable on a black body), a little towards the back so a round symbol never reads as a mouth. The body colour stays the player's own: teammates are told apart by colour and recognised by the sticker.
 - Never rely on colour alone: object cards also carry a text label ("TUE" or "AIDE").
 
 Values used in the mockups:
@@ -385,7 +421,8 @@ Values used in the mockups:
 | Surfaces (platforms, cards) | `#ffffff` |
 | Orange | `#f07a2e` |
 | Danger red | `#b3361a` |
-| Players | `#161616`, `#ffffff`, `#2b59c3`, `#3fa35c`, `#8a4fc7` (5th seat, added later) |
+| Players | `#161616`, `#ffffff`, `#2b59c3`, `#3fa35c`, `#8a4fc7` (5th seat, added later), `#e0609e` (6th seat, 2026-12-02) |
+| Teams | `#e8b923` star, `#1fa59a` circle, `#93c02b` triangle, `#7b4b2a` square, `#7cc6ec` diamond, `#8c8c8c` cross |
 
 - Outlines are 2.5 px. Shadows are solid and offset down-right (`3px 5px 0 #161616`).
 - Fonts (Google Fonts): Fredoka for titles and buttons, Rubik for interface text, Permanent Marker for short handwritten notes.
@@ -1791,6 +1828,8 @@ Traps from level 5 on (2026-12-01, asked by Dorian: « des pièges pour rendre p
   `coop10aMontee.test.ts` let F0 go in with a short hop.
 
 ## Open questions for Dorian
+
+- Teams (see "Teams (versus)"): playtest uneven team sizes (summed points favour the bigger team), the 6th player stacked on S with seat 0, and the team colours and stickers (all defaults of 2026-12-02).
 
 - The ten new race maps (see "The 20 race maps"): playtest them, especially at 5 players. Worth watching: La Spirale's narrow width, Les Égouts' cramped vault at F, La Mine's climb, Le Damier's exact 3-high climbs between tiers, and whether the shorter runs (about 9 s on the empty map) feel too short.
 

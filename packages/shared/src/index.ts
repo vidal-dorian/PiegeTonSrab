@@ -6,6 +6,7 @@ export * from "./reachability";
 export * from "./rules";
 export * from "./protocol";
 export * from "./session";
+export * from "./teams";
 export * from "./contacts";
 export * from "./levelSimilarity";
 export { RACE_LEVELS } from "./levelList";

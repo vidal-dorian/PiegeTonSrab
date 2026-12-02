@@ -62,7 +62,7 @@ function buildContent(): HTMLElement[] {
     "Un round",
     list(
       [
-        `Pose · ${cfg.placementTime} s : tu reçois ${cfg.objectsEarly} objets tirés au sort (${cfg.objectsLate} à partir du round ${lateFrom}, et dès le début à ${cfg.lateOnlyFromPlayers} joueurs). Place-les où tu veux, dans l'ordre que tu veux.`,
+        `Pose · ${cfg.placementTime} s : tu reçois ${cfg.objectsEarly} objets tirés au sort (${cfg.objectsLate} à partir du round ${lateFrom}, et dès le début à partir de ${cfg.lateOnlyFromPlayers} joueurs). Place-les où tu veux, dans l'ordre que tu veux.`,
         "Impossible de murer le niveau : un objet qui coupe tout chemin vers le drapeau est refusé.",
         `Course · ${cfg.raceTime} s : tout le monde part en même temps vers le drapeau.`,
         `Scores · ${cfg.scoreTime} s, puis on recommence sur le même niveau, piégé un peu plus.`,
@@ -100,6 +100,23 @@ function buildContent(): HTMLElement[] {
       "p",
       "rules-callout",
       `Tout le monde arrive ? Personne ne marque ce round. Personne n'arrive ? Seuls les kills comptent, ${minKill} chacun. Piège dur… mais faisable !`,
+    ),
+  );
+
+  const teams = section(
+    "En équipe",
+    el(
+      "p",
+      "",
+      "Dans le salon, chacun peut rejoindre une équipe (un symbole et une couleur) ou jouer seul. Les points d'une équipe sont la somme des points de ses joueurs : c'est l'équipe qui doit atteindre le score, seule en tête.",
+    ),
+    list(
+      [
+        "Tes pièges tuent aussi tes coéquipiers… mais ça ne rapporte rien.",
+        "Tu ne peux pas gommer l'objet d'un coéquipier.",
+        "Tout le monde dans la même équipe ? Impossible de lancer : il faut au moins deux camps (une équipe ou un joueur seul en face).",
+      ],
+      "rules-notes",
     ),
   );
 
@@ -151,7 +168,7 @@ function buildContent(): HTMLElement[] {
   );
 
   // Points right after the goal: it is what players argue about at the end of a round.
-  return [goal, scoring, round, contacts, objectsSection, controls];
+  return [goal, scoring, teams, round, contacts, objectsSection, controls];
 }
 
 export class RulesScreen {

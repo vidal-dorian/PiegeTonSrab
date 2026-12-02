@@ -19,7 +19,7 @@ const RECONNECT_SECONDS = 30;
 
 export class GameRoom extends Room {
   /**
-   * Connections, not players: the session refuses a sixth player itself (addPlayer). The
+   * Connections, not players: the session refuses a player past MAX_PLAYERS itself (addPlayer). The
    * headroom is for players coming back into a running game (page reloaded) while their old
    * connection still holds a seat: its 30 s reconnection seat, or a tab still open. With
    * maxClients at MAX_PLAYERS, a full room stayed locked and refused them as "full".

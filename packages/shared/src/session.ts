@@ -30,7 +30,6 @@ import {
   drawFromBag,
   DEFAULT_GAME_CONFIG,
   drawOffer,
-  gameWinner,
   objectsForRound,
   scoreRound,
   type GameConfig,
@@ -52,6 +51,7 @@ import {
   type ServerMessageOf,
 } from "./protocol";
 import { RACE_LEVELS } from "./levelList";
+import { isTeamChoice, sideTotals, startBlocker, teammatesOf, winningSide } from "./teams";
 
 export interface SessionIO {
   /** Current time, milliseconds. */
@@ -75,7 +75,13 @@ interface Player {
    */
   key: string;
   name: string;
+  /** Colour index, spawn seat and identity on screen: unique in the room, never the team. */
   color: number;
+  /**
+   * The team this player picked in the lobby (TEAMS index, teams.ts), or null: alone. Kept
+   * across games ("Rejouer", "Retour au salon"). Scoring uses the snapshot `GameSession.teams`.
+   */
+  team: number | null;
   connected: boolean;
   /** Took part in the current game (joined before it started). */
   inGame: boolean;
@@ -117,6 +123,12 @@ export class GameSession {
   private objects: PlacedObject[] = [];
   private nextObjectId = 1;
   private scores = new Map<string, number>();
+  /**
+   * Each in-game player's team, frozen at game start (see teams.ts): scoring, the eraser and
+   * the winner use it for the whole game, so a player who leaves still counts for their team
+   * and a lobby pick changed on the end screen only applies to the next game.
+   */
+  private teams: Record<string, number | null> = {};
 
   private placementEndsAt = 0;
   private raceStartsAt = 0;
@@ -162,6 +174,15 @@ export class GameSession {
       this.takeOver(back, id);
       return null;
     }
+    // A page reloaded in the lobby: the old connection waits out its reconnection window
+    // (disconnected, still listed). Same browser key: take that entry back, so the player
+    // keeps their team, colour and host role, and does not fill a second seat meanwhile.
+    // Only a disconnected one: a second tab of a connected player gets a seat of its own.
+    const reloaded = key ? [...this.players.values()].find((p) => !p.connected && p.key === key) : undefined;
+    if (reloaded) {
+      this.takeOver(reloaded, id);
+      return null;
+    }
     if (this.players.size >= MAX_PLAYERS) return `Le salon est plein (${MAX_PLAYERS} joueurs).`;
     // The colour index is also the player's spawn seat (spawnCell, level.ts): unique in the
     // room, so each body starts on its own cell of the spawn pad. Clients read it from the lobby.
@@ -176,6 +197,7 @@ export class GameSession {
       key: uniqueKey,
       name,
       color,
+      team: null,
       connected: true,
       inGame: false,
       offer: [],
@@ -235,6 +257,7 @@ export class GameSession {
     this.scores = renameKeys(this.scores);
     this.refused = renameKeys(this.refused);
     this.unplaced = renameKeys(this.unplaced);
+    this.teams = Object.fromEntries(Object.entries(this.teams).map(([id, t]) => [rename(id)!, t]));
     if (this.hostId === old) this.hostId = newId;
     for (const o of [...this.objects, ...(this.raceGuard?.objects ?? [])]) {
       if (o.ownerId === old) (o as PlacedObject).ownerId = newId;
@@ -249,7 +272,12 @@ export class GameSession {
     );
     if (this.overMsg) {
       const totals = Object.fromEntries(Object.entries(this.overMsg.totals).map(([id, v]) => [rename(id)!, v]));
-      this.overMsg = { ...this.overMsg, winner: rename(this.overMsg.winner)!, totals };
+      const sides = this.overMsg.sides.map((side) => ({
+        ...side,
+        key: side.team === null ? `p:${rename(side.members[0])}` : side.key,
+        members: side.members.map((id) => rename(id)!),
+      }));
+      this.overMsg = { ...this.overMsg, winner: rename(this.overMsg.winner)!, totals, sides };
     }
     if (this.scoreMsg) {
       const totals = Object.fromEntries(Object.entries(this.scoreMsg.totals).map(([id, v]) => [rename(id)!, v]));
@@ -331,8 +359,20 @@ export class GameSession {
           this.broadcastLobby();
         }
         return;
+      case "setTeam":
+        // Each player picks their own team, in the lobby or on the end screen (for a rematch).
+        // Refused silently otherwise: an "error" reply would make the lobby screen leave.
+        if ((this.phase === "lobby" || this.phase === "over") && isTeamChoice(msg.team) && p.team !== msg.team) {
+          p.team = msg.team;
+          this.broadcastLobby();
+        }
+        return;
       case "start":
-        if (id === this.hostId && (this.phase === "lobby" || this.phase === "over")) this.startGame();
+        // With 2 or more players there must be 2 sides at least (startBlocker); the lobby
+        // disables the button with the reason, so a refusal here is silent.
+        if (id === this.hostId && (this.phase === "lobby" || this.phase === "over") && !startBlocker([...this.players.values()])) {
+          this.startGame();
+        }
         return;
       case "backToLobby":
         if (id === this.hostId && this.phase === "over") {
@@ -378,7 +418,7 @@ export class GameSession {
     return {
       code: this.code,
       hostId: this.hostId,
-      players: [...this.players.values()].map(({ id, name, color, connected }) => ({ id, name, color, connected })),
+      players: [...this.players.values()].map(({ id, name, color, connected, team }) => ({ id, name, color, connected, team })),
       targetScore: this.cfg.targetScore,
       inGame: this.phase !== "lobby",
     };
@@ -398,9 +438,13 @@ export class GameSession {
     this.objects = prepareObjects(this.level, this.level.initialObjects);
     this.nextObjectId = 1;
     this.scores = new Map();
+    this.teams = {};
     for (const p of this.players.values()) {
       p.inGame = p.connected;
-      if (p.inGame) this.scores.set(p.id, 0);
+      if (p.inGame) {
+        this.scores.set(p.id, 0);
+        this.teams[p.id] = p.team;
+      }
     }
     this.phase = "carousel";
     this.broadcastLobby();
@@ -409,6 +453,7 @@ export class GameSession {
       levelIndex: this.levelIndex,
       spinMs: TIMING.carouselSpin,
       holdMs: TIMING.carouselHold,
+      teams: { ...this.teams },
     });
     this.later(() => this.startPlacement(), TIMING.carouselSpin + TIMING.carouselHold);
   }
@@ -426,7 +471,7 @@ export class GameSession {
     this.needed = objectsForRound(this.cfg, this.round, this.inGamePlayers().length);
     this.placementEndsAt = this.io.now() + this.cfg.placementTime * 1000;
     for (const p of this.inGamePlayers()) {
-      const eraserChance = hasErasable(this.objects, p.id) ? this.cfg.eraserChance : 0;
+      const eraserChance = hasErasable(this.objects, p.id, teammatesOf(this.teams, p.id)) ? this.cfg.eraserChance : 0;
       p.offer = drawOffer(this.rng, this.needed + this.cfg.extraOffered, eraserChance);
       p.choice = [];
       p.doneAt = null;
@@ -505,7 +550,7 @@ export class GameSession {
     for (const p of order) {
       for (const c of p.choice) {
         if (c.kind !== "eraser") continue;
-        const { target } = erasableAt(remaining, c.x, c.y, p.id);
+        const { target } = erasableAt(remaining, c.x, c.y, p.id, teammatesOf(this.teams, p.id));
         if (!target) this.refused.get(p.id)!.push({ kind: "eraser", reason: "gone" });
         else if (!erasureKeepsPath(this.level, remaining, target, DEFAULT_MOVEMENT)) {
           this.refused.get(p.id)!.push({ kind: "eraser", reason: "path" });
@@ -808,7 +853,7 @@ export class GameSession {
       killedBy: p.killedBy,
       pushedBy: p.pushedBy,
     }));
-    const rs = scoreRound(results, this.cfg, players.length === 1);
+    const rs = scoreRound(results, this.cfg, players.length === 1, this.teams);
     for (const l of rs.lines) this.scores.set(l.playerId, (this.scores.get(l.playerId) ?? 0) + l.total);
     this.scoreMsg = {
       type: "score",
@@ -823,14 +868,24 @@ export class GameSession {
   }
 
   private afterScore(): void {
-    const winner = gameWinner(this.scores, this.cfg);
-    if (!winner) {
+    // Sides (teams and players alone) compete, as in gameWinner. `winner` stays a player id
+    // (the winning side's best member: the winner alone in a free-for-all).
+    const side = winningSide(this.scores, this.teams, this.cfg.targetScore);
+    const winner = side?.members[0];
+    if (!side || !winner) {
       this.startPlacement();
       return;
     }
     this.clearTimers();
     this.phase = "over";
-    this.overMsg = { type: "over", winner, totals: Object.fromEntries(this.scores), rounds: this.round };
+    this.overMsg = {
+      type: "over",
+      winner,
+      winnerTeam: side.team,
+      totals: Object.fromEntries(this.scores),
+      sides: sideTotals(this.scores, this.teams),
+      rounds: this.round,
+    };
     this.io.broadcast(this.overMsg);
     this.broadcastLobby();
   }
@@ -847,7 +902,7 @@ export class GameSession {
     // current phase. A client coming from the lobby screen (page reloaded) needs the
     // gameStart to open the game screen at all.
     const totals = Object.fromEntries(this.scores);
-    this.io.send(id, { type: "gameStart", levelIndex: this.levelIndex, spinMs: 0, holdMs: 0, totals });
+    this.io.send(id, { type: "gameStart", levelIndex: this.levelIndex, spinMs: 0, holdMs: 0, totals, teams: { ...this.teams } });
     if (this.phase === "over") {
       // The end screen again, with its buttons.
       if (this.overMsg) this.io.send(id, this.overMsg);

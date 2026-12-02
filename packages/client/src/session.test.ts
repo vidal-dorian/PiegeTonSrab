@@ -118,16 +118,16 @@ describe("GameSession", () => {
 
   it("lobby: colours, host, full room, only the host starts", () => {
     const { io, s } = setup();
-    for (const id of ["a", "b", "c", "d", "e"]) expect(s.addPlayer(id, `  ${id.toUpperCase()}  `)).toBeNull();
-    expect(s.addPlayer("f", "F")).toMatch(/plein \(5 joueurs\)/);
+    for (const id of ["a", "b", "c", "d", "e", "f"]) expect(s.addPlayer(id, `  ${id.toUpperCase()}  `)).toBeNull();
+    expect(s.addPlayer("g", "G")).toMatch(/plein \(6 joueurs\)/);
     const lobby = io.last("lobby")!.lobby;
     expect(lobby.hostId).toBe("a");
-    expect(lobby.players.map((p) => [p.name, p.color])).toEqual([["A", 0], ["B", 1], ["C", 2], ["D", 3], ["E", 4]]);
+    expect(lobby.players.map((p) => [p.name, p.color])).toEqual([["A", 0], ["B", 1], ["C", 2], ["D", 3], ["E", 4], ["F", 5]]);
     s.handle("b", { type: "start" });
     expect(io.last("gameStart")).toBeUndefined();
     s.handle("a", { type: "start" });
     expect(io.last("gameStart")).toBeDefined();
-    expect(s.addPlayer("f", "F")).toMatch(/commencé/);
+    expect(s.addPlayer("g", "G")).toMatch(/commencé/);
   });
 
   it("plays a full round: placement, race, kill and score", () => {

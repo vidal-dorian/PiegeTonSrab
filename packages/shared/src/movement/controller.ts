@@ -110,7 +110,7 @@ export class CharacterController {
   /**
    * Stand on this seat's spawn cell (see spawnCell in level.ts): each player has their own
    * cell on the spawn pad so up to five bodies start side by side, not stacked on S.
-   * Seat 0 is S itself.
+   * Seat 0 is S itself; the 6th seat (5) shares S with seat 0 (see SPAWN_SEAT_OFFSETS).
    */
   respawn(seat = 0): void {
     const cell = spawnCell(this.level, seat);

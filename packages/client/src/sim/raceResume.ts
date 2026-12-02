@@ -2,7 +2,7 @@
  * What this client knows about its own run and the round's kills, kept right across a
  * reconnection in the middle of a race (GameScene). Pure, so it can be unit-tested.
  */
-import { DEFAULT_GAME_CONFIG, killPoints, type RaceResult, type RaceStatus, type TrapDeath } from "@game/shared";
+import { areTeammates, DEFAULT_GAME_CONFIG, killPoints, type RaceResult, type RaceStatus, type TeamMap, type TrapDeath } from "@game/shared";
 
 /** This client's own race status. "timeout": the race time ran out while still running. */
 export type MyStatus = "running" | "dead" | "finished" | "timeout";
@@ -28,7 +28,9 @@ export function statusAfterOwnReport(current: MyStatus, report: "dead" | "finish
 /**
  * Each trap owner's victims this round, for the "+N" of the kill notices. Seeded from the
  * countdown (a client that rejoins mid-race missed the earlier deaths), then fed each
- * playerDied, so the gain shown matches the score past killCap.
+ * playerDied, so the gain shown matches the score past killCap. `teams` is the game's team
+ * snapshot (gameStart.teams): a teammate kill scores nothing and takes no killCap slot, as in
+ * the shared killPoints and scoreRound.
  */
 export class RoundKills {
   private victims = new Map<string, RaceResult[]>();
@@ -44,19 +46,22 @@ export class RoundKills {
     );
   }
 
-  reset(deaths: readonly TrapDeath[] = []): void {
+  reset(deaths: readonly TrapDeath[] = [], teams: TeamMap = {}): void {
     this.victims.clear();
-    for (const d of deaths) this.add(d);
+    for (const d of deaths) this.add(d, teams);
   }
 
-  /** Record a death in `killerOwner`'s object; returns what it adds to their kill points (null: their own trap, no kill). */
-  add(d: TrapDeath): number | null {
-    if (d.killerOwner === d.id) return null;
+  /**
+   * Record a death in `killerOwner`'s object; returns what it adds to their kill points, or
+   * null when it is no kill: their own trap, or a teammate's (see areTeammates).
+   */
+  add(d: TrapDeath, teams: TeamMap = {}): number | null {
+    if (d.killerOwner === d.id || areTeammates(teams, d.id, d.killerOwner)) return null;
     // The session never changes killCap, so the default config gives the same values as the score.
     const list = this.victims.get(d.killerOwner) ?? [];
-    const before = killPoints(list, d.killerOwner, DEFAULT_GAME_CONFIG, false).points;
+    const before = killPoints(list, d.killerOwner, DEFAULT_GAME_CONFIG, false, teams).points;
     list.push({ playerId: d.id, finishTime: null, killedBy: d.killerOwner, pushedBy: d.pushedBy });
     this.victims.set(d.killerOwner, list);
-    return killPoints(list, d.killerOwner, DEFAULT_GAME_CONFIG, false).points - before;
+    return killPoints(list, d.killerOwner, DEFAULT_GAME_CONFIG, false, teams).points - before;
   }
 }

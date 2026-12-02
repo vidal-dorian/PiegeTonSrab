@@ -34,6 +34,7 @@ import {
   type ServerMessage,
   type SessionIO,
   type StepInput,
+  MAX_PLAYERS,
 } from "@game/shared";
 import { InputSource } from "./input";
 
@@ -78,7 +79,7 @@ describe("cannon", () => {
     const [down] = prepareObjects(open, [{ id: 1, kind: "cannon", x: 1, y: 0, dir: 1 }]);
     expect(down!.range).toBe(1); // row 1, the zone starts at row 2
     const hazards = staticHazards(down!);
-    for (let seat = 0; seat < 5; seat++) {
+    for (let seat = 0; seat < MAX_PLAYERS; seat++) {
       const c = spawnCell(open, seat);
       const body = { x: c.x + (1 - tuning.bodyWidth) / 2, y: c.y + 1 - tuning.bodyHeight, w: tuning.bodyWidth, h: tuning.bodyHeight };
       expect(hazards.some((h) => boxHitsHazard(body, h, 0))).toBe(false);

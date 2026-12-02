@@ -3,6 +3,7 @@
  * Pure functions, so the server can run exactly the same rules in build step 4.
  */
 import { OBJECT_KINDS, type CardKind, type ObjectKind } from "./objects";
+import { areTeammates, winningSide, type TeamMap } from "./teams";
 
 export interface GameConfig {
   /** Score that ends the game: 10 (short game) or 25 (long game). */
@@ -181,18 +182,21 @@ export function killValue(victim: RaceResult, ownerId: string): number {
 }
 
 /**
- * What one owner's victims (results whose killedBy is the owner, the owner excluded) are
- * worth together: the killCap most valuable at full value, every further one POINTS.minKill;
- * in a round nobody finished, every one POINTS.minKill. Used by scoreRound and by the
- * client's kill notices, so both always agree.
+ * What one owner's victims (results whose killedBy is the owner) are worth together: the
+ * killCap most valuable at full value, every further one POINTS.minKill; in a round nobody
+ * finished, every one POINTS.minKill. The owner themself and the owner's teammates (in
+ * `teams`, the game's team snapshot) are left out: a teammate kill scores nothing and takes
+ * no killCap slot. Used by scoreRound and by the client's kill notices, so both always agree.
  */
 export function killPoints(
   victims: readonly RaceResult[],
   ownerId: string,
   cfg: GameConfig,
   nobodyFinished: boolean,
+  teams: TeamMap = {},
 ): { points: number; pushKills: number } {
   const ranked = victims
+    .filter((v) => v.playerId !== ownerId && !areTeammates(teams, v.playerId, ownerId))
     .map((v) => ({ value: killValue(v, ownerId), pushed: v.pushedBy === ownerId }))
     .sort((a, b) => b.value - a.value);
   let points = 0;
@@ -216,6 +220,8 @@ export interface ScoreLine {
   pushKills: number;
   /** Other players killed by this player's objects this round; every one of them scores. */
   victims: number;
+  /** Teammates killed by this player's objects this round: they score nothing (not in `victims`). */
+  teamKills: number;
   total: number;
 }
 
@@ -236,8 +242,16 @@ export interface RoundScore {
  * Points for one round.
  * `soloRules`: with a single player, "everyone finished" would cancel every round,
  * so that rule is skipped. Used only for local testing.
+ * `teams`: the game's team snapshot (none: free-for-all). Only kills depend on it (a teammate
+ * kill scores nothing, see killPoints); finish, first, only one finisher and "everyone
+ * finished" stay per player.
  */
-export function scoreRound(results: readonly RaceResult[], cfg: GameConfig, soloRules = false): RoundScore {
+export function scoreRound(
+  results: readonly RaceResult[],
+  cfg: GameConfig,
+  soloRules = false,
+  teams: TeamMap = {},
+): RoundScore {
   const finishers = results.filter((r) => r.finishTime !== null);
   const nobody = finishers.length === 0;
   const zero = (playerId: string): ScoreLine => ({
@@ -248,6 +262,7 @@ export function scoreRound(results: readonly RaceResult[], cfg: GameConfig, solo
     kills: 0,
     pushKills: 0,
     victims: 0,
+    teamKills: 0,
     total: 0,
   });
 
@@ -265,11 +280,12 @@ export function scoreRound(results: readonly RaceResult[], cfg: GameConfig, solo
       if (finishers.length === 1) line.onlyOne = POINTS.onlyOne;
     }
     // Dying in your own trap scores nothing; map objects (no owner) and pits have killedBy null.
-    const victims = results.filter((v) => v.killedBy === r.playerId && v.playerId !== r.playerId);
-    const k = killPoints(victims, r.playerId, cfg, nobody);
+    const killed = results.filter((v) => v.killedBy === r.playerId && v.playerId !== r.playerId);
+    const k = killPoints(killed, r.playerId, cfg, nobody, teams);
     line.kills = k.points;
     line.pushKills = k.pushKills;
-    line.victims = victims.length;
+    line.teamKills = killed.filter((v) => areTeammates(teams, v.playerId, r.playerId)).length;
+    line.victims = killed.length - line.teamKills;
     line.total = line.finish + line.first + line.onlyOne + line.kills;
     return line;
   });
@@ -277,17 +293,11 @@ export function scoreRound(results: readonly RaceResult[], cfg: GameConfig, solo
 }
 
 /**
- * Winner once a round is over, or null if the game goes on: the game ends when someone
- * has reached the target score and is alone in first place (a tie means one more round).
+ * Winner once a round is over, or null if the game goes on: the game ends when a side (a team,
+ * or a player alone) has reached the target score with the sum of its members' points and is
+ * alone in first place (a tie means one more round). Returns the best-scoring member of the
+ * winning side (the winner alone, in a free-for-all); winningSide (teams.ts) gives the side.
  */
-export function gameWinner(scores: ReadonlyMap<string, number>, cfg: GameConfig): string | null {
-  let best = -Infinity;
-  let leaders: string[] = [];
-  for (const [id, s] of scores) {
-    if (s > best) {
-      best = s;
-      leaders = [id];
-    } else if (s === best) leaders.push(id);
-  }
-  return best >= cfg.targetScore && leaders.length === 1 ? leaders[0]! : null;
+export function gameWinner(scores: ReadonlyMap<string, number>, cfg: GameConfig, teams: TeamMap = {}): string | null {
+  return winningSide(scores, teams, cfg.targetScore)?.members[0] ?? null;
 }

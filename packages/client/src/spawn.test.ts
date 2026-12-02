@@ -1,6 +1,7 @@
 /**
- * The spawn pad (level.ts): up to five players start side by side on the S row, each on
- * their own seat's cell, and nobody can build on or right next to the start.
+ * The spawn pad (level.ts): up to six players start on the S row, seats 0..4 side by side
+ * each on their own cell, the 6th seat sharing S with seat 0, and nobody can build on or
+ * right next to the start.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -35,10 +36,12 @@ function seatCells(level: Level): Array<{ x: number; y: number }> {
 }
 
 describe("spawn pad", () => {
-  it("has one seat per player, seat 0 on S", () => {
+  it("has one seat per player, seat 0 on S, the 6th seat sharing S", () => {
     expect(SPAWN_SEAT_OFFSETS.length).toBe(MAX_PLAYERS);
     expect(SPAWN_SEAT_OFFSETS[0]).toBe(0);
-    expect(SPAWN_PAD_HALF_WIDTH * 2 + 1).toBe(MAX_PLAYERS);
+    // Five pad cells for six seats: seats 0..4 get one each, seat 5 stands on S with seat 0.
+    expect(SPAWN_PAD_HALF_WIDTH * 2 + 1).toBe(MAX_PLAYERS - 1);
+    expect(SPAWN_SEAT_OFFSETS[5]).toBe(0);
   });
 
   it("covers the S row 2 cells each side and 2 rows of headroom", () => {
@@ -64,10 +67,10 @@ describe("spawn pad", () => {
     expect(canPlaceAt(flat, [], 9, 3)).toBe(false); // finish rule unchanged
   });
 
-  it("gives every seat its own cell, bodies side by side without overlapping", () => {
+  it("gives seats 0..4 their own cell, bodies side by side without overlapping; seat 5 on S", () => {
     const m = DEFAULT_MOVEMENT;
     const cells = seatCells(flat);
-    expect(cells.map((c) => c.x)).toEqual([4, 3, 5, 2, 6]);
+    expect(cells.map((c) => c.x)).toEqual([4, 3, 5, 2, 6, 4]);
     const bodies = cells.map((_, seat) => {
       const c = new CharacterController(flat, m);
       c.respawn(seat);
@@ -76,7 +79,9 @@ describe("spawn pad", () => {
     });
     for (let i = 0; i < bodies.length; i++) {
       for (let j = i + 1; j < bodies.length; j++) {
-        expect(bodiesOverlap(bodies[i]!, bodies[j]!, m.bodyWidth, m.bodyHeight)).toBe(false);
+        // Only the 6th seat overlaps, and only seat 0 (harmless: start grace, no-contact zone).
+        const shared = i === 0 && j === 5;
+        expect(bodiesOverlap(bodies[i]!, bodies[j]!, m.bodyWidth, m.bodyHeight)).toBe(shared);
       }
     }
   });
@@ -117,7 +122,9 @@ describe("spawn pad", () => {
       const level = parseLevel(def);
       expect(spawnPadProblems(level)).toEqual([]);
       const cells = seatCells(level);
-      expect(new Set(cells.map((c) => c.x)).size).toBe(MAX_PLAYERS);
+      // Seats 0..4 stand apart; seat 5 shares S with seat 0.
+      expect(new Set(cells.map((c) => c.x)).size).toBe(MAX_PLAYERS - 1);
+      expect(cells[5]).toEqual(level.start);
       // The reach graph is rooted at S; the flat pad links every seat to it.
       const graph = buildReachGraph(level, prepareObjects(level, level.initialObjects), DEFAULT_MOVEMENT);
       for (const c of cells) expect(graph.edges.has(c.y * level.width + c.x)).toBe(true);
