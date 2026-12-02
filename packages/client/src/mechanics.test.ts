@@ -702,4 +702,47 @@ describe("review fixes", () => {
     // A cell the graph never reached (inside a wall, mid-air) is ignored.
     expect(guard.keepsPathFrom([0], ahead)).toBe(true);
   });
+
+  it("spikes on the top row pointing up count above the map too: the guard never cuts a path over the top edge", () => {
+    // Found by stress-level on Le Volcan (seed 4, round 11), cut down to the objects that
+    // matter. Players crossed over the top edge of the map (open sky); the quick check
+    // dropped the spikes' strip above row 0 and accepted spikes the rebuild found cut the path.
+    const level = parseLevel({
+      name: "Le Volcan, round 11",
+      rows: [
+        "................................................................",
+        "................................................................",
+        "................................................................",
+        "...........................###....###...........................",
+        ".........................#####....#####.........................",
+        ".........................#####.*..#####......###................",
+        ".......................##################.......................",
+        "....................##..........................................",
+        "....................................................###.........",
+        "................................................................",
+        ".................##############################.................",
+        "...............##################################...........F...",
+        "............##......########################.......###..########",
+        "...........................##########..............###..########",
+        "...S..............................................####..........",
+        "#########..#########........................##########..........",
+        "#########T.############..##..........##..#############..........",
+        "#######################..######..######..#############..........",
+      ],
+    });
+    const placed: PlacedObject[] = [
+      { id: 2, kind: "spikes", x: 38, y: 9, dir: 3 },
+      { id: 12, kind: "cannon", x: 24, y: 15, dir: 2 },
+      { id: 40, kind: "vine", x: 28, y: 2 },
+      { id: 72, kind: "cannon", x: 33, y: 1, dir: 1 },
+    ];
+    const objects = prepareObjects(level, [...level.initialObjects, ...placed]);
+    const guard = new PathGuard(level, objects, tuning);
+    expect(buildReachGraph(level, objects, tuning).reachable).toBe(true);
+    const spikes: PlacedObject = { id: 120, kind: "spikes", x: 32, y: 0, dir: 3 };
+    expect(footprintCells(spikes, level.width)).toContain(-1 * level.width + 32);
+    const really = buildReachGraph(level, prepareObjects(level, [...objects, spikes]), tuning).reachable;
+    expect(really).toBe(false);
+    expect(guard.tryAdd(spikes)).toBe(false);
+  });
 });

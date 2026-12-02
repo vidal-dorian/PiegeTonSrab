@@ -113,6 +113,7 @@ Decided (2026-11-24, build step 5):
 - Players collide. This replaces "Players do not collide with each other" in the network model. Landing on another player's head bounces you higher than a jump (holding jump gives the full bounce) and slams the other player down with a short stun (no jump, slow run). Touching sideways pushes both players apart.
 - The game has 10 maps: Le Parc, La Tour, La Grotte, Les Toits, L'Usine, Le Puits, Le Grand Huit, Le Labyrinthe, La Jungle, Le Pont. Each was checked with `packages/shared/scripts/check-level.ts`: finishable with its own objects, at most 1.3 % of free cells where a single saw would be refused, reach graph built in under 400 ms. Known weak spot (from the map critique): four maps share the same "ground lane + floating upper lane, left to right" skeleton (Parc, Toits, Jungle, Pont), no map reads right to left, and cannons, spikes and `=` platforms each appear in only one map.
 - Update 2026-11-25: every map was then tuned for 5 players against the stress simulator's targets (see "Map stress test for 5 players" below). All ten are now 64 x 18. Le Puits was rebuilt (it was 32 wide and broke at 5 players) and is now the one map that reads right to left. La Tour, La Grotte, Le Grand Huit and Le Labyrinthe were reworked for more width, parallel lanes and room at the finish; Les Toits, L'Usine, La Jungle and Le Pont got local fixes; Le Parc only got a comment. `=` platforms now appear in two maps (Le Puits, Le Grand Huit); cannons (L'Usine) and spikes (La Jungle) are still in one map each, and Parc, Toits, Jungle and Pont still share a skeleton. Each map's header comment in `packages/shared/src/levels/` describes its layout, routes, built-in objects and 5-player intent.
+- Update 2026-12-02: the game has 20 maps (Dorian asked for ten more that do not look like the first ten). See "The 20 race maps".
 
 Defaults added while building step 5 (2026-11-24), not yet discussed with Dorian:
 
@@ -186,6 +187,62 @@ Result on 2026-11-26, after the protected zones and turned spikes and springs (5
 - T3: Les Toits loses an object in 3 of 80 seed-rounds in 16 rounds (limit 2); Le Grand Huit is at 2.
 - T6: single samples over the limit in the 16-round run (one 530 ms build on La Tour, a 609 ms round-0 build and one 1.54 s end of placement on L'Usine) on a shared, loaded machine; the 10-round run with `--jobs 2` met T6 everywhere. A later 10-round run with 4 workers next to a browser had maxima up to 2.5 s (load); its deterministic numbers were identical.
 Everything else holds: T1 (closest: Le Grand Huit, 59 % pooled over rounds 14-16), T2 (≤ 22 % at round 10), T4 standing cells (≥ 57 %), T5 (≥ 19 free cells around F; the finish zone guarantees room there). La Jungle's spike patches are now solid one-cell blocks you hop over; running into their side no longer kills.
+
+Fix on 2026-12-02 (found by the 16-round stress run of the new map Le Volcan): the quick path check missed the cells above the map. Players move through the open sky above row 0, and the reach graph records those cells (`y * width + x`, so negative numbers), but `footprintCells` dropped every cell with `y < 0`. Spikes on the top row pointing up have their strip there, so the guard kept a path over the top edge that the full rebuild found cut, and Le Volcan became unreachable from round 11 on one seed. The footprint now keeps those cells. A regression test (`mechanics.test.ts`, "spikes on the top row pointing up") replays the cut-down case and fails with the old footprint. The change only makes the quick check stricter, so it can only turn a wrong acceptance into a full rebuild.
+
+## Map likeness check
+
+Decided (2026-12-01, by Dorian): a new race map must not look like an existing one. `levelSimilarity` (`packages/shared/src/levelSimilarity.ts`) scores two maps from 0 to 1 on three measures, each the best over shifts of up to 8 cells sideways and 3 up or down and a left-right mirror:
+
+- `solid`: Jaccard index of the solid cells (terrain plus the map's solid objects);
+- `floor`: Jaccard index of the standing cells (where players run);
+- `shape`: weighted Jaccard of the solid density in 4 x 3 blocks (the silhouette), tried at every grid phase so the score does not depend on which map is compared to which.
+
+`SIMILARITY_LIMITS` (solid 0.46, floor 0.38, shape 0.61) sit just above the closest pair of the ten original maps on each measure (La Grotte / Le Puits 0.452, L'Usine / Le Puits 0.375, Le Parc / La Jungle 0.603). A test (`levelSimilarity.test.ts`) checks every pair of `RACE_LEVELS` against them and that names are unique. `SIMILARITY_TARGETS` (0.38, 0.33, 0.51, about the 90th percentile of the original pairs) is the stricter goal a new map should aim for; only the script reports it:
+
+```
+npx tsx packages/shared/scripts/compare-levels.ts level11 [...]   # or --all
+```
+
+The numbers catch copies and near copies (shifted, mirrored, partly edited), not a reused idea: two maps built on the same skeleton with cells that do not line up score low. The new maps were also reviewed by eye for that (see "The 20 race maps").
+
+## The 20 race maps
+
+Decided (2026-12-01, by Dorian): ten new race maps, `level11` to `level20`, that do not look like the ten originals. They are in `RACE_LEVELS` with the others, so the shuffle bag now holds 20 maps.
+
+| File | Name | Idea |
+|---|---|---|
+| level11 | La Cascade | Downhill: S on a summit at the top left, F on a low bank at the bottom right; terraces stepping down, a waterfall shaft, a basin floor. |
+| level12 | Le Volcan | One big mountain in the middle with a crater (built-in saw) and a lava tunnel under it; over, through or under. |
+| level13 | L'Archipel | No ground: floating islands over a deadly void, a high and a low lane, two springs and a vine. |
+| level14 | La Mine | Climb out of a coal mine: from the coal face (bottom right) to the pithead (top left) through slanted veins, a lift shaft with springs, a chimney and the open surface. The one map read right to left with Le Puits. |
+| level15 | Le Sablier | Funnel: down from a top-left plateau into a basin everyone crosses, up to F at the top right; hollow side shells. |
+| level16 | Le Damier | Checkerboard of small 2-high blocks over a void, crossed on diagonals; a vine over the gap in the top tier. |
+| level17 | Les Égouts | Under a street: down a manhole, through the sewer and the collector, up another manhole, F dropped into a vault. |
+| level18 | La Spirale | 44 wide (the only narrow map): broken stacked floors climbed as a back-and-forth spiral to a summit at the top right. |
+| level19 | Le Chantier | Scaffolding: a lattice of 1-thick girders and posts, a crane boom with a vine as its hook. |
+| level20 | Le Château | Meadow, moat and drawbridge, a castle wall with battlements, a gate passage and a postern, towers (one cannon), the keep. |
+
+How they were made and checked (2026-12-01/02): one design agent per map, each followed by an independent reviewer who re-ran every tool and looked for impossible jumps, soft-locks, single lanes, shortcuts and a header that does not match the rows; up to two fix rounds. Every map passes `check-level` (reachable, spawn pad, 0 to 0.2 % critical cells on the empty map) and the likeness limits. Then three judges compared all 20 maps by eye (silhouette, route, and one trying to prove the new set fails), and a skeptic re-checked each claimed resemblance. No pair is a near copy. Two new maps reused an original's skeleton with new cells (La Mine was L'Usine's three lanes behind holed bands, flipped; Les Égouts was Le Puits' hall with a plank under every slab gap); both were redesigned from scratch and their reviews then found only family likenesses. Remaining family likenesses, for the record: Les Égouts' lower half and La Grotte (short slabs in a closed cave), La Spirale and L'Usine (stacked floors from bottom left to top right, but broken slabs and a forced spiral), Le Damier / Le Chantier / La Grotte (regular grids), L'Archipel and Le Damier (floating over a void). On the likeness numbers, only Le Damier / Le Château (shape 0.525) and La Grotte / Le Chantier (0.530) are above the target, both below the limit, and the judges saw no real resemblance in either.
+
+Stress results (5 players, medians over 5 seeds; 10- and 16-round runs; build times from a 10-round run with 2 workers, the three reworked maps from their 16-round run with 3 workers):
+
+| Map | Route r0 (cells) | Refusals 8-10 / 14-16 | Critical r10 / r16 | Seed-rounds losing an object (of 80) | Standing r10 | Route ×r0 r10 | Build median / max ms |
+|---|---|---|---|---|---|---|---|
+| La Cascade | 70 | 23 / 36 % | 17.2 / 23.5 % | 0 | 82 % | ×1.49 | 190 / 297 |
+| Le Volcan | 64 | 33 / 58 % | 12.8 / 13.3 % | 1 | 64 % | ×1.34 | 143 / 341 |
+| L'Archipel | 73 | 29 / 44 % | 14.7 / 12.9 % | 0 | 78 % | ×1.25 | 127 / 269 |
+| La Mine | 64 | 32 / 47 % | 18.5 / 21.5 % | 0 | 56 % | ×1.41 | 143 / 380 |
+| Le Sablier | 76 | 23 / 39 % | 15.5 / 19.2 % | 0 | 71 % | ×1.53 | 200 / 283 |
+| Le Damier | 75 | 27 / 44 % | 16.0 / 17.9 % | 0 | 76 % | ×1.37 | 288 / 501 |
+| Les Égouts | 66 | 23 / 58 % | 17.9 / 21.0 % | 0 | 61 % | ×1.36 | 159 / 352 |
+| La Spirale | 62 | 32 / 53 % | 18.8 / 20.6 % | 0 | 71 % | ×1.58 | 151 / 345 |
+| Le Chantier | 75 | 21 / 47 % | 15.0 / 15.1 % | 0 | 60 % | ×1.11 | 247 / 400 |
+| Le Château | 67 | 27 / 46 % | 13.8 / 14.2 % | 0 | 71 % | ×1.36 | 203 / 351 |
+
+Every map meets T1 to T5 on the median, and the finish stays reachable in every seed-round (after the path guard fix above). Thin margins: Le Volcan and Les Égouts at 58 % refusals over rounds 14-16 (limit 60), La Mine's standing cells at 56 % (limit 50; one seed at 43 %), La Spirale's route ×1.58. T6: Le Damier is at the edge (build median 288 ms, max 501 ms against 300 and 500: many short jumps between blocks make a heavy graph), every other map is well inside. Single seeds pass a limit here and there (for example one La Spirale seed at 28.5 % critical cells at round 10): the targets are on the median, as for the original maps. The runs are short on the empty map for Les Égouts, La Mine, Le Volcan and La Spirale (62 to 66 cells, about 9 s), at the bottom of the originals' 60 to 110.
+
+Client: the carousel cards keep a 64 x 18 ratio, so La Spirale's thumbnail is centred with margins instead of making its card taller. The race camera and the placement view already used the level's own width (checked in the browser).
 
 ## Scoring
 
@@ -1734,6 +1791,8 @@ Traps from level 5 on (2026-12-01, asked by Dorian: « des pièges pour rendre p
   `coop10aMontee.test.ts` let F0 go in with a short hop.
 
 ## Open questions for Dorian
+
+- The ten new race maps (see "The 20 race maps"): playtest them, especially at 5 players. Worth watching: La Spirale's narrow width, Les Égouts' cramped vault at F, La Mine's climb, Le Damier's exact 3-high climbs between tiers, and whether the shorter runs (about 9 s on the empty map) feel too short.
 
 - Traps from level 5 on: playtest them (see « Traps from level 5 on »). Keep, soften or remove each one;
   the deadly-moment limit went from 3 to about 5 per level for them.

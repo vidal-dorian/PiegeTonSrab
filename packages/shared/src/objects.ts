@@ -253,13 +253,18 @@ export function footprintCells(obj: PlacedObject, width: number): number[] {
     const { dx, dy } = DIR_VECTORS[dirOf(obj)];
     const fx = obj.x + dx;
     const fy = obj.y + dy;
-    if (fx >= 0 && fx < width && fy >= 0) cells.push(fy * width + fx);
+    // Rows above the map are open sky that bodies move through, and the reach graph records
+    // them like any cell (y * width + x, so negative), so they are kept here too: spikes on
+    // the top row pointing up have their strip above the map, and dropping it let the quick
+    // check keep a path over the top edge that the rebuild then found cut (stress-level,
+    // Le Volcan, round 11).
+    if (fx >= 0 && fx < width) cells.push(fy * width + fx);
     // The strip spans the whole side of the front cell, so the body grown for the path check
     // (reachability.ts, PATH_SAFETY_MARGIN) touches it from the cell above too. With side
     // spikes pointing into a block, that cell is a stand cell, and a walk between stand cells
     // records only those cells: without it, the quick check kept a path the rebuild then
     // found cut (stress-level, La Tour, round 15).
-    if (dx !== 0 && fx >= 0 && fx < width && fy - 1 >= 0) cells.push((fy - 1) * width + fx);
+    if (dx !== 0 && fx >= 0 && fx < width) cells.push((fy - 1) * width + fx);
   }
   if (obj.kind === "cannon") {
     for (const hz of staticHazards(obj)) {

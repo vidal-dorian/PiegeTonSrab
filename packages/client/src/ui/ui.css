@@ -548,7 +548,8 @@
   font-size: 15px;
   box-shadow: var(--shadow-small);
 }
-.ui-carousel .map canvas { width: 100%; border: 1.5px solid var(--ink); border-radius: 6px; box-sizing: border-box; }
+/* Every card is as tall as a full-width (64x18) map; a narrower map is centred with margins. */
+.ui-carousel .map canvas { width: 100%; aspect-ratio: 64 / 18; object-fit: contain; border: 1.5px solid var(--ink); border-radius: 6px; box-sizing: border-box; }
 .ui-carousel .map.chosen { box-shadow: var(--shadow); outline: 4px solid var(--orange); outline-offset: 2px; }
 .ui-carousel .result { font-family: var(--font-title); font-size: 30px; font-weight: 700; min-height: 1.3em; }
 
