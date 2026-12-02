@@ -5,10 +5,11 @@
  * looks where it is going. Crown on the score leader, stars while stunned.
  */
 import Phaser from "phaser";
-import type { CharacterController } from "@game/shared";
+import { TEAMS, type CharacterController } from "@game/shared";
 import { CELL_PX } from "../config";
 import { tuning } from "../tuningStore";
 import { INK, ORANGE, OUTLINE, WHITE } from "./levelView";
+import { CIRCLE_RADIUS, teamSymbolPoints } from "./teamSymbols";
 
 export { PLAYER_COLORS } from "./playerColors";
 
@@ -128,6 +129,8 @@ export class PlayerView {
   private g: Phaser.GameObjects.Graphics;
   private extras: Phaser.GameObjects.Graphics;
   private crown = false;
+  /** Team marker above the head (versus with teams), or null: none. */
+  private team: number | null = null;
   private squashUntil = 0;
   private landedAt = -Infinity;
   private landPower = 0;
@@ -149,6 +152,11 @@ export class PlayerView {
   /** Wear the crown (leader of the game). */
   setCrown(on: boolean): void {
     this.crown = on;
+  }
+
+  /** Wear a team's marker above the head (index in TEAMS), or none (null). */
+  setTeam(team: number | null): void {
+    this.team = team;
   }
 
   /** Flattened for a moment (stomped on; in co-op, Ruben landed on this player). */
@@ -235,7 +243,39 @@ export class PlayerView {
     drawBlob(this.g, pose);
     const topShift = (1 - scaleY) * tuning.movement.bodyHeight;
     drawExtras(this.extras, visible, x, y + topShift, this.crown, c.stunTimer > 0, now);
+    if (this.team !== null) {
+      const cx = (x + tuning.movement.bodyWidth / 2) * CELL_PX;
+      const top = (y + topShift) * CELL_PX;
+      drawTeamMark(this.extras, this.team, cx, top - (this.crown ? 33 : 12), TEAM_MARK_RADIUS);
+    }
   }
+}
+
+/** Radius of the in-game team marker, pixels. */
+export const TEAM_MARK_RADIUS = 7;
+
+/**
+ * A team's symbol in its colour, outlined in ink with a small solid shadow, centred on
+ * (cx, cy) in pixels: the marker teammates recognise each other by (TEAMS in teams.ts).
+ */
+export function drawTeamMark(g: Phaser.GameObjects.Graphics, team: number, cx: number, cy: number, r: number): void {
+  const def = TEAMS[team];
+  if (!def) return;
+  const unit = teamSymbolPoints(def.symbol);
+  const shape = (dx: number, dy: number, fill: number, stroke: boolean) => {
+    g.fillStyle(fill, 1);
+    if (stroke) g.lineStyle(2, INK, 1);
+    if (!unit) {
+      g.fillCircle(cx + dx, cy + dy, r * CIRCLE_RADIUS);
+      if (stroke) g.strokeCircle(cx + dx, cy + dy, r * CIRCLE_RADIUS);
+      return;
+    }
+    const pts = unit.map(([ux, uy]) => new Phaser.Math.Vector2(cx + dx + ux * r, cy + dy + uy * r));
+    g.fillPoints(pts, true);
+    if (stroke) g.strokePoints(pts, true, true);
+  };
+  shape(1.5, 2, INK, false);
+  shape(0, 0, def.color, true);
 }
 
 /** Crown above the head and stars around it when stunned; shared with other players' views. */

@@ -50,6 +50,11 @@ export class LocalPlayer {
   /** This character's player id, so a death on several hazards can prefer another player's trap. */
   selfId: string | null = null;
   /**
+   * This player's teammates (teammatesOf on the game's team snapshot): their traps rank after
+   * every opponent's when several hazards touch in one step, as in the shared findKiller.
+   */
+  teammateIds: readonly string[] = [];
+  /**
    * When other players pushed this character (stomped on it or bumped it) within the last
    * TIMING.pushCredit, on the simulated round clock, oldest first. A death on a trap soon
    * after credits a pusher (push-kill, rules.ts).
@@ -205,7 +210,7 @@ export class LocalPlayer {
       box,
       c.vy,
       this.time,
-      { victimId: this.selfId, pusherIds: this.recentPushers() },
+      { victimId: this.selfId, pusherIds: this.recentPushers(), teammateIds: this.teammateIds },
       c.vx,
     );
     if (killer) return { kind: "died", killer, fell: false };

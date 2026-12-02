@@ -2,10 +2,11 @@
  * Full-screen interface panels: start menu, lobby, and the map carousel.
  * Plain DOM, appended to the overlay root; text is always set with textContent.
  */
-import { parseLevel, type LevelDefinition, type LobbyInfo } from "@game/shared";
+import { MAX_PLAYERS, parseLevel, startBlocker, type LevelDefinition, type LobbyInfo } from "@game/shared";
 import { PLAYER_COLORS } from "../render/playerView";
 import { el, overlay } from "./overlay";
 import { rulesScreen } from "./rulesScreen";
+import { teamBadge, teamPicker } from "./teamBadge";
 
 function screen(className: string): HTMLDivElement {
   const div = el("div", `${className} ui-panel`);
@@ -154,6 +155,8 @@ export class MenuScreen {
 
 export interface LobbyActions {
   setTarget(score: number): void;
+  /** Pick a team (index in TEAMS) or play alone (null). */
+  setTeam(team: number | null): void;
   start(): void;
   leave(): void;
 }
@@ -164,14 +167,21 @@ export class LobbyScreen {
   show(info: LobbyInfo, myId: string, actions: LobbyActions): void {
     const isHost = info.hostId === myId;
     const list = el("ul");
-    for (const p of info.players) {
+    // Teammates side by side (teams in palette order, players alone last), arrival order within.
+    const rank = (team: number | null) => (team === null ? Infinity : team);
+    const players = info.players.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p.team) - rank(b.p.team) || a.i - b.i);
+    for (const { p } of players) {
       const li = el("li", p.connected ? "" : "away");
       const swatch = el("span", "swatch");
       swatch.style.background = cssColor(p.color);
       const tags = [p.id === info.hostId ? "hôte" : "", p.id === myId ? "toi" : "", p.connected ? "" : "déconnecté"].filter(Boolean);
-      li.append(swatch, el("span", "", p.name), el("span", "tag", tags.join(" · ")));
+      li.append(swatch, el("span", "name", p.name), el("span", "tag", tags.join(" · ")));
+      if (p.team !== null) li.append(teamBadge(p.team, "short"));
       list.append(li);
     }
+    const me = info.players.find((p) => p.id === myId);
+    const teams = el("div", "lobby-teams");
+    teams.append(el("div", "lobby-teams-label", "Ton équipe"), teamPicker(me?.team ?? null, (team) => actions.setTeam(team)));
 
     const link = `${location.origin}${location.pathname}?salon=${info.code}`;
     const copy = button("Copier le lien", () => {
@@ -181,7 +191,9 @@ export class LobbyScreen {
       );
     });
 
-    const parts: HTMLElement[] = [el("h2", "", "Salon"), el("div", "code", info.code), copy, list];
+    const count = el("div", "lobby-count", `Joueurs · ${info.players.length} / ${MAX_PLAYERS}`);
+    const parts: HTMLElement[] = [el("h2", "", "Salon"), el("div", "code", info.code), copy, count, list, teams];
+    const blocker = startBlocker(info.players);
     if (isHost) {
       const toggle = el("div", "ui-row ui-toggle");
       for (const score of [10, 25]) {
@@ -190,9 +202,14 @@ export class LobbyScreen {
         toggle.append(b);
       }
       const alone = info.players.filter((p) => p.connected).length < 2;
-      parts.push(toggle, button(alone ? "Lancer seul (mode test)" : "Lancer la partie", () => actions.start(), true));
+      const start = button(alone ? "Lancer seul (mode test)" : "Lancer la partie", () => actions.start(), true);
+      // The session refuses it too: a game needs at least two sides (teams or players alone).
+      start.disabled = blocker !== null;
+      parts.push(toggle, start);
+      if (blocker) parts.push(el("div", "wait why", blocker));
     } else {
       parts.push(el("div", "wait", `Partie en ${info.targetScore} points · en attente de l'hôte…`));
+      if (blocker) parts.push(el("div", "wait why", blocker));
     }
     // Friends wait here before the game: the rules are one click away.
     const bottom = el("div", "ui-row");

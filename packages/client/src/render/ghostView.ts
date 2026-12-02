@@ -9,7 +9,7 @@ import type { Ghost } from "@game/shared";
 import { CELL_PX } from "../config";
 import { tuning } from "../tuningStore";
 import { FONT_TEXT, INK_CSS, PAPER_CSS } from "./levelView";
-import { drawBlob, drawExtras } from "./playerView";
+import { drawBlob, drawExtras, drawTeamMark, TEAM_MARK_RADIUS } from "./playerView";
 
 /** Draw other players this far in the past, so there are always two snapshots to blend. */
 export const INTERPOLATION_DELAY_MS = 100;
@@ -26,6 +26,8 @@ export class GhostView {
   private extras: Phaser.GameObjects.Graphics;
   private snapshots: Snapshot[] = [];
   private crown = false;
+  /** Team marker next to the name (versus with teams), or null: none. */
+  private team: number | null = null;
   private stunUntil = 0;
   private squashUntil = 0;
   private facing: -1 | 1 = 1;
@@ -59,6 +61,11 @@ export class GhostView {
 
   setCrown(on: boolean): void {
     this.crown = on;
+  }
+
+  /** Show a team's marker before the name (index in TEAMS), or none (null). */
+  setTeam(team: number | null): void {
+    this.team = team;
   }
 
   /** This player was stomped on: flattened, and stars for `seconds`. */
@@ -154,9 +161,13 @@ export class GhostView {
     });
     const topShift = (1 - scaleY) * m.bodyHeight;
     drawExtras(this.extras, visible, x, y + topShift, this.crown, stunned, now);
-    this.label
-      .setVisible(true)
-      .setPosition((x + m.bodyWidth / 2) * CELL_PX, (y + topShift) * CELL_PX - (this.crown ? 22 : 6));
+    const labelX = (x + m.bodyWidth / 2) * CELL_PX;
+    const labelY = (y + topShift) * CELL_PX - (this.crown ? 22 : 6);
+    this.label.setVisible(true).setPosition(labelX, labelY);
+    // The team marker sits just before the name, on its middle line.
+    if (this.team !== null) {
+      drawTeamMark(this.extras, this.team, labelX - this.label.width / 2 - TEAM_MARK_RADIUS, labelY - this.label.height / 2, TEAM_MARK_RADIUS);
+    }
   }
 
   destroy(): void {

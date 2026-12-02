@@ -1,6 +1,6 @@
 /**
- * Online lobby: shows the room code and the players; the host picks the target score and
- * starts the game. When the game starts, the game scene takes over the connection.
+ * Online lobby: shows the room code and the players; each player picks a team (or plays
+ * alone), the host picks the target score and starts the game. When the game starts, the game scene takes over the connection.
  */
 import Phaser from "phaser";
 import type { LobbyInfo } from "@game/shared";
@@ -56,6 +56,7 @@ export class LobbyScene extends Phaser.Scene {
     if (!this.lobby) return;
     lobbyScreen.show(this.lobby, this.link.myId, {
       setTarget: (targetScore) => this.link.send({ type: "setTarget", targetScore }),
+      setTeam: (team) => this.link.send({ type: "setTeam", team }),
       start: () => this.link.send({ type: "start" }),
       leave: () => this.leave(),
     });

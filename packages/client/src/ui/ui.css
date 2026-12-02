@@ -144,13 +144,18 @@
 }
 .ui-topbar strong { font-family: var(--font-title); font-weight: 600; font-size: 18px; }
 .ui-topbar > span:first-child { font-weight: 500; opacity: 0.7; }
-.ui-topbar > span:last-child {
+.ui-topbar .score {
   font-family: var(--font-title);
   font-weight: 600;
   padding: 4px 12px;
   border: 2px solid var(--ink);
   border-radius: 999px;
 }
+.ui-topbar .score small { font-family: var(--font-text); font-weight: 500; font-size: 13px; opacity: 0.75; }
+/* Versus with teams: the other sides' totals, after the player's own. */
+.ui-topbar .sides { display: flex; gap: 10px; padding-right: 10px; font-family: var(--font-title); font-weight: 600; font-size: 15px; }
+.ui-topbar .side { display: inline-flex; align-items: center; gap: 2px; }
+.ui-topbar .side-name { font-family: var(--font-text); font-weight: 500; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; }
 .ui-topbar .timer {
   font-family: var(--font-title);
   font-weight: 700;
@@ -291,9 +296,10 @@
 .ui-tray .hint { min-height: 1.25em; font-size: 14px; }
 .ui-tray .hint.bad { font-weight: 700; text-decoration: underline wavy var(--ink) 1px; text-underline-offset: 4px; }
 .ui-tray .hint.bad::before { content: "✗ "; }
-.ui-tray .status { display: flex; gap: 12px; font-size: 13px; opacity: 0.8; }
-.ui-tray .status span { padding: 1px 8px; border: 1.5px dashed var(--ink); border-radius: 999px; }
-.ui-tray .status .done { font-weight: 700; opacity: 1; border-style: solid; }
+/* Up to 5 other players (rooms of 6): the pills wrap instead of widening the tray. */
+.ui-tray .status { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; font-size: 13px; opacity: 0.8; }
+.ui-tray .status > span { padding: 1px 8px; border: 1.5px dashed var(--ink); border-radius: 999px; white-space: nowrap; }
+.ui-tray .status > .done { font-weight: 700; opacity: 1; border-style: solid; }
 
 /* --- Centre banner ("Prêt ?", "Partez !") ---------------------------------------------- */
 
@@ -350,6 +356,15 @@
 .ui-scores td:first-child { font-weight: 500; }
 .ui-scores td:last-child { font-family: var(--font-title); font-weight: 700; font-size: 17px; }
 .ui-scores tr:last-child td { border-bottom: none; }
+/* Versus with teams: a team's subtotal row, then its members indented under it. */
+.ui-scores tr.side td { font-family: var(--font-title); font-weight: 600; font-size: 16px; border-top: var(--outline); border-bottom: 1.5px solid var(--ink); background: var(--hatch); }
+.ui-scores tr.side td:first-child { font-weight: 700; }
+.ui-scores tr:first-child + tr.side td { border-top: none; }
+.ui-scores tr.member td:first-child { padding-left: 26px; }
+.ui-scores tr.member td:last-child { font-family: var(--font-text); font-weight: 500; font-size: 15px; }
+.ui-scores .over-teams { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.ui-scores .over-teams-label { font-family: var(--font-marker); font-size: 15px; }
+.ui-scores .over-teams-why { font-weight: 700; font-size: 14px; }
 .ui-scores .actions { display: flex; gap: 12px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 
 /* --- Small texts ----------------------------------------------------------------------- */
@@ -490,7 +505,27 @@
   flex: none;
 }
 .ui-lobby .tag { font-family: var(--font-marker); font-size: 13px; opacity: 0.75; }
+.ui-lobby li .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-lobby li .team-badge { margin-left: auto; }
 .ui-lobby .wait { font-size: 14px; opacity: 0.75; }
+.ui-lobby .wait.why { font-weight: 700; opacity: 1; margin-top: -6px; text-align: center; }
+.ui-lobby .wait.why::before { content: "✗ "; }
+.ui-lobby .lobby-count { font-size: 13px; font-weight: 500; opacity: 0.7; margin-bottom: -6px; }
+.ui-lobby .lobby-teams { display: flex; flex-direction: column; gap: 8px; }
+.ui-lobby .lobby-teams-label { font-family: var(--font-marker); font-size: 15px; transform: rotate(-1deg); align-self: flex-start; }
+
+/* --- Teams (versus) -------------------------------------------------------------------- */
+
+/* A team is never its colour alone: symbol (SVG, ui/teamBadge.ts), and its name where there is room. */
+.team-badge { display: inline-flex; align-items: center; gap: 4px; vertical-align: -3px; white-space: nowrap; }
+.team-symbol { flex: none; overflow: visible; }
+.team-badge .team-name { font-family: var(--font-title); font-weight: 600; font-size: 14px; }
+.team-picker { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ui-button.team-chip { font-size: 14px; padding: 5px 11px; box-shadow: var(--shadow-small); }
+.ui-button.team-chip .team-name { font-size: 14px; }
+/* Picked: pressed into the paper and inked; the symbol gets a white outline to stay readable. */
+.ui-button.team-chip.on { background: var(--ink); color: var(--surface); transform: translate(1px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.ui-button.team-chip.on .team-symbol :last-child { stroke: var(--surface); }
 .ui-toggle .ui-button.on { background: var(--ink); color: var(--surface); }
 
 /* --- Map carousel ---------------------------------------------------------------------- */

@@ -5,6 +5,7 @@
  */
 import { cardInfo, type CardKind } from "@game/shared";
 import { formatPoints } from "./points";
+import { teamBadge } from "./teamBadge";
 import "./ui.css";
 
 /** Word on each object card for its colour family; also used by the rules screen. */
@@ -17,6 +18,20 @@ export interface TopBarState {
   timeLeft: number | null;
   score: number;
   target: number;
+  /**
+   * Versus with teams: every side's total, best first (see sideTotals in teams.ts), the
+   * player's own marked `mine`. Absent in a free-for-all, which shows `score` alone.
+   */
+  sides?: TopBarSide[];
+}
+
+/** One side in the top bar: a team (badge) or a player alone (name). */
+export interface TopBarSide {
+  team: number | null;
+  /** The player's name, for a side of one. */
+  name: string;
+  total: number;
+  mine: boolean;
 }
 
 /** Why a card in the hand can't be played: no accepted cell left anywhere, or the player discarded it. */
@@ -29,7 +44,7 @@ const FLOAT_MS = 1600;
 
 export interface TrayState {
   /** Other players and whether they validated; empty offline. */
-  others?: Array<{ name: string; done: boolean }>;
+  others?: Array<{ name: string; done: boolean; team?: number | null }>;
   /** This player validated and is waiting for the others. */
   waiting?: boolean;
   /** The objects drawn for this player this round. `arrow`: direction of a cannon. */
@@ -48,6 +63,10 @@ export interface TrayState {
 export interface ScoreRow {
   name: string;
   cells: string[];
+  /** A team badge before the name (index in TEAMS). */
+  team?: number | null;
+  /** "side": a team's subtotal row; "member": a player listed under their team (indented). */
+  kind?: "side" | "member";
 }
 
 export interface ScoresState {
@@ -55,7 +74,9 @@ export interface ScoresState {
   verdict: string;
   headers: string[];
   rows: ScoreRow[];
-  actions?: Array<{ label: string; primary?: boolean; onClick: () => void }>;
+  /** Shown under the table, above the buttons (the end screen's team picker). */
+  extra?: HTMLElement[];
+  actions?: Array<{ label: string; primary?: boolean; disabled?: boolean; onClick: () => void }>;
 }
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
@@ -134,12 +155,26 @@ export class Overlay {
     }
     const timer = el("span", "timer", s.timeLeft === null ? "" : String(Math.ceil(s.timeLeft)));
     if (s.timeLeft !== null && s.timeLeft <= 5) timer.classList.add("urgent");
-    this.topbar.replaceChildren(
-      el("span", "", `Round ${s.round}`),
-      el("strong", "", s.phase),
-      timer,
-      el("span", "", `${formatPoints(s.score)} / ${s.target} pts`),
-    );
+    const mine = s.sides?.find((side) => side.mine);
+    const score = el("span", "score");
+    if (mine && mine.team !== null) {
+      // In a team, the team's total is what wins; the player's own share comes after it.
+      score.append(teamBadge(mine.team), ` ${formatPoints(mine.total)} / ${s.target} pts `, el("small", "", `(toi ${formatPoints(s.score)})`));
+    } else score.textContent = `${formatPoints(s.score)} / ${s.target} pts`;
+    const parts: HTMLElement[] = [el("span", "", `Round ${s.round}`), el("strong", "", s.phase), timer, score];
+    const others = s.sides?.filter((side) => !side.mine) ?? [];
+    if (others.length) {
+      const list = el("span", "sides");
+      for (const side of others) {
+        const item = el("span", "side");
+        if (side.team !== null) item.append(teamBadge(side.team, "none", 15));
+        else item.append(el("span", "side-name", side.name));
+        item.append(` ${formatPoints(side.total)}`);
+        list.append(item);
+      }
+      parts.push(list);
+    }
+    this.topbar.replaceChildren(...parts);
     this.topbar.hidden = false;
   }
 
@@ -185,7 +220,12 @@ export class Overlay {
     const parts: HTMLElement[] = [title, cards, this.trayHint, row];
     if (s.others?.length) {
       const status = el("div", "status");
-      for (const o of s.others) status.append(el("span", o.done ? "done" : "", `${o.name} ${o.done ? "✓" : "…"}`));
+      for (const o of s.others) {
+        const pill = el("span", o.done ? "done" : "");
+        if (o.team !== undefined && o.team !== null) pill.append(teamBadge(o.team, "none", 13), " ");
+        pill.append(`${o.name} ${o.done ? "✓" : "…"}`);
+        status.append(pill);
+      }
       parts.push(status);
     }
     this.tray.replaceChildren(...parts);
@@ -228,14 +268,21 @@ export class Overlay {
     for (const h of ["", ...s.headers]) head.append(el("th", "", h));
     table.append(head);
     for (const r of s.rows) {
-      const tr = el("tr");
-      tr.append(el("td", "", r.name), ...r.cells.map((c) => el("td", "", c)));
+      const tr = el("tr", r.kind ?? "");
+      const name = el("td");
+      if (r.team !== undefined && r.team !== null) name.append(teamBadge(r.team), " ");
+      name.append(r.name);
+      tr.append(name, ...r.cells.map((c) => el("td", "", c)));
       table.append(tr);
     }
-    const parts: HTMLElement[] = [el("h2", "", s.title), el("p", "verdict", s.verdict), table];
+    const parts: HTMLElement[] = [el("h2", "", s.title), el("p", "verdict", s.verdict), table, ...(s.extra ?? [])];
     if (s.actions?.length) {
       const actions = el("div", "actions");
-      for (const a of s.actions) actions.append(this.button(a.label, a.onClick, a.primary));
+      for (const a of s.actions) {
+        const b = this.button(a.label, a.onClick, a.primary);
+        b.disabled = a.disabled === true;
+        actions.append(b);
+      }
       parts.push(actions);
     }
     this.scores.replaceChildren(...parts);

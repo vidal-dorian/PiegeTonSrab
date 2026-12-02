@@ -103,6 +103,23 @@ function buildContent(): HTMLElement[] {
     ),
   );
 
+  const teams = section(
+    "En équipe",
+    el(
+      "p",
+      "",
+      "Dans le salon, chacun peut rejoindre une équipe (un symbole et une couleur) ou jouer seul. Les points d'une équipe sont la somme des points de ses joueurs : c'est l'équipe qui doit atteindre le score, seule en tête.",
+    ),
+    list(
+      [
+        "Tes pièges tuent aussi tes coéquipiers… mais ça ne rapporte rien.",
+        "Tu ne peux pas gommer l'objet d'un coéquipier.",
+        "Tout le monde dans la même équipe ? Impossible de lancer : il faut au moins deux camps (une équipe ou un joueur seul en face).",
+      ],
+      "rules-notes",
+    ),
+  );
+
   const contacts = section(
     "Les contacts",
     list([
@@ -151,7 +168,7 @@ function buildContent(): HTMLElement[] {
   );
 
   // Points right after the goal: it is what players argue about at the end of a round.
-  return [goal, scoring, round, contacts, objectsSection, controls];
+  return [goal, scoring, teams, round, contacts, objectsSection, controls];
 }
 
 export class RulesScreen {

@@ -23,8 +23,10 @@ import {
   DEFAULT_MOVEMENT,
   defaultDir,
   DIR_VECTORS,
+  areTeammates,
   erasableAt,
   erasureKeepsPath,
+  leadingSide,
   OBJECT_DEFS,
   objectPlacementProblem,
   parseLevel,
@@ -34,7 +36,10 @@ import {
   POINTS,
   prepareObjects,
   RACE_LEVELS,
+  startBlocker,
   supportFirst,
+  teammatesOf,
+  teamOf,
   TIMING,
   vinesOf,
   withSolidObjects,
@@ -70,8 +75,10 @@ import { tuning } from "../tuningStore";
 import type { RoomReply, RoomRequest } from "../sim/placementRoomProtocol";
 import { noRoomText, refusedText, unplacedText } from "../ui/feedback";
 import { overlay, type CardOut, type TopBarState } from "../ui/overlay";
-import { formatPoints, trapCell } from "../ui/points";
+import { formatPoints } from "../ui/points";
 import { carouselScreen } from "../ui/screens";
+import { frenchList, gameOverRows, gameOverTitle, roundScoreRows, topBarSides } from "../ui/sideRows";
+import { teamPicker } from "../ui/teamBadge";
 
 const MAX_FRAME_TIME = 0.25;
 /** Gap kept between the level and the top bar / tray in the placement view, CSS pixels. */
@@ -130,6 +137,11 @@ export class GameScene extends Phaser.Scene {
   private phase: Phase = "carousel";
   private round = 0;
   private totals: Record<string, number> = {};
+  /**
+   * Team of every player of this game, frozen at its start (gameStart.teams): what kill
+   * credit, the eraser, the crown and the score screens use. Empty or all null: free-for-all.
+   */
+  private teams: Record<string, number | null> = {};
   /** Other players killed by each trap owner this round, so a kill notice shows its real gain. */
   private roundKills = new RoundKills();
   private targetScore = 10;
@@ -198,7 +210,8 @@ export class GameScene extends Phaser.Scene {
   /** Other players our body touched on the last step, and when we last stomped each one. */
   private touching = new Set<string>();
   private lastStompAt = new Map<string, number>();
-  private leaderId: string | null = null;
+  /** Players wearing the crown: every member of the side leading alone (leadingSide). */
+  private crowned = new Set<string>();
 
   private player!: LocalPlayer;
   private playerView!: PlayerView;
@@ -232,6 +245,7 @@ export class GameScene extends Phaser.Scene {
     this.round = 0;
     // Scores so far: a player joining a running game again gets them with the gameStart.
     this.totals = { ...(data.start.totals ?? {}) };
+    this.teams = { ...(data.start.teams ?? {}) };
     this.objects = [];
     this.pending = [];
     this.erasing = [];
@@ -258,9 +272,11 @@ export class GameScene extends Phaser.Scene {
     this.player = new LocalPlayer(this.level, this.level, tuning.movement);
     this.player.selfId = this.link.myId;
     this.player.seat = this.seatOf(this.link.myId);
+    this.player.teammateIds = teammatesOf(this.teams, this.link.myId);
+    this.playerView.setTeam(teamOf(this.teams, this.link.myId));
     this.player.reset();
     this.vineHolders = new Map();
-    this.leaderId = null;
+    this.crowned = new Set();
     this.player.canHoldVine = (id) => {
       const holder = this.vineHolders.get(id);
       const free = holder === undefined || holder === this.link.myId;
@@ -354,10 +370,13 @@ export class GameScene extends Phaser.Scene {
           // comes meanwhile (a quick new game) is for it.
           this.link.setHandler(null);
           this.scene.start("lobby", { link: this.link, lobby: msg.lobby });
-        } else if (this.phase === "over" && this.overMsg && hostBefore !== msg.lobby.hostId && this.link.online) {
+        } else if (this.phase === "over" && this.overMsg && this.link.online) {
           // The host left: the new host needs the "Rejouer" button, or nobody could restart.
+          // Teams picked for the next game change the picker and whether "Rejouer" works.
           this.showGameOver(this.overMsg);
-          if (msg.lobby.hostId === this.link.myId) overlay.showNotice("L'hôte est parti : tu es le nouvel hôte", 4000);
+          if (hostBefore !== msg.lobby.hostId && msg.lobby.hostId === this.link.myId) {
+            overlay.showNotice("L'hôte est parti : tu es le nouvel hôte", 4000);
+          }
         }
         this.dropGhostsNotIn(msg.lobby.players.map((p) => p.id));
         // Names and "done" marks in the tray come from the lobby.
@@ -452,9 +471,16 @@ export class GameScene extends Phaser.Scene {
       this.lobby = { ...this.lobby, hostId: r(this.lobby.hostId), players: this.lobby.players.map((p) => ({ ...p, id: r(p.id) })) };
     }
     this.totals = Object.fromEntries(Object.entries(this.totals).map(([id, v]) => [r(id), v]));
+    this.teams = Object.fromEntries(Object.entries(this.teams).map(([id, t]) => [r(id), t]));
+    this.player.teammateIds = teammatesOf(this.teams, this.link.myId);
     if (this.overMsg) {
       const totals = Object.fromEntries(Object.entries(this.overMsg.totals).map(([id, v]) => [r(id), v]));
-      this.overMsg = { ...this.overMsg, winner: r(this.overMsg.winner), totals };
+      const sides = (this.overMsg.sides ?? []).map((side) => ({
+        ...side,
+        key: side.key === `p:${from}` ? `p:${to}` : side.key,
+        members: side.members.map(r),
+      }));
+      this.overMsg = { ...this.overMsg, winner: r(this.overMsg.winner), totals, sides };
     }
     this.dropGhost(from);
     this.touching.delete(from);
@@ -688,7 +714,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Verdict for the eraser card on the cell (x, y). */
   private eraserVerdict(x: number, y: number): Verdict {
-    const { target, reason } = erasableAt(this.objects, x, y, this.link.myId);
+    const { target, reason } = erasableAt(this.objects, x, y, this.link.myId, teammatesOf(this.teams, this.link.myId));
     if (!target) return { ok: false, takeBack: false, text: reason };
     // Like the session: the erasure is checked on the level without our new objects...
     if (!erasureKeepsPath(this.level, this.baseObjects(), target, DEFAULT_MOVEMENT)) {
@@ -795,7 +821,7 @@ export class GameScene extends Phaser.Scene {
       }
     } else if (this.selected !== null && this.offer[this.selected]!.kind === "eraser") {
       const card = this.selected;
-      const { target } = erasableAt(this.objects, x, y, this.link.myId);
+      const { target } = erasableAt(this.objects, x, y, this.link.myId, teammatesOf(this.teams, this.link.myId));
       if (!target) return;
       this.erasing.push({ card, target });
       this.baseGraph = null;
@@ -973,7 +999,7 @@ export class GameScene extends Phaser.Scene {
     const hint = this.currentHint();
     const others = (this.lobby?.players ?? [])
       .filter((p) => p.id !== this.link.myId)
-      .map((p) => ({ name: p.name, done: this.doneIds.includes(p.id) }));
+      .map((p) => ({ name: p.name, done: this.doneIds.includes(p.id), team: teamOf(this.teams, p.id) }));
     overlay.showTray(
       {
         cards: this.offer.map((c, i) => {
@@ -1120,7 +1146,7 @@ export class GameScene extends Phaser.Scene {
     this.blockCell = null;
     this.refusal = null;
     this.vineNoticeAt.clear();
-    this.roundKills.reset(msg.deaths);
+    this.roundKills.reset(msg.deaths, this.teams);
     this.spectating = null;
     // Rejoining mid-race: a run the session already counts as over stays over (we watch).
     this.myStatus = statusFromCountdown(msg.status);
@@ -1320,7 +1346,16 @@ export class GameScene extends Phaser.Scene {
       overlay.showNotice(text, 2500);
       return;
     }
-    const plus = `+${formatPoints(this.roundKills.add({ id: victim, killerOwner: owner, pushedBy: pusher }) ?? 0)}`;
+    if (areTeammates(this.teams, victim, owner)) {
+      // Traps kill teammates too, for nothing: no gain, no burst (the shared killPoints agrees).
+      this.roundKills.add({ id: victim, killerOwner: owner, pushedBy: pusher }, this.teams);
+      if (owner === me) text = `Tu as tué ton coéquipier ${name(victim)} (0 point)`;
+      else if (victim === me) text = `Ton coéquipier ${name(owner)} t'a tué (0 point)`;
+      else text = `${name(owner)} a tué son coéquipier ${name(victim)} (0 point)`;
+      overlay.showNotice(text, 2500);
+      return;
+    }
+    const plus = `+${formatPoints(this.roundKills.add({ id: victim, killerOwner: owner, pushedBy: pusher }, this.teams) ?? 0)}`;
     if (pusher === owner) {
       if (owner === me) text = `Tu as poussé ${name(victim)} dans ton piège ! ${plus}`;
       else if (victim === me) text = `${name(owner)} t'a poussé dans son piège ! ${plus}`;
@@ -1338,19 +1373,14 @@ export class GameScene extends Phaser.Scene {
     overlay.showNotice(text, 2500);
   }
 
-  /** The score leader (alone in first place, with points) wears a crown. */
+  /**
+   * The score leader wears a crown: every member of the side (a team, or a player alone)
+   * alone in first place with points, by the shared rule (leadingSide).
+   */
   private updateCrowns(): void {
-    let best = 0;
-    let leaders: string[] = [];
-    for (const [id, s] of Object.entries(this.totals)) {
-      if (s > best) {
-        best = s;
-        leaders = [id];
-      } else if (s === best && s > 0) leaders.push(id);
-    }
-    this.leaderId = leaders.length === 1 ? leaders[0]! : null;
-    this.playerView.setCrown(this.leaderId === this.link.myId);
-    for (const g of this.ghosts.values()) g.setCrown(this.leaderId === g.id);
+    this.crowned = new Set(leadingSide(this.totals, this.teams)?.members ?? []);
+    this.playerView.setCrown(this.crowned.has(this.link.myId));
+    for (const g of this.ghosts.values()) g.setCrown(this.crowned.has(g.id));
   }
 
   private sendPose(dt: number): void {
@@ -1386,7 +1416,8 @@ export class GameScene extends Phaser.Scene {
       let view = this.ghosts.get(g.id);
       if (!view) {
         view = new GhostView(this, g.id, this.nameOf(g.id), this.colorOf(g.id));
-        view.setCrown(this.leaderId === g.id);
+        view.setCrown(this.crowned.has(g.id));
+        view.setTeam(teamOf(this.teams, g.id));
         this.ghosts.set(g.id, view);
       }
       view.push(t, g);
@@ -1527,17 +1558,7 @@ export class GameScene extends Phaser.Scene {
       title: `Fin du round ${msg.round} · ${this.level.name}`,
       verdict,
       headers: ["Arrivée", "1er", "Seul", "Pièges", "Round", "Total"],
-      rows: msg.lines.map((l) => ({
-        name: this.nameOf(l.playerId),
-        cells: [
-          formatPoints(l.finish),
-          formatPoints(l.first),
-          formatPoints(l.onlyOne),
-          trapCell(l),
-          formatPoints(l.total),
-          formatPoints(msg.totals[l.playerId] ?? 0),
-        ],
-      })),
+      rows: roundScoreRows(msg.lines, msg.totals, this.teams, (id) => this.nameOf(id)),
     });
   }
 
@@ -1549,6 +1570,8 @@ export class GameScene extends Phaser.Scene {
     overlay.setTopBar(null);
     overlay.setHelp("");
     const isHost = !this.link.online || this.lobby?.hostId === this.link.myId;
+    // Teams can be picked again here for the next game; a single side can't start one.
+    const blocker = this.link.online && this.lobby ? startBlocker(this.lobby.players) : null;
     const actions = !this.link.online
       ? [
           { label: "Rejouer", primary: true, onClick: () => this.link.send({ type: "start" }) },
@@ -1556,18 +1579,37 @@ export class GameScene extends Phaser.Scene {
         ]
       : isHost
         ? [
-            { label: "Rejouer", primary: true, onClick: () => this.link.send({ type: "start" }) },
+            { label: "Rejouer", primary: true, disabled: blocker !== null, onClick: () => this.link.send({ type: "start" }) },
             { label: "Retour au salon", onClick: () => this.link.send({ type: "backToLobby" }) },
           ]
         : [{ label: "Quitter", onClick: () => this.quit() }];
     const solo = Object.keys(msg.totals).length === 1;
+    const winners = msg.winnerTeam === null ? [] : (msg.sides?.find((side) => side.team === msg.winnerTeam)?.members ?? []);
+    const extra: HTMLElement[] = [];
+    const me = this.lobby?.players.find((p) => p.id === this.link.myId);
+    if (this.link.online && me && (this.lobby?.players.length ?? 0) > 1) {
+      const pick = document.createElement("div");
+      pick.className = "over-teams";
+      const label = document.createElement("div");
+      label.className = "over-teams-label";
+      label.textContent = "Ton équipe pour la prochaine partie";
+      pick.append(label, teamPicker(me.team, (team) => this.link.send({ type: "setTeam", team })));
+      if (blocker) {
+        const why = document.createElement("div");
+        why.className = "over-teams-why";
+        why.textContent = isHost ? blocker : `${blocker} L'hôte ne peut pas relancer.`;
+        pick.append(why);
+      }
+      extra.push(pick);
+    }
     overlay.showScores({
-      title: solo ? "Partie terminée" : `${this.nameOf(msg.winner)} gagne !`,
-      verdict: `${msg.rounds} rounds joués.${this.link.online && !isHost ? " L'hôte peut relancer une partie." : ""}`,
+      title: gameOverTitle(msg.winner, msg.winnerTeam ?? null, solo, (id) => this.nameOf(id)),
+      verdict:
+        (winners.length ? `Bravo ${frenchList(winners.map((id) => this.nameOf(id)))} ! ` : "") +
+        `${msg.rounds} rounds joués.${this.link.online && !isHost ? " L'hôte peut relancer une partie." : ""}`,
       headers: ["Points"],
-      rows: Object.entries(msg.totals)
-        .sort((a, b) => b[1] - a[1])
-        .map(([id, s]) => ({ name: this.nameOf(id), cells: [formatPoints(s)] })),
+      rows: gameOverRows(msg.totals, msg.sides, (id) => this.nameOf(id)),
+      extra,
       actions,
     });
   }
@@ -1674,6 +1716,7 @@ export class GameScene extends Phaser.Scene {
       timeLeft,
       score: this.totals[this.link.myId] ?? 0,
       target: this.targetScore,
+      sides: topBarSides(this.totals, this.teams, this.link.myId, (id) => this.nameOf(id)),
     };
     const key = JSON.stringify({ ...s, timeLeft: timeLeft === null ? null : Math.ceil(timeLeft) });
     if (key === this.lastTopBar) return;
@@ -1758,8 +1801,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Spawn seat of a player: their colour index, which the session hands out uniquely (0..4)
-   * in order of arrival, so it doubles as a free spawn cell on the pad. 0 when unknown.
+   * Spawn seat of a player: their colour index, which the session hands out uniquely (0..5)
+   * in order of arrival, so it doubles as a spawn cell on the pad (seat 5 shares S with
+   * seat 0, see SPAWN_SEAT_OFFSETS). 0 when unknown. Never the team.
    */
   private seatOf(id: string): number {
     return this.lobby?.players.find((p) => p.id === id)?.color ?? 0;
