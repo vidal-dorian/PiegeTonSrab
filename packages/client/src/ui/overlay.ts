@@ -169,7 +169,7 @@ export class Overlay {
         const item = el("span", "side");
         if (side.team !== null) item.append(teamBadge(side.team, "none", 15));
         else item.append(el("span", "side-name", side.name));
-        item.append(` ${formatPoints(side.total)}`);
+        item.append(el("span", "", formatPoints(side.total)));
         list.append(item);
       }
       parts.push(list);
@@ -272,7 +272,15 @@ export class Overlay {
       const name = el("td");
       if (r.team !== undefined && r.team !== null) name.append(teamBadge(r.team), " ");
       name.append(r.name);
-      tr.append(name, ...r.cells.map((c) => el("td", "", c)));
+      // A team's subtotal row leaves the detail columns empty: its name spans them.
+      let cells = r.cells;
+      if (r.kind === "side") {
+        const empty = cells.findIndex((c) => c !== "");
+        const skip = empty < 0 ? 0 : empty;
+        if (skip > 0) name.colSpan = skip + 1;
+        cells = cells.slice(skip);
+      }
+      tr.append(name, ...cells.map((c) => el("td", "", c)));
       table.append(tr);
     }
     const parts: HTMLElement[] = [el("h2", "", s.title), el("p", "verdict", s.verdict), table, ...(s.extra ?? [])];

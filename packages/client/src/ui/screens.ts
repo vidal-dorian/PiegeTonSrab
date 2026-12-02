@@ -162,7 +162,7 @@ export interface LobbyActions {
 }
 
 export class LobbyScreen {
-  private div = screen("ui-lobby");
+  private div = screen("ui-lobby ui-race-lobby");
 
   show(info: LobbyInfo, myId: string, actions: LobbyActions): void {
     const isHost = info.hostId === myId;
@@ -192,7 +192,10 @@ export class LobbyScreen {
     });
 
     const count = el("div", "lobby-count", `Joueurs · ${info.players.length} / ${MAX_PLAYERS}`);
-    const parts: HTMLElement[] = [el("h2", "", "Salon"), el("div", "code", info.code), copy, count, list, teams];
+    // The code and its link side by side: a room of 6 with the team picker must fit a 720 px screen.
+    const codeRow = el("div", "lobby-code-row");
+    codeRow.append(el("div", "code", info.code), copy);
+    const parts: HTMLElement[] = [el("h2", "", "Salon"), codeRow, count, list, teams];
     const blocker = startBlocker(info.players);
     if (isHost) {
       const toggle = el("div", "ui-row ui-toggle");

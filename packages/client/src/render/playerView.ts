@@ -129,7 +129,7 @@ export class PlayerView {
   private g: Phaser.GameObjects.Graphics;
   private extras: Phaser.GameObjects.Graphics;
   private crown = false;
-  /** Team marker above the head (versus with teams), or null: none. */
+  /** Team marker on the belly (versus with teams), or null: none. */
   private team: number | null = null;
   private squashUntil = 0;
   private landedAt = -Infinity;
@@ -154,7 +154,7 @@ export class PlayerView {
     this.crown = on;
   }
 
-  /** Wear a team's marker above the head (index in TEAMS), or none (null). */
+  /** Wear a team's marker on the belly (index in TEAMS), or none (null). */
   setTeam(team: number | null): void {
     this.team = team;
   }
@@ -243,11 +243,7 @@ export class PlayerView {
     drawBlob(this.g, pose);
     const topShift = (1 - scaleY) * tuning.movement.bodyHeight;
     drawExtras(this.extras, visible, x, y + topShift, this.crown, c.stunTimer > 0, now);
-    if (this.team !== null) {
-      const cx = (x + tuning.movement.bodyWidth / 2) * CELL_PX;
-      const top = (y + topShift) * CELL_PX;
-      drawTeamMark(this.extras, this.team, cx, top - (this.crown ? 33 : 12), TEAM_MARK_RADIUS);
-    }
+    if (this.team !== null) drawBodyTeamMark(this.extras, this.team, x, y, scaleY, c.facing);
   }
 }
 
@@ -255,27 +251,47 @@ export class PlayerView {
 export const TEAM_MARK_RADIUS = 7;
 
 /**
- * A team's symbol in its colour, outlined in ink with a small solid shadow, centred on
+ * The team marker worn low on the body, like a sticker: it stays readable when
+ * bodies and name labels crowd together (the spawn pad of a room of 6). Position in cells.
+ */
+export function drawBodyTeamMark(
+  g: Phaser.GameObjects.Graphics,
+  team: number,
+  x: number,
+  y: number,
+  scaleY: number,
+  facing: -1 | 1,
+): void {
+  const m = tuning.movement;
+  const feet = (y + m.bodyHeight) * CELL_PX;
+  // A little towards the back, so a round symbol never reads as an open mouth under the eyes.
+  const cx = (x + m.bodyWidth / 2 - facing * m.bodyWidth * 0.17) * CELL_PX;
+  drawTeamMark(g, team, cx, feet - 0.28 * m.bodyHeight * scaleY * CELL_PX, TEAM_MARK_RADIUS);
+}
+
+/**
+ * A team's symbol in its colour, outlined in ink on a white rim like a sticker, centred on
  * (cx, cy) in pixels: the marker teammates recognise each other by (TEAMS in teams.ts).
  */
 export function drawTeamMark(g: Phaser.GameObjects.Graphics, team: number, cx: number, cy: number, r: number): void {
   const def = TEAMS[team];
   if (!def) return;
   const unit = teamSymbolPoints(def.symbol);
-  const shape = (dx: number, dy: number, fill: number, stroke: boolean) => {
+  const path = (fill: number, line: number, width: number) => {
     g.fillStyle(fill, 1);
-    if (stroke) g.lineStyle(2, INK, 1);
+    g.lineStyle(width, line, 1);
     if (!unit) {
-      g.fillCircle(cx + dx, cy + dy, r * CIRCLE_RADIUS);
-      if (stroke) g.strokeCircle(cx + dx, cy + dy, r * CIRCLE_RADIUS);
+      g.fillCircle(cx, cy, r * CIRCLE_RADIUS);
+      g.strokeCircle(cx, cy, r * CIRCLE_RADIUS);
       return;
     }
-    const pts = unit.map(([ux, uy]) => new Phaser.Math.Vector2(cx + dx + ux * r, cy + dy + uy * r));
+    const pts = unit.map(([ux, uy]) => new Phaser.Math.Vector2(cx + ux * r, cy + uy * r));
     g.fillPoints(pts, true);
-    if (stroke) g.strokePoints(pts, true, true);
+    g.strokePoints(pts, true, true);
   };
-  shape(1.5, 2, INK, false);
-  shape(0, 0, def.color, true);
+  // A sticker: a white rim (readable on a black or coloured body), then the symbol in ink.
+  path(WHITE, WHITE, 5);
+  path(def.color, INK, 1.75);
 }
 
 /** Crown above the head and stars around it when stunned; shared with other players' views. */
