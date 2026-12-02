@@ -13,6 +13,15 @@ describe("level similarity", () => {
     expect(similarityProblems(levelSimilarity(base, shifted))).toHaveLength(3);
   });
 
+  it("does not depend on the order of the two maps", () => {
+    // The coarse blocks used to be anchored to the first map, which made shape asymmetric.
+    for (const [a, b] of [[2, 5], [0, 8], [4, 7]] as const) {
+      const ab = levelSimilarity(RACE_LEVELS[a]!, RACE_LEVELS[b]!);
+      const ba = levelSimilarity(RACE_LEVELS[b]!, RACE_LEVELS[a]!);
+      for (const k of ["solid", "floor", "shape"] as const) expect(ab[k]).toBeCloseTo(ba[k], 9);
+    }
+  });
+
   it("a map with a few blocks moved is still too close", () => {
     // Clear the top half: the bottom (ground and most floors) is kept as it is.
     const rows = base.rows.map((r, y) => (y < 9 ? r.replace(/#/g, ".") : r));
