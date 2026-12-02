@@ -37,6 +37,25 @@ import { CoopPredictor } from "./net/predictor";
 import { AUTO_OFF_ABOVE_MS, AUTO_ON_BELOW_MS, autoPredicts } from "./net/reactivity";
 
 /** A flat floor, 46 cells wide: hauling and riding. */
+/**
+ * Fixed reference workload for the replay budget: plain number and array work, about a
+ * millisecond. Its median time on the machine the budget was set on is REF_BASELINE_MS.
+ */
+const REF_DATA = Float64Array.from({ length: 4096 }, (_, i) => (i * 7919) % 1000);
+let refSink = 0;
+function refWork(): void {
+  let s = 0;
+  for (let k = 1; k <= 40; k++) for (let i = 0; i < REF_DATA.length; i++) s += Math.sqrt(REF_DATA[i]! * k + i) % 3;
+  refSink += s;
+}
+/** refWork's median time, measured in this repo's dev container (2026-12-02), where the 2 ms budget holds with room. */
+const REF_BASELINE_MS = 1.6;
+function timeMs(f: () => void): number {
+  const t0 = performance.now();
+  f();
+  return performance.now() - t0;
+}
+
 const flatLevel: CoopLevelDef = {
   id: "bench-flat",
   name: "Plat",
@@ -902,9 +921,15 @@ describe("co-op prediction bench (step B, the screen's PredictedPlay end to end)
     results.push(`riding (p1 on p2): corrections p95 ${fmt(p95(corr))}, max ${fmt(Math.max(...corr))}; rider drawn off its carrier by at most ${fmt(worst)}`);
   });
 
-  it("replays 20 steps of a 5-player level in under 2 ms (median)", async () => {
-    const line: string[] = [];
-    for (const def of COOP_LEVELS) {
+  it("replays 20 steps of a 5-player level in under 2 ms (median, at the reference machine's speed)", () => {
+    // Wall-clock time alone depends on the machine and on what else runs: on a GitHub runner,
+    // with the other test files in parallel, the same code measured up to 2.45 ms against about
+    // 1 ms on a quiet machine, and the test failed in 4 of 11 runs. So every replay is timed
+    // right next to a fixed reference workload (refWork), and the budget applies to the ratio,
+    // turned back into milliseconds at the speed of the machine the budget was set on
+    // (REF_BASELINE_MS). Load and a slower CPU slow both alike; a replay that really got twice
+    // slower still doubles the ratio and fails.
+    const prepared = COOP_LEVELS.map((def) => {
       const players = Array.from({ length: 5 }, (_, i) => ({ name: `p${i}`, isRuben: i === 4 }));
       const level = parseCoopLevel(def, 5);
       const server = new CoopWorld(level, players);
@@ -914,33 +939,36 @@ describe("co-op prediction bench (step B, the screen's PredictedPlay end to end)
       const state = server.save();
       const held = bits.map((b) => b & ~BIT_JUMP_PRESS);
       let next = state.tick;
-      /** The median of 50 replays (after 10 to warm up). */
-      const measure = (): number => {
-        const times: number[] = [];
-        for (let run = 0; run < 60; run++) {
-          // Each run: a new snapshot 1 tick later than the last, the copy 20 steps past it.
-          const tick = ++next;
-          predictor.onSnapshot(tick, { ...state, tick }, held, []);
-          const t0 = performance.now();
-          predictor.advanceTo(tick + 20);
-          times.push(performance.now() - t0);
-        }
-        return quantile(times.slice(10), 0.5);
+      /** One replay: a new snapshot 1 tick later than the last, the copy 20 steps past it. */
+      const replay = (): void => {
+        const tick = ++next;
+        predictor.onSnapshot(tick, { ...state, tick }, held, []);
+        predictor.advanceTo(tick + 20);
       };
-      // The other test files run meanwhile: on a loaded CI runner one measurement can come out at
-      // twice the code's cost (coop07 at 2.006 ms and coop09 at 2.11 ms on GitHub Actions, the same
-      // code measuring 0.98 ms on a quieter run). Up to 5 measurements, a quarter of a second apart
-      // so the load can move, keep the best: the budget is unchanged, and a replay that really got
-      // twice slower still fails every one of them.
-      let median = measure();
-      for (let attempt = 1; attempt < 5 && median >= 2; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 250));
-        median = Math.min(median, measure());
+      return { def, replay };
+    });
+    // Warm up every level and the reference first, so no level is measured with cold code.
+    for (const p of prepared) for (let run = 0; run < 10; run++) p.replay();
+    for (let run = 0; run < 20; run++) refWork();
+    const line: string[] = [];
+    for (const { def, replay } of prepared) {
+      const ratios: number[] = [];
+      const raw: number[] = [];
+      for (let run = 0; run < 60; run++) {
+        // Alternate the order so neither side always runs first.
+        const refFirst = run % 2 === 0;
+        let ref = 0;
+        if (refFirst) ref = timeMs(refWork);
+        const t = timeMs(replay);
+        if (!refFirst) ref = timeMs(refWork);
+        ratios.push(t / ref);
+        raw.push(t);
       }
-      expect(median, def.id).toBeLessThan(2);
-      line.push(`${def.id} ${median.toFixed(2)} ms`);
+      const atReference = quantile(ratios, 0.5) * REF_BASELINE_MS;
+      expect(atReference, `${def.id} (raw median ${quantile(raw, 0.5).toFixed(2)} ms)`).toBeLessThan(2);
+      line.push(`${def.id} ${atReference.toFixed(2)} ms (raw ${quantile(raw, 0.5).toFixed(2)})`);
     }
-    results.push(`replay of 20 steps, 5 players (median): ${line.join(", ")}`);
+    results.push(`replay of 20 steps, 5 players (median, at reference speed): ${line.join(", ")}`);
   });
 
   it("reports", () => {
