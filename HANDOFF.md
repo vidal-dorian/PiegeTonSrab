@@ -187,6 +187,24 @@ Result on 2026-11-26, after the protected zones and turned spikes and springs (5
 - T6: single samples over the limit in the 16-round run (one 530 ms build on La Tour, a 609 ms round-0 build and one 1.54 s end of placement on L'Usine) on a shared, loaded machine; the 10-round run with `--jobs 2` met T6 everywhere. A later 10-round run with 4 workers next to a browser had maxima up to 2.5 s (load); its deterministic numbers were identical.
 Everything else holds: T1 (closest: Le Grand Huit, 59 % pooled over rounds 14-16), T2 (≤ 22 % at round 10), T4 standing cells (≥ 57 %), T5 (≥ 19 free cells around F; the finish zone guarantees room there). La Jungle's spike patches are now solid one-cell blocks you hop over; running into their side no longer kills.
 
+Fix on 2026-12-02 (found by the 16-round stress run of the new map Le Volcan): the quick path check missed the cells above the map. Players move through the open sky above row 0, and the reach graph records those cells (`y * width + x`, so negative numbers), but `footprintCells` dropped every cell with `y < 0`. Spikes on the top row pointing up have their strip there, so the guard kept a path over the top edge that the full rebuild found cut, and Le Volcan became unreachable from round 11 on one seed. The footprint now keeps those cells. A regression test (`mechanics.test.ts`, "spikes on the top row pointing up") replays the cut-down case and fails with the old footprint. The change only makes the quick check stricter, so it can only turn a wrong acceptance into a full rebuild.
+
+## Map likeness check
+
+Decided (2026-12-01, by Dorian): a new race map must not look like an existing one. `levelSimilarity` (`packages/shared/src/levelSimilarity.ts`) scores two maps from 0 to 1 on three measures, each the best over shifts of up to 8 cells sideways and 3 up or down and a left-right mirror:
+
+- `solid`: Jaccard index of the solid cells (terrain plus the map's solid objects);
+- `floor`: Jaccard index of the standing cells (where players run);
+- `shape`: weighted Jaccard of the solid density in 4 x 3 blocks (the silhouette), tried at every grid phase so the score does not depend on which map is compared to which.
+
+`SIMILARITY_LIMITS` (solid 0.46, floor 0.38, shape 0.61) sit just above the closest pair of the ten original maps on each measure (La Grotte / Le Puits 0.452, L'Usine / Le Puits 0.375, Le Parc / La Jungle 0.603). A test (`levelSimilarity.test.ts`) checks every pair of `RACE_LEVELS` against them and that names are unique. `SIMILARITY_TARGETS` (0.38, 0.33, 0.51, about the 90th percentile of the original pairs) is the stricter goal a new map should aim for; only the script reports it:
+
+```
+npx tsx packages/shared/scripts/compare-levels.ts level11 [...]   # or --all
+```
+
+The numbers catch copies and near copies (shifted, mirrored, partly edited), not a reused idea: two maps built on the same skeleton with cells that do not line up score low. The new maps were also reviewed by eye for that (see "The 20 race maps").
+
 ## Scoring
 
 Decided:
