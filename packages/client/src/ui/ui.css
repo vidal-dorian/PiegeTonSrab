@@ -156,6 +156,7 @@
 .ui-topbar .sides { display: flex; gap: 12px; padding-right: 10px; font-family: var(--font-title); font-weight: 600; font-size: 15px; }
 .ui-topbar .side { display: inline-flex; align-items: center; gap: 4px; }
 .ui-topbar .side-name { font-family: var(--font-text); font-weight: 500; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; }
+.ui-topbar .side .team-name { font-family: var(--font-text); font-weight: 500; font-size: 15px; }
 .ui-topbar .timer {
   font-family: var(--font-title);
   font-weight: 700;
@@ -366,6 +367,7 @@
 .ui-scores .over-teams { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .ui-scores .over-teams-label { font-family: var(--font-marker); font-size: 15px; }
 .ui-scores .over-teams-why { font-weight: 700; font-size: 14px; }
+.ui-scores .over-teams-why::before { content: "✗ "; }
 .ui-scores .actions { display: flex; gap: 12px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 
 /* --- Small texts ----------------------------------------------------------------------- */
@@ -511,7 +513,7 @@
   box-shadow: var(--shadow-small);
   flex: none;
 }
-.ui-lobby .tag { font-family: var(--font-marker); font-size: 13px; opacity: 0.75; }
+.ui-lobby .tag { font-family: var(--font-marker); font-size: 13px; opacity: 0.75; white-space: nowrap; flex: none; }
 .ui-lobby li .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-lobby li .team-badge { margin-left: auto; }
 .ui-lobby .wait { font-size: 14px; opacity: 0.75; }

@@ -174,6 +174,15 @@ export class GameSession {
       this.takeOver(back, id);
       return null;
     }
+    // A page reloaded in the lobby: the old connection waits out its reconnection window
+    // (disconnected, still listed). Same browser key: take that entry back, so the player
+    // keeps their team, colour and host role, and does not fill a second seat meanwhile.
+    // Only a disconnected one: a second tab of a connected player gets a seat of its own.
+    const reloaded = key ? [...this.players.values()].find((p) => !p.connected && p.key === key) : undefined;
+    if (reloaded) {
+      this.takeOver(reloaded, id);
+      return null;
+    }
     if (this.players.size >= MAX_PLAYERS) return `Le salon est plein (${MAX_PLAYERS} joueurs).`;
     // The colour index is also the player's spawn seat (spawnCell, level.ts): unique in the
     // room, so each body starts on its own cell of the spawn pad. Clients read it from the lobby.

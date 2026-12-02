@@ -43,7 +43,7 @@ function lineCells(l: ScoreLine, total: number): string[] {
 }
 
 /**
- * Rows of the round score screen (columns Arrivée, 1er, Seul, Pièges, Round, Total). With
+ * Rows of the round score screen (columns Arrivée, 1er, Seul arrivé, Pièges, Round, Total). With
  * teams, players are grouped by side, best side first: each team gets a subtotal row (its
  * round points and its total) with its members under it, a player alone keeps one row. A
  * member who left the game still counts for the team, shown with dashes for the round.

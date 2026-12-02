@@ -74,6 +74,7 @@ import { RoundKills, statusAfterOwnReport, statusFromCountdown, type MyStatus } 
 import { tuning } from "../tuningStore";
 import type { RoomReply, RoomRequest } from "../sim/placementRoomProtocol";
 import { noRoomText, refusedText, unplacedText } from "../ui/feedback";
+import { killNoticeText } from "../ui/killNotice";
 import { overlay, type CardOut, type TopBarState } from "../ui/overlay";
 import { formatPoints } from "../ui/points";
 import { carouselScreen } from "../ui/screens";
@@ -1339,36 +1340,16 @@ export class GameScene extends Phaser.Scene {
     const me = this.link.myId;
     const victim = msg.id;
     const pusher = msg.pushedBy;
-    const name = (id: string) => this.nameOf(id);
-    let text: string;
-    if (owner === victim) {
-      text = victim === me ? "Tu es mort dans ton propre piège !" : `${name(victim)} est mort dans son propre piège !`;
-      overlay.showNotice(text, 2500);
-      return;
-    }
-    if (areTeammates(this.teams, victim, owner)) {
+    const nameOf = (id: string) => this.nameOf(id);
+    const kill = { id: victim, killerOwner: owner, pushedBy: pusher };
+    if (owner === victim || areTeammates(this.teams, victim, owner)) {
       // Traps kill teammates too, for nothing: no gain, no burst (the shared killPoints agrees).
-      this.roundKills.add({ id: victim, killerOwner: owner, pushedBy: pusher }, this.teams);
-      if (owner === me) text = `Tu as tué ton coéquipier ${name(victim)} (0 point)`;
-      else if (victim === me) text = `Ton coéquipier ${name(owner)} t'a tué (0 point)`;
-      else text = `${name(owner)} a tué son coéquipier ${name(victim)} (0 point)`;
-      overlay.showNotice(text, 2500);
+      if (owner !== victim) this.roundKills.add(kill, this.teams);
+      overlay.showNotice(killNoticeText({ owner, victim, pusher, me, teammates: true, plus: "", nameOf }), 2500);
       return;
     }
-    const plus = `+${formatPoints(this.roundKills.add({ id: victim, killerOwner: owner, pushedBy: pusher }, this.teams) ?? 0)}`;
-    if (pusher === owner) {
-      if (owner === me) text = `Tu as poussé ${name(victim)} dans ton piège ! ${plus}`;
-      else if (victim === me) text = `${name(owner)} t'a poussé dans son piège ! ${plus}`;
-      else text = `${name(owner)} a poussé ${name(victim)} dans son piège ! ${plus}`;
-    } else {
-      // The owner gets the kill; someone else pushing the victim in gets nothing.
-      const trap = owner === me ? "ton piège" : `le piège de ${name(owner)}`;
-      if (pusher === me) text = `Tu as poussé ${name(victim)} dans ${trap} ${plus}`;
-      else if (pusher && victim === me) text = `${name(pusher)} t'a poussé dans ${trap} ${plus}`;
-      else if (pusher) text = `${name(pusher)} a poussé ${name(victim)} dans ${trap} ${plus}`;
-      else if (victim === me) text = `Tu es mort dans ${trap} ${plus}`;
-      else text = `${name(victim)} est mort dans ${trap} ${plus}`;
-    }
+    const plus = `+${formatPoints(this.roundKills.add(kill, this.teams) ?? 0)}`;
+    const text = killNoticeText({ owner, victim, pusher, me, teammates: false, plus, nameOf });
     this.effects.pof(msg.x, msg.y - 0.6, plus);
     overlay.showNotice(text, 2500);
   }
@@ -1557,7 +1538,7 @@ export class GameScene extends Phaser.Scene {
     overlay.showScores({
       title: `Fin du round ${msg.round} · ${this.level.name}`,
       verdict,
-      headers: ["Arrivée", "1er", "Seul", "Pièges", "Round", "Total"],
+      headers: ["Arrivée", "1er", "Seul arrivé", "Pièges", "Round", "Total"],
       rows: roundScoreRows(msg.lines, msg.totals, this.teams, (id) => this.nameOf(id)),
     });
   }
@@ -1606,7 +1587,7 @@ export class GameScene extends Phaser.Scene {
       title: gameOverTitle(msg.winner, msg.winnerTeam ?? null, solo, (id) => this.nameOf(id)),
       verdict:
         (winners.length ? `Bravo ${frenchList(winners.map((id) => this.nameOf(id)))} ! ` : "") +
-        `${msg.rounds} rounds joués.${this.link.online && !isHost ? " L'hôte peut relancer une partie." : ""}`,
+        `${msg.rounds} rounds joués.${this.link.online && !isHost && blocker === null ? " L'hôte peut relancer une partie." : ""}`,
       headers: ["Points"],
       rows: gameOverRows(msg.totals, msg.sides, (id) => this.nameOf(id)),
       extra,

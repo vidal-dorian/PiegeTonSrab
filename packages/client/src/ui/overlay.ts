@@ -34,6 +34,9 @@ export interface TopBarSide {
   mine: boolean;
 }
 
+/** The top bar names the other teams next to their badge while there are fewer other sides than this. */
+const TOP_BAR_NAMED_SIDES = 4;
+
 /** Why a card in the hand can't be played: no accepted cell left anywhere, or the player discarded it. */
 export type CardOut = "noRoom" | "discarded";
 
@@ -165,9 +168,12 @@ export class Overlay {
     const others = s.sides?.filter((side) => !side.mine) ?? [];
     if (others.length) {
       const list = el("span", "sides");
+      // A team is named like a player alone ("● Cercle 2"); with many sides the badge alone
+      // keeps the bar on one line (its title still gives the name).
+      const label = others.length >= TOP_BAR_NAMED_SIDES ? "none" : "short";
       for (const side of others) {
         const item = el("span", "side");
-        if (side.team !== null) item.append(teamBadge(side.team, "none", 15));
+        if (side.team !== null) item.append(teamBadge(side.team, label, 15));
         else item.append(el("span", "side-name", side.name));
         item.append(el("span", "", formatPoints(side.total)));
         list.append(item);

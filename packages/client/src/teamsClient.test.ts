@@ -18,6 +18,7 @@ import {
 } from "@game/shared";
 import { teamSymbolPoints } from "./render/teamSymbols";
 import { RoundKills } from "./sim/raceResume";
+import { killNoticeText } from "./ui/killNotice";
 import { formatPoints, trapCell } from "./ui/points";
 import { frenchList, gameOverRows, gameOverTitle, roundScoreRows, topBarSides } from "./ui/sideRows";
 
@@ -191,5 +192,38 @@ describe("team symbols", () => {
         for (const [x, y] of pts!) expect(Math.max(Math.abs(x), Math.abs(y))).toBeLessThanOrEqual(1.1);
       }
     }
+  });
+});
+
+describe("kill notices", () => {
+  const teams: TeamMap = { v: 0, m: 0, e: 1, x: null };
+  const kn: Record<string, string> = { v: "Val", m: "Max", e: "Eve", x: "Xia" };
+  const notice = (owner: string, victim: string, pusher: string | null, me: string, plus = "+1") =>
+    killNoticeText({ owner, victim, pusher, me, teammates: areTeammates(teams, victim, owner), plus, nameOf: (id) => kn[id]! });
+
+  it("an opponent pushing a player into a teammate's trap is named, for nothing", () => {
+    // Eve pushes Val into the trap of Val's teammate Max.
+    expect(notice("m", "v", "e", "v")).toBe("Eve t'a poussé dans le piège de ton coéquipier Max (0 point)");
+    expect(notice("m", "v", "e", "e")).toBe("Tu as poussé Val dans le piège de son coéquipier Max (0 point)");
+    expect(notice("m", "v", "e", "m")).toBe("Eve a poussé ton coéquipier Val dans ton piège (0 point)");
+    expect(notice("m", "v", "e", "x")).toBe("Eve a poussé Val dans le piège de son coéquipier Max (0 point)");
+  });
+
+  it("a teammate kill with no other pusher blames the owner", () => {
+    for (const pusher of [null, "m"]) {
+      expect(notice("m", "v", pusher, "m")).toBe("Tu as tué ton coéquipier Val (0 point)");
+      expect(notice("m", "v", pusher, "v")).toBe("Ton coéquipier Max t'a tué (0 point)");
+      expect(notice("m", "v", pusher, "e")).toBe("Max a tué son coéquipier Val (0 point)");
+    }
+  });
+
+  it("other kills read as before teams", () => {
+    expect(notice("v", "v", null, "v")).toBe("Tu es mort dans ton propre piège !");
+    expect(notice("v", "v", "e", "x")).toBe("Val est mort dans son propre piège !");
+    expect(notice("e", "v", "e", "x", "+2")).toBe("Eve a poussé Val dans son piège ! +2");
+    expect(notice("e", "v", "x", "v")).toBe("Xia t'a poussé dans le piège de Eve +1");
+    expect(notice("e", "v", "x", "e")).toBe("Xia a poussé Val dans ton piège +1");
+    expect(notice("e", "v", null, "v", "+0,5")).toBe("Tu es mort dans le piège de Eve +0,5");
+    expect(notice("x", "e", null, "v")).toBe("Eve est mort dans le piège de Xia +1");
   });
 });

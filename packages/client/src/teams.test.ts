@@ -521,6 +521,35 @@ describe("teams: session", () => {
     });
   });
 
+  it("a page reloaded in the lobby takes its entry back: same team, colour and host role, one seat", () => {
+    const KEY = "bbbbbbbb-key";
+    const { io, s } = lobby({ a: 2, b: 4, c: null, d: null, e: null, f: null }, { a: KEY });
+    // Alice's old connection waits out its reconnection window; the room is full meanwhile.
+    s.setConnected("a", false);
+    io.sent = [];
+    expect(s.addPlayer("a2", "A", KEY)).toBeNull();
+    const info = io.last("lobby")!.lobby;
+    expect(info.players.map((p) => p.id)).toEqual(["a2", "b", "c", "d", "e", "f"]);
+    expect(info.players[0]).toMatchObject({ team: 2, color: 0, connected: true });
+    expect(info.hostId).toBe("a2");
+    expect(io.last("renamed")).toEqual({ type: "renamed", from: "a", to: "a2" });
+    // The old connection's window running out later names nobody.
+    s.removePlayer("a");
+    expect(lobbyTeams(io)).toEqual({ a2: 2, b: 4, c: null, d: null, e: null, f: null });
+    // The new connection is the host and starts the game with the team kept.
+    s.handle("a2", { type: "start" });
+    expect(io.last("gameStart")!.teams).toMatchObject({ a2: 2, b: 4 });
+  });
+
+  it("in the lobby, a second tab of a connected player or a key-less newcomer gets its own seat", () => {
+    const KEY = "dddddddd-key";
+    const { io, s } = lobby({ a: 1, b: null }, { a: KEY });
+    expect(s.addPlayer("a-tab2", "A", KEY)).toBeNull();
+    s.setConnected("b", false);
+    expect(s.addPlayer("x", "B", "")).toBeNull();
+    expect(lobbyTeams(io)).toEqual({ a: 1, b: null, "a-tab2": null, x: null });
+  });
+
   it("the team snapshot is sent again on a resync and renamed when a player comes back", () => {
     const KEY = "aaaaaaaa-key";
     const { io, s } = lobby({ a: 1, b: 1, c: null }, { a: KEY });
