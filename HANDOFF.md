@@ -116,6 +116,7 @@ Decided (2026-11-24, build step 5):
 - The game has 10 maps: Le Parc, La Tour, La Grotte, Les Toits, L'Usine, Le Puits, Le Grand Huit, Le Labyrinthe, La Jungle, Le Pont. Each was checked with `packages/shared/scripts/check-level.ts`: finishable with its own objects, at most 1.3 % of free cells where a single saw would be refused, reach graph built in under 400 ms. Known weak spot (from the map critique): four maps share the same "ground lane + floating upper lane, left to right" skeleton (Parc, Toits, Jungle, Pont), no map reads right to left, and cannons, spikes and `=` platforms each appear in only one map.
 - Update 2026-11-25: every map was then tuned for 5 players against the stress simulator's targets (see "Map stress test for 5 players" below). All ten are now 64 x 18. Le Puits was rebuilt (it was 32 wide and broke at 5 players) and is now the one map that reads right to left. La Tour, La Grotte, Le Grand Huit and Le Labyrinthe were reworked for more width, parallel lanes and room at the finish; Les Toits, L'Usine, La Jungle and Le Pont got local fixes; Le Parc only got a comment. `=` platforms now appear in two maps (Le Puits, Le Grand Huit); cannons (L'Usine) and spikes (La Jungle) are still in one map each, and Parc, Toits, Jungle and Pont still share a skeleton. Each map's header comment in `packages/shared/src/levels/` describes its layout, routes, built-in objects and 5-player intent.
 - Update 2026-12-02: the game has 20 maps (Dorian asked for ten more that do not look like the first ten). See "The 20 race maps".
+- Update 2026-12-02 (later): the game has 25 maps; the five new ones read in other directions (top to bottom, right to left, a hairpin, a climb from the middle). See "Five more race maps (21-25)".
 
 Defaults added while building step 5 (2026-11-24), not yet discussed with Dorian:
 
@@ -196,6 +197,8 @@ Fix on 2026-12-02 (found by the 16-round stress run of the new map Le Volcan): t
 
 Fix on 2026-12-02 (CI): the co-op replay budget test (`coopPredictBench.test.ts`, "replays 20 steps of a 5-player level in under 2 ms") compared wall-clock time with 2 ms and failed in 4 of 11 GitHub runs (medians 2.0 to 2.45 ms for code that costs about 1 ms on a quiet machine), even with its 5 retries. Two causes: the first levels were measured with cold code (coop03 at 1.95 ms alone, 0.84 ms once warm), and the runner's speed and load. Now every level is warmed up before any is measured, and each replay is timed next to a fixed reference workload (`refWork`), alternating which runs first; the budget applies to the median ratio, turned back into milliseconds at the dev container's speed (`REF_BASELINE_MS` = 1.6 ms, refWork's median there). Measured: 0.39 to 0.97 ms alone, the same with the test pinned to one CPU next to two busy loops (raw times up 15 to 35 %), up to 1.30 ms in the full suite; a replay made three times slower fails (coop03 at 2.24 ms). If the code is ever moved to much faster or slower hardware as the reference, re-measure `REF_BASELINE_MS` there.
 
+Fix on 2026-12-03 (CI, found on the PR of the five new race maps): the same test failed four times in a row (coop09 at 2.28 to 2.64 ms at reference speed, raw 1.4 to 3.1 ms), while it measures 1.3 to 1.5 ms locally with 20 or 25 maps alike. In those runs the whole suite was about 1.7 times slower than the day before, and the two files that walk every race map (`controllerGolden`, `reachability`) took 24 and 23 s instead of 10 and 9 s, running in parallel with the bench: the replay was timed on a runner whose cores were busy with other test files, which the reference workload does not cancel out (a second, object-heavy reference was tried and did not help either: 2.93 ms by it on the next run). Now `npm test` runs every other test file first and the bench file alone after them (`packages/client/package.json`: `vitest run --exclude '**/coopPredictBench.test.ts' && vitest run coopPredictBench`). Same 1121 tests. Running `npx vitest run` by hand still runs everything together, so a bench failure there under load is not meaningful.
+
 ## Map likeness check
 
 Decided (2026-12-01, by Dorian): a new race map must not look like an existing one. `levelSimilarity` (`packages/shared/src/levelSimilarity.ts`) scores two maps from 0 to 1 on three measures, each the best over shifts of up to 8 cells sideways and 3 up or down and a left-right mirror:
@@ -249,6 +252,37 @@ Stress results (5 players, medians over 5 seeds; 10- and 16-round runs; build ti
 Every map meets T1 to T5 on the median, and the finish stays reachable in every seed-round (after the path guard fix above). Thin margins: Le Volcan and Les Égouts at 58 % refusals over rounds 14-16 (limit 60), La Mine's standing cells at 56 % (limit 50; one seed at 43 %), La Spirale's route ×1.58. T6: Le Damier is at the edge (build median 288 ms, max 501 ms against 300 and 500: many short jumps between blocks make a heavy graph), every other map is well inside. Single seeds pass a limit here and there (for example one La Spirale seed at 28.5 % critical cells at round 10): the targets are on the median, as for the original maps. The runs are short on the empty map for Les Égouts, La Mine, Le Volcan and La Spirale (62 to 66 cells, about 9 s), at the bottom of the originals' 60 to 110.
 
 Client: the carousel cards keep a 64 x 18 ratio, so La Spirale's thumbnail is centred with margins instead of making its card taller. The race camera and the placement view already used the level's own width (checked in the browser).
+
+## Five more race maps (21-25)
+
+Decided (2026-12-02, by Dorian): five more maps that do not look like the existing ones, with the finish somewhere other than "to the right": at the bottom when the start is at the top, the other way round, on the left when the start is on the right, and so on. They are in `RACE_LEVELS`, so the shuffle bag holds 25 maps. The themes, directions and names were chosen by Claude (Default, not discussed with Dorian).
+
+| File | Name | Start → finish | Idea |
+|---|---|---|---|
+| level21 | Le Flipper | bottom right → bottom left | A pinball table: up the launch lane (a spring shaft, or a ledge column climbed with plain jumps), across the arched top (the orbit rail, or the bumper lane under it with pop-bumper springs), down the left slingshot, inlane or outlane. The drain between the flippers falls out of the map. |
+| level22 | La Fourmilière | top right → bottom left | An ant farm: only the top rows are open; five ways in from the surface (one through the anthill crater), a network of galleries and stair-step tunnels, five chambers, F in the queen's chamber. No built-in objects. |
+| level23 | Le Paquebot | bottom left → top left | A liner in cross-section, a hairpin: out through the hold and the upper inner deck (engine room catwalks), three ways up at the stern, back along the top deck and the deckhouse roofs (funnels), onto the bridge. The decks are a closed band up to column 41, so nothing placed at the bow can link S to F. |
+| level24 | Le Cirque | top right → top left | A big top: from one trapeze board to the other, over the tightrope and trapezes (a cannon on the king pole fires along the tightrope), down the bleachers, or through the ring with two trampolines. Nothing passes above the king pole's foot, which keeps the route long although S and F are level. |
+| level25 | L'Arbre | bottom middle → top right | A giant tree: S in the closed hollow under the trunk, out along the roots (creeks with vines), up the limbs by rope ladders or edge climbs, then the hollow trunk (wall-jump chimney), the slot ladder or the crown, to the treehouse. |
+
+How they were made and checked: one design agent per map (check-level, likeness, stress runs, a self-review), then an adversarial review with two lenses per map (playability; shortcuts and abuse with placed objects) and one judge comparing all 25 maps by eye; every finding of medium or high severity went to a skeptic who tried to refute it, partly by driving the real `CharacterController`. Four were confirmed and fixed, each fix then checked by an independent verifier:
+- Le Flipper: the ledge column's ledges were exactly 3 rows apart (a full jump peaks level with them, so only wall jumps climbed it), and one saw at (62,15), outside the start zone, removed the spring exit. The ledges are now 2 rows apart.
+- Le Paquebot: one saw at (11,0), just outside the finish zone, closed two of the three ways onto the bridge. The ladder hatch is now inside the finish zone (hatch at 9-10 row 2, planks at (10,5) and (9,4)). Also two steam pipes made the upper inner deck's catwalk hops impossible (3-high ceiling over 4-wide gaps); they were removed.
+- L'Arbre: the built-in saw (the beehive) killed most jumps from the left limb tip, a junction of four routes. It moved to (17,3).
+- Header texts that the rows contradicted were corrected in all five (several low-severity findings).
+Low findings kept as known weak spots (written in the headers): a single cannon can sweep Le Flipper's bumper lane (row 9) or one of Le Paquebot's top-deck lanes; La Fourmilière's surface (48 standing cells west of S) can be cut off early, which is why its standing cells at round 10 vary from 36 to 78 % between seeds. Vines are never needed: the reach check does not use them, so every route works without them. Family likenesses noted by the judge, none a near copy: Le Paquebot's inside and L'Usine (stacked floors), Le Cirque and Le Puits (high ledge to high ledge under a hanging barrier), Le Flipper and Le Cirque (an arch and a dip, flipped), La Fourmilière with La Mine, Les Égouts and La Grotte (closed earth). On the likeness numbers every new map is below every target against all 24 others.
+
+Stress results (5 players, medians over 5 seeds, 16-round runs, `--jobs 1` on a machine shared by several agents; round-10 figures are the first 10 rounds of the same run):
+
+| Map | Route r0 (cells) | Refusals 8-10 / 14-16 | Critical r10 / r16 | Seed-rounds losing an object (of 80) | Standing r10 | Route ×r0 r10 | Build median / max ms |
+|---|---|---|---|---|---|---|---|
+| Le Flipper | 77 | 29 / 36 % | 10.9 / 15.1 % | 1 | 76 % | ×1.21 | 95 / 202 |
+| La Fourmilière | 65 | 35 / 50 % | 18.8 / 17.0 % | 1 | 50 % | ×1.46 | 164 / 407 |
+| Le Paquebot | 79 | 35 / 57 % | 21.5 / 23.4 % | 2 | 71 % | ×1.56 | 155 / 416 |
+| Le Cirque | 64 | 23 / 48 % | 15.1 / 17.9 % | 0 | 66 % | ×1.56 | 106 / 244 |
+| L'Arbre | 70 | 25 / 46 % | 14.2 / 20.0 % | 0 | 61 % | ×1.46 | 171 / 391 |
+
+Every map meets T1 to T6 on the median and the finish stayed reachable in every seed-round; every map has 0 critical cells on the empty map. Thin margins: La Fourmilière's standing cells (exactly 50 %, 48 % on a 10-seed run), Le Paquebot's critical cells at round 10 (21.5 against 22), lost objects (2, the limit) and refusals over rounds 14-16 (57 against 60). Single seeds pass a route limit here and there (Le Cirque and L'Arbre up to about ×1.9 at round 10 when one side is choked). Not run at 6 players, like the other maps.
 
 ## Scoring
 
@@ -1832,6 +1866,8 @@ Traps from level 5 on (2026-12-01, asked by Dorian: « des pièges pour rendre p
 - Teams (see "Teams (versus)"): playtest uneven team sizes (summed points favour the bigger team), the 6th player stacked on S with seat 0, and the team colours and stickers (all defaults of 2026-12-02).
 
 - The ten new race maps (see "The 20 race maps"): playtest them, especially at 5 players. Worth watching: La Spirale's narrow width, Les Égouts' cramped vault at F, La Mine's climb, Le Damier's exact 3-high climbs between tiers, and whether the shorter runs (about 9 s on the empty map) feel too short.
+
+- The five maps 21-25 (see "Five more race maps (21-25)"): playtest them, and say whether the directions and themes are what you had in mind. Worth watching: Le Flipper's deadly drain (harsher than most maps), Le Cirque's cannon over the tightrope, Le Paquebot's long hairpin (about 12 s) and La Fourmilière's surface being cut off early.
 
 - Traps from level 5 on: playtest them (see « Traps from level 5 on »). Keep, soften or remove each one;
   the deadly-moment limit went from 3 to about 5 per level for them.

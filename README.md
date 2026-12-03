@@ -6,7 +6,7 @@ Online 2D platformer where players build the level by placing traps. See `HANDOF
 
 - `packages/client`: Phaser 4 + TypeScript + Vite. The game in the browser.
 - `packages/server`: Colyseus server (rooms and reconnection); the game logic is `GameSession` in the shared package.
-- `packages/shared`: code used by both sides: level format and the 10 maps (`src/levels`), objects, character
+- `packages/shared`: code used by both sides: level format and the 25 maps (`src/levels`), objects, character
   controller and movement tuning, contacts between players, game rules (draw, scoring, end of game), the game
   session and the "finish still reachable" check.
 

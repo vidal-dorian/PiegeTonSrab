@@ -428,6 +428,11 @@ const GOLDEN = {
     "La Spirale": "9d63c54b",
     "Le Chantier": "a5d722e7",
     "Le Château": "c0085368",
+    "Le Flipper": "1c76b816",
+    "La Fourmilière": "830bacc6",
+    "Le Paquebot": "3fe31f28",
+    "Le Cirque": "3950f682",
+    "L'Arbre": "1057ead8",
     "Test du personnage": "fa4f093e",
   } as Record<string, string>,
 };

@@ -19,9 +19,15 @@ import { level17 } from "./levels/level17";
 import { level18 } from "./levels/level18";
 import { level19 } from "./levels/level19";
 import { level20 } from "./levels/level20";
+import { level21 } from "./levels/level21";
+import { level22 } from "./levels/level22";
+import { level23 } from "./levels/level23";
+import { level24 } from "./levels/level24";
+import { level25 } from "./levels/level25";
 
 /** Levels a game can be played on; the map carousel picks one at random. Add new maps here. */
 export const RACE_LEVELS: LevelDefinition[] = [
   level1, level2, level3, level4, level5, level6, level7, level8, level9, level10,
   level11, level12, level13, level14, level15, level16, level17, level18, level19, level20,
+  level21, level22, level23, level24, level25,
 ];

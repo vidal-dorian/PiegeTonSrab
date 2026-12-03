@@ -7,7 +7,7 @@
     "build": "tsc --noEmit -p . && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p .",
-    "test": "vitest run"
+    "test": "vitest run --exclude '**/coopPredictBench.test.ts' && vitest run coopPredictBench"
   },
   "dependencies": {
     "@game/shared": "*",
