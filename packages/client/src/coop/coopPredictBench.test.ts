@@ -50,49 +50,6 @@ function refWork(): void {
 }
 /** refWork's median time, measured in this repo's dev container (2026-12-02), where the 2 ms budget holds with room. */
 const REF_BASELINE_MS = 1.6;
-/**
- * Second reference for the replay budget, the kind of work the simulation does: small objects
- * stepped against a grid, branches, and every state copied each step (no math library). Some
- * CPUs run refWork's floating-point loop much faster than object code: on one GitHub runner the
- * replay took 1.5 times refWork against 0.85 times in the dev container, so the refWork ratio
- * alone read 2.4 ms for a replay of 1.4 ms (2026-12-03).
- */
-const OBJ_GRID_W = 64;
-const OBJ_GRID_H = 18;
-const OBJ_GRID = Array.from({ length: OBJ_GRID_W * OBJ_GRID_H }, (_, i) => (i * 2654435761) % 7 === 0);
-function refObjects(): void {
-  let bodies = Array.from({ length: 6 }, (_, i) => ({ x: 3 + i * 9, y: 4, vx: 0.11 * (i + 1), vy: 0, ground: false }));
-  for (let step = 0; step < 2000; step++) {
-    const next: typeof bodies = [];
-    for (const b of bodies) {
-      const n = { ...b, vy: b.ground ? -0.5 : b.vy + 0.02 };
-      n.x += n.vx;
-      n.y += n.vy;
-      if (n.x < 1 || n.x > OBJ_GRID_W - 2) {
-        n.vx = -n.vx;
-        n.x = Math.min(OBJ_GRID_W - 2, Math.max(1, n.x));
-      }
-      const cx = Math.floor(n.x);
-      const cy = Math.floor(n.y + 1);
-      n.ground = cy >= OBJ_GRID_H - 1 || (cy >= 0 && OBJ_GRID[cy * OBJ_GRID_W + cx] === true);
-      if (n.ground && n.vy > 0) {
-        n.vy = 0;
-        n.y = Math.min(n.y, cy - 1);
-      }
-      if (n.y < 0) n.y = 0;
-      next.push(n);
-    }
-    bodies = next;
-    refSink += bodies.map((b) => ({ ...b })).length;
-  }
-  for (const b of bodies) refSink += b.x + b.y;
-}
-/**
- * refObjects' median time at the speed REF_BASELINE_MS was measured at: in the dev container on
- * 2026-12-03, refObjects took 0.81 times refWork (1.48 against 1.83 ms, both under vitest), and
- * 0.81 x 1.6 ms is 1.3 ms. Re-measure both together if the reference machine changes.
- */
-const REF_OBJECTS_BASELINE_MS = 1.3;
 function timeMs(f: () => void): number {
   const t0 = performance.now();
   f();
@@ -992,45 +949,26 @@ describe("co-op prediction bench (step B, the screen's PredictedPlay end to end)
     });
     // Warm up every level and the reference first, so no level is measured with cold code.
     for (const p of prepared) for (let run = 0; run < 10; run++) p.replay();
-    for (let run = 0; run < 20; run++) {
-      refWork();
-      refObjects();
-    }
+    for (let run = 0; run < 20; run++) refWork();
     const line: string[] = [];
-    const refTimes: number[] = [];
-    const objTimes: number[] = [];
     for (const { def, replay } of prepared) {
       const ratios: number[] = [];
-      const objRatios: number[] = [];
       const raw: number[] = [];
       for (let run = 0; run < 60; run++) {
-        // Alternate the order so neither reference always runs right before the replay.
+        // Alternate the order so neither side always runs first.
         const refFirst = run % 2 === 0;
         let ref = 0;
-        let obj = 0;
         if (refFirst) ref = timeMs(refWork);
-        else obj = timeMs(refObjects);
         const t = timeMs(replay);
-        if (refFirst) obj = timeMs(refObjects);
-        else ref = timeMs(refWork);
+        if (!refFirst) ref = timeMs(refWork);
         ratios.push(t / ref);
-        objRatios.push(t / obj);
         raw.push(t);
-        refTimes.push(ref);
-        objTimes.push(obj);
       }
-      // Each reference turns the replay's time into milliseconds at the dev container's speed;
-      // keep the lower estimate. On a CPU where one reference runs unusually fast compared with
-      // simulation code, the other still tracks it. A replay that really got slower raises both.
-      const byWork = quantile(ratios, 0.5) * REF_BASELINE_MS;
-      const byObjects = quantile(objRatios, 0.5) * REF_OBJECTS_BASELINE_MS;
-      const atReference = Math.min(byWork, byObjects);
-      const detail = `raw median ${quantile(raw, 0.5).toFixed(2)} ms, ${byWork.toFixed(2)} by refWork, ${byObjects.toFixed(2)} by refObjects`;
-      expect(atReference, `${def.id} (${detail})`).toBeLessThan(2);
+      const atReference = quantile(ratios, 0.5) * REF_BASELINE_MS;
+      expect(atReference, `${def.id} (raw median ${quantile(raw, 0.5).toFixed(2)} ms)`).toBeLessThan(2);
       line.push(`${def.id} ${atReference.toFixed(2)} ms (raw ${quantile(raw, 0.5).toFixed(2)})`);
     }
     results.push(`replay of 20 steps, 5 players (median, at reference speed): ${line.join(", ")}`);
-    results.push(`reference medians: refWork ${quantile(refTimes, 0.5).toFixed(2)} ms, refObjects ${quantile(objTimes, 0.5).toFixed(2)} ms`);
   });
 
   it("reports", () => {
