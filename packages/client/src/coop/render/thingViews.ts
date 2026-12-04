@@ -968,7 +968,7 @@ export class ThingViews {
     if (acid !== null && acid < this.level.height + 2) drawAcid(this.top, acid, this.level.width, this.level.height, t);
 
     // Dark zones: only circles around the players and the lamps are seen.
-    if (this.dark) drawDark(this.dark, this.level.def.dark ?? [], [...frame.bodies.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2, r: DARK_SIGHT })), ...(this.level.def.lamps ?? [])]);
+    if (this.dark) drawDark(this.dark, visibleZones(this.level.def.dark ?? [], this.scene.cameras.main.worldView), [...frame.bodies.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2, r: DARK_SIGHT })), ...(this.level.def.lamps ?? [])]);
 
     // The deadline wall.
     const dl = p.deadlineX(frame.levelTick);
@@ -1741,6 +1741,23 @@ function drawAcid(g: Phaser.GameObjects.Graphics, surface: number, width: number
  * Darkness over the zones, in half cells: opaque away from every light, fading near one (no
  * subtraction in a Graphics, so the zone is drawn piece by piece).
  */
+/** The dark zones cut to what the camera shows (cells), so a long dark stretch costs only its visible part. */
+function visibleZones(zones: ReadonlyArray<{ x: number; y: number; w: number; h: number }>, view: Phaser.Geom.Rectangle): Array<{ x: number; y: number; w: number; h: number }> {
+  const vx0 = Math.floor(view.x / C) - 1;
+  const vy0 = Math.floor(view.y / C) - 1;
+  const vx1 = Math.ceil((view.x + view.width) / C) + 1;
+  const vy1 = Math.ceil((view.y + view.height) / C) + 1;
+  const out: Array<{ x: number; y: number; w: number; h: number }> = [];
+  for (const z of zones) {
+    const x0 = Math.max(z.x, vx0);
+    const y0 = Math.max(z.y, vy0);
+    const x1 = Math.min(z.x + z.w, vx1);
+    const y1 = Math.min(z.y + z.h, vy1);
+    if (x1 > x0 && y1 > y0) out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+  }
+  return out;
+}
+
 function drawDark(g: Phaser.GameObjects.Graphics, zones: ReadonlyArray<{ x: number; y: number; w: number; h: number }>, lights: ReadonlyArray<{ x: number; y: number; r: number }>): void {
   g.clear();
   const S = 0.5;

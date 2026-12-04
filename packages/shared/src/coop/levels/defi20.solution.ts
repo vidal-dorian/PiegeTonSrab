@@ -1,170 +1,132 @@
 /**
- * Bot solution of Défi 20 « L'Examen final » (defi20.ts), and the shortcuts it closes.
+ * Bot solution of Défi 20 « L'Examen final » (defi20.ts): its course's sections, in order.
  */
-import { cond, enter, jumpTo, seq, use, wait, walk, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, byX, climbTo, climberOf, climbWall, decide, line, run } from "./defiKit";
-
-const COLUMN = [38.2, 39.6, 41.0, 42.4, 43.8];
-
-/** At least k + 1 flags reached. */
-const flagged = (k: number) => (w: CoopWorld) => w.props.flagsReached.toString(2).split("1").length - 1 > k;
-
-/** Everyone runs to a line ending at x (Ruben in front), staggered, until all are past `past`. */
-function dash(name: string, n: number, x: number, past: number, stagger = 0.1): Phase {
-  return {
-    name,
-    do: {
-      "*": (i) => seq(wait((n - 1 - i) * stagger), run(x - (n - 1 - i) * 1.0, { tol: 0.3 })),
-    },
-    until: after(0.2, (w) => w.bodies.every((b) => b.grounded && b.cx > past)),
-    timeout: 15,
-  };
-}
-
-function toTheBlock(n: number): Phase[] {
-  const climber = climberOf(n);
-  return [
-    {
-      ...line("la plaque: Ruben on it", 8.0, 1, {
-        gap: 1.0,
-        jump: "never",
-        tol: 0.2,
-      }),
-      until: after(0.2, cond.plateActive("p")),
-    },
-    {
-      name: "la plaque: over the saws, through the gate, the hitter under the block",
-      do: {
-        R: run(21.3, { tol: 0.2 }),
-        [climber]: run(20.4, { tol: 0.15 }),
-        "*": (i) => run(20.4 - (n - 2 - i) * 1.0, { tol: 0.25 }),
-      },
-      until: after(0.3, (w) => w.bodies.every((b) => b.grounded && b.cx > 15.8) && cond.near(climber, 20.4, 0.25)(w)),
-      timeout: 12,
-    },
-  ];
-}
-
-function toTheBelt(n: number): Phase[] {
-  return [
-    ...toTheBlock(n),
-    {
-      name: "le bloc: « 3, 2, 1, frappe ! »",
-      do: { [climberOf(n)]: decide((w, i) => jumpTo(w.bodies[i]!.cx)) },
-      until: (w) => w.props.active === "B",
-      timeout: 4,
-    },
-    dash("les pics rentrés: to the first flag", n, 34.4, 28.6),
-    {
-      ...line("le premier drapeau: everyone on it", 34.4, 1, {
-        gap: 0.95,
-        jump: "never",
-      }),
-      until: flagged(0),
-    },
-    ...climbWall("le mur: « 3, 2, 1, saute ! »", n, 36.45, 39, 24, 45.5),
-    {
-      name: "les grilles: one column each, the rightmost first, Ruben last, then onto the second flag",
-      do: {
-        "*": (i) =>
-          decide((w) => {
-            // Ruben: the leftmost column, the last one up, so that he is the last on the belt.
-            const r =
-              i === n - 1
-                ? 0
-                : 1 +
-                  byX(w, -1)
-                    .filter((j) => j !== n - 1)
-                    .indexOf(i);
-            return seq(walk(COLUMN[r]!, { tol: 0.2 }), wait((n - 1 - r) * 0.4), climbTo(COLUMN[r]!, 12, { near: 30 }), walk(54.4 - (n - 1 - r) * 0.95, { tol: 0.2, jump: "never" }));
-          }),
-      },
-      until: after(0.3, flagged(1)),
-      timeout: 35,
-    },
-    {
-      name: "le noir: over the crumbling floor and the ditch, onto the belt, in the same order",
-      do: {
-        "*": (i) =>
-          decide((w) => {
-            const r = byX(w, -1).indexOf(i);
-            return seq(wait((n - 1 - r) * 0.1), run(70.5 + r * 1.0, { tol: 0.3 }));
-          }),
-      },
-      until: after(0.2, (w) => w.bodies.every((b) => b.grounded && b.cx > 66.6)),
-      timeout: 15,
-    },
-    {
-      name: "le tapis: Ruben, the last, at the terminal, the others ahead of him",
-      do: {
-        "*": (i) =>
-          decide((w) =>
-            walk(70.5 + byX(w, -1).indexOf(i) * 1.0, {
-              tol: 0.15,
-              jump: "never",
-            }),
-          ),
-      },
-      until: after(0.3, cond.near("R", 70.5, 0.25)),
-      timeout: 10,
-    },
-  ];
-}
+import type { CoopSolution } from "../bots";
+import { balance, block, column, crate, dash, door, duo, ferry, file, fragile, friendTerminal, lift, lineUp, onFlag, onPlate, powered, rubenTerminal, swing, wall } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  ...toTheBelt(n),
-  {
-    name: "le terminal: Ruben asks « Ferme la grille », everyone holds on the belt",
-    do: {
-      "*": (i) =>
-        decide((w) =>
-          walk(70.5 + byX(w, -1).indexOf(i) * 1.0, {
-            tol: 0.15,
-            jump: "never",
-          }),
-        ),
-      R: seq(use(), walk(70.5, { tol: 0.15, jump: "never" })),
-    },
-    until: cond.gateOpen("n"),
-    timeout: 10,
-  },
-  dash("through the gate, to the door", n, 94.5, 79.4),
-  {
-    name: "everyone through the door",
-    do: { "*": () => enter() },
-    until: cond.won,
-  },
+  ...rubenTerminal("1. the terminal", n, 16, "b"),
+  dash("2. to the plate", n, 28.8, 24.2),
+  lineUp("3. Ruben in front", 28.8, { tol: 0.3 }),
+  onPlate("4. the timed plate: Ruben on it", 31, "c"),
+  dash("5. to the block", n, 57.5, 52.9),
+  lineUp("6. Ruben in front", 57.5, { tol: 0.3 }),
+  ...block("7. the block", n, 59.5, "B"),
+  dash("8. to the crate", n, 75, 70.4),
+  lineUp("9. Ruben in front", 75, { tol: 0.3 }),
+  ...crate("10. the crate", n, 76, 87, 123, 93.5),
+  column("11. the column of grilles, one column each", n, [102.9, 104.15, 105.4, 106.65, 107.9], 113, 116.5),
+  dash("12. to the flag", n, 150.4, 145.8, { stagger: 0.03 }),
+  lineUp("13. Ruben in front", 150.4, { tol: 0.3 }),
+  onFlag("14. the flag: everyone on it", 150.4, 1),
+  ...fragile("15. the fragile floor", n, 160),
+  dash("16. to the wall", n, 188, 183.4),
+  lineUp("17. Ruben in front", 188, { tol: 0.3 }),
+  ...wall("18. the wall: « 3, 2, 1, saute ! »", n, 190.45, 193, 110, 197.5),
+  ...lift("19. the lift", n, "r", 100, 221.5, 213.5),
+  dash("20. to the terminal", n, 246.8, 242.2),
+  lineUp("21. Ruben in front", 246.8, { tol: 0.3 }),
+  ...rubenTerminal("22. the terminal", n, 248, "u"),
+  dash("23. to the flag", n, 264.4, 259.8),
+  lineUp("24. Ruben in front", 264.4, { tol: 0.3 }),
+  onFlag("25. the flag: everyone on it", 264.4, 2),
+  ...duo("26. the duo", n, 274, ["y", "z"]),
+  dash("27. before the tunnel", n, 287, 282.4),
+  lineUp("28. Ruben in front", 287, { tol: 0.3 }),
+  lineUp("29. in order before the tunnel, Ruben first", 287, { tol: 0.3 }),
+  file("30. the tunnel, heads down", n, 307.4, 302.6),
+  lineUp("31. in order before the tunnel, Ruben first", 311, { tol: 0.3 }),
+  file("32. the tunnel: over the crumbling floor bunched up", n, 333.4, 328.6),
+  column("33. the column of grilles, one column each", n, [340.9, 342.15, 343.4, 344.65, 345.9], 90, 354.5),
+  ...swing("34. the swing", n, "J", 364),
+  onFlag("35. the flag: everyone on it", 400.4, 3),
+  ...powered("36. the powered terminal", n, 411, "N", "O"),
+  dash("37. to the bridge's plate", n, 424.8, 420.2),
+  lineUp("38. Ruben in front", 424.8, { tol: 0.3 }),
+  onPlate("39. the bridge: Ruben and a friend on the plate", 427.5, "P"),
+  dash("40. to the balance", n, 447, 442.4),
+  lineUp("41. Ruben in front", 447, { tol: 0.3 }),
+  balance("42. the balance: everyone on the pan, Ruben too", 448, 95),
+  dash("43. to the wall", n, 483, 478.4),
+  lineUp("44. Ruben in front", 483, { tol: 0.3 }),
+  ...wall("45. the wall: « 3, 2, 1, saute ! »", n, 485.45, 488, 92, 492.5),
+  column("46. the column of grilles, one column each", n, [502.9, 504.15, 505.4, 506.65, 507.9], 82, 516.5),
+  onFlag("47. the flag: everyone on it", 528.4, 4),
+  ...ferry("48. the ferry", n, "2", 538),
+  dash("49. to the lift", n, 587.5, 582.9, { stagger: 0.03 }),
+  lineUp("50. Ruben in front", 587.5, { tol: 0.3 }),
+  ...lift("51. the lift", n, "4", 72, 604.5, 596.5),
+  ...block("52. the block", n, 616.5, "A"),
+  dash("53. to the fragile floor", n, 648.4, 643.8),
+  lineUp("54. Ruben in front", 648.4, { tol: 0.3 }),
+  ...fragile("55. the fragile floor", n, 650),
+  onFlag("56. the flag: everyone on it", 666.4, 5),
+  ...friendTerminal("57. the terminal", n, 676, "γ"),
+  dash("58. to the crate", n, 689, 684.4),
+  lineUp("59. Ruben in front", 689, { tol: 0.3 }),
+  ...crate("60. the crate", n, 690, 701, 69, 707.5),
+  ...wall("61. the wall: « 3, 2, 1, saute ! »", n, 715.45, 718, 66, 722.5),
+  column("62. the column of grilles, one column each", n, [732.9, 734.15, 735.4, 736.65, 737.9], 56, 746.5),
+  onPlate("63. the timed plate: Ruben on it", 757, "κ"),
+  dash("64. before the seesaw", n, 781, 776.4),
+  lineUp("65. Ruben in front", 781, { tol: 0.3 }),
+  dash("66. to the flag", n, 802.4, 797.8),
+  lineUp("67. Ruben in front", 802.4, { tol: 0.3 }),
+  onFlag("68. the flag: everyone on it", 802.4, 6),
+  lineUp("69. in order before the tunnel, Ruben first", 809, { tol: 0.3 }),
+  file("70. the tunnel, heads down", n, 829.4, 824.6),
+  ...block("71. the block", n, 838.5, "B"),
+  dash("72. to the lift", n, 852.5, 847.9),
+  lineUp("73. Ruben in front", 852.5, { tol: 0.3 }),
+  ...lift("74. the lift", n, "σ", 46, 869.5, 861.5),
+  dash("75. to the terminals", n, 891.8, 887.2, { stagger: 0.03 }),
+  lineUp("76. Ruben in front", 891.8, { tol: 0.3 }),
+  ...duo("77. the duo", n, 893, ["χ", "ψ"]),
+  dash("78. to the wall", n, 906, 901.4),
+  lineUp("79. Ruben in front", 906, { tol: 0.3 }),
+  ...wall("80. the wall: « 3, 2, 1, saute ! »", n, 908.45, 911, 43, 915.5),
+  onFlag("81. the flag: everyone on it", 927.4, 7),
+  column("82. the column of grilles, one column each", n, [937.9, 939.15, 940.4, 941.65, 942.9], 33, 951.5),
+  ...swing("83. the swing", n, "Π", 961),
+  ...block("84. the block", n, 997.5, "A"),
+  dash("85. to the terminal", n, 1012.8, 1008.2),
+  lineUp("86. Ruben in front", 1012.8, { tol: 0.3 }),
+  ...rubenTerminal("87. the terminal", n, 1014, "а"),
+  dash("88. bunched up before the crumbling floor", n, 1026, 1021.4),
+  lineUp("89. Ruben in front", 1026, { tol: 0.3 }),
+  dash("90. to the wall", n, 1039, 1034.4, { stagger: 0.03 }),
+  lineUp("91. Ruben in front", 1039, { tol: 0.3 }),
+  ...wall("92. the wall: « 3, 2, 1, saute ! »", n, 1041.45, 1044, 30, 1048.5),
+  onFlag("93. the flag: everyone on it", 1060.4, 8),
+  onPlate("94. the bridge: Ruben and a friend on the plate", 1071.5, "г"),
+  dash("95. to the crate", n, 1092, 1087.4),
+  lineUp("96. Ruben in front", 1092, { tol: 0.3 }),
+  ...crate("97. the crate", n, 1093, 1104, 27, 1110.5),
+  ...fragile("98. the fragile floor", n, 1119),
+  ...lift("99. the lift", n, "з", 17, 1147.5, 1139.5),
+  dash("100. to the block", n, 1165.5, 1160.9),
+  lineUp("101. Ruben in front", 1165.5, { tol: 0.3 }),
+  ...block("102. the block", n, 1167.5, "B"),
+  dash("103. to the flag", n, 1186.4, 1181.8),
+  lineUp("104. Ruben in front", 1186.4, { tol: 0.3 }),
+  onFlag("105. the flag: everyone on it", 1186.4, 9),
+  balance("106. the balance: everyone on the pan, Ruben too", 1195, 22),
+  dash("107. to the column", n, 1224, 1219.4),
+  lineUp("108. Ruben in front", 1224, { tol: 0.3 }),
+  column("109. the column of grilles, one column each", n, [1225.9, 1227.15, 1228.4, 1229.65, 1230.9], 12, 1239.5),
+  dash("110. to the terminals", n, 1264.8, 1260.2),
+  lineUp("111. Ruben in front", 1264.8, { tol: 0.3 }),
+  ...duo("112. the duo", n, 1266, ["ч", "ш"]),
+  dash("113. bunched up before the crumbling floor", n, 1280, 1275.4),
+  lineUp("114. Ruben in front", 1280, { tol: 0.3 }),
+  dash("115. to the wall", n, 1293, 1288.4, { stagger: 0.03 }),
+  lineUp("116. Ruben in front", 1293, { tol: 0.3 }),
+  ...wall("117. the wall: « 3, 2, 1, saute ! »", n, 1295.45, 1298, 9, 1302.5),
+  door(),
 ];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** A friend at « Ferme la grille »: it does what it says, the gate stays shut. */
-  "a friend at the terminal": (n) => [
-    ...toTheBelt(n),
-    {
-      name: "ATTEMPT: Ruben steps back, the friend ahead of him asks « Ferme la grille »",
-      do: {
-        "*": (i) =>
-          decide((w) =>
-            walk(70.5 + byX(w, -1).indexOf(i) * 1.0 - 1.0, {
-              tol: 0.15,
-              jump: "never",
-            }),
-          ),
-        [climberOf(n)]: seq(walk(70.6, { tol: 0.15, jump: "never" }), use(), walk(70.6, { tol: 0.15, jump: "never" })),
-      },
-      until: cond.gateOpen("n"),
-      timeout: 5,
-    },
-  ],
-  /** Past the A spikes without hitting the block. */
-  "no block": (n) => [
-    ...toTheBlock(n),
-    {
-      name: "ATTEMPT: everyone runs over the A spikes",
-      do: { "*": (i) => run(34.4 - (n - 1 - i) * 1.0) },
-      until: flagged(0),
-      timeout: 8,
-    },
+  "a friend at Ruben's terminal": (n) => [
+      ...friendTerminal("ATTEMPT: a friend asks Claude", n, 16, "b"),
   ],
 };

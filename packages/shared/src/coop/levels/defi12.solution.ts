@@ -1,46 +1,39 @@
 /**
- * Bot solution of Défi 12 « Le Grand Huit » (defi12.ts).
+ * Bot solution of Défi 12 « Le Grand Huit » (defi12.ts): its course's sections, in order.
  */
-import { cond, enter, idle, seq, wait, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { COOP_DT } from "../coopTuning";
-import { after, allOn, line, moverOf, ride, run } from "./defiKit";
-
-/** The platform `char` within 0.15 of x (its left end). */
-const at = (char: string, x: number) => (w: CoopWorld) => Math.abs(moverOf(w, char).x - x) < 0.15;
-const atY = (char: string, y: number) => (w: CoopWorld) => Math.abs(moverOf(w, char).y - y) < 0.1;
-
-/** A platform on the clock (`period` seconds a trip) back home within `early` seconds. */
-const due = (period: number, early: number) => (w: CoopWorld) => {
-  const t = (w.levelTick * COOP_DT) % period;
-  return t > period - early || t < 0.05;
-};
-
-/** Board the platform `char` (everyone at its spot on it, Ruben in front), until all stand on it. */
-function board(name: string, n: number, char: string): Phase {
-  return { name, do: { "*": (i) => ride(char, 0.55 + i * 1.15 - (n === 5 ? 0.1 * i : 0)) }, until: allOn(char), timeout: 8 };
-}
-
-/** Everyone runs off to a line ending at x, staggered, until all stand past `past`. */
-function off(name: string, n: number, x: number, past: number): Phase {
-  return {
-    name,
-    do: { "*": (i) => seq(wait((n - 1 - i) * 0.1), run(x - (n - 1 - i) * 1.0, { tol: 0.3 })) },
-    until: after(0.2, (w) => w.bodies.every((b) => b.grounded && b.cx > past)),
-    timeout: 15,
-  };
-}
+import type { CoopSolution } from "../bots";
+import { dash, door, ferry, lift, lineUp, onFlag, swing } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  line("la nacelle: everyone at the edge", 10.4, 1, { gap: 0.95 }),
-  { name: "la nacelle: wait for it", do: { "*": () => idle() }, until: due(10, 0.25), timeout: 12 },
-  board("la nacelle: « montez, montez ! »", n, "f"),
-  { name: "la nacelle: across, standing still", do: { "*": (i) => ride("f", 0.55 + i * 1.15 - (n === 5 ? 0.1 * i : 0)) }, until: at("f", 25), timeout: 12 },
-  off("la nacelle: off onto the far ledge", n, 40.4, 30.6),
-  board("le monte-charge: everyone on", n, "l"),
-  { name: "le monte-charge: up", do: { "*": (i) => ride("l", 0.55 + i * 1.15 - (n === 5 ? 0.1 * i : 0)) }, until: atY("l", 12), timeout: 12 },
-  { ...line("le drapeau: everyone on it", 53.4, 1, { gap: 0.95 }), until: (w) => w.props.checkpoint >= 0 },
-  off("les sols: across without stopping", n, 80.3, 75.9),
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  ...ferry("1. the ferry", n, "a", 16),
+  dash("2. to the lift", n, 65.5, 60.9, { stagger: 0.03 }),
+  lineUp("3. Ruben in front", 65.5, { tol: 0.3 }),
+  ...lift("4. the lift", n, "c", 49, 82.5, 74.5),
+  ...swing("5. the swing", n, "d", 92),
+  onFlag("6. the flag: everyone on it", 128.4, 1),
+  dash("7. to the ferry", n, 150.4, 145.8, { stagger: 0.03 }),
+  lineUp("8. Ruben in front", 150.4, { tol: 0.3 }),
+  ...ferry("9. the ferry", n, "g", 152),
+  ...swing("10. the swing", n, "h", 190),
+  ...lift("11. the lift", n, "i", 39, 238.5, 230.5),
+  onFlag("12. the flag: everyone on it", 250.4, 2),
+  ...swing("13. the swing", n, "k", 260),
+  dash("14. to the lift", n, 305.5, 300.9, { stagger: 0.03 }),
+  lineUp("15. Ruben in front", 305.5, { tol: 0.3 }),
+  ...lift("16. the lift", n, "m", 29, 322.5, 314.5),
+  ...ferry("17. the ferry", n, "n", 332),
+  onFlag("18. the flag: everyone on it", 372.4, 3),
+  ...lift("19. the lift", n, "p", 19, 396.5, 388.5),
+  dash("20. to the swing", n, 418.4, 413.8, { stagger: 0.03 }),
+  lineUp("21. Ruben in front", 418.4, { tol: 0.3 }),
+  ...swing("22. the swing", n, "r", 420),
+  dash("23. to the flag", n, 464.4, 459.8),
+  lineUp("24. Ruben in front", 464.4, { tol: 0.3 }),
+  onFlag("25. the flag: everyone on it", 464.4, 4),
+  ...ferry("26. the ferry", n, "t", 474),
+  dash("27. to the lift", n, 523.5, 518.9, { stagger: 0.03 }),
+  lineUp("28. Ruben in front", 523.5, { tol: 0.3 }),
+  ...lift("29. the lift", n, "v", 9, 540.5, 532.5),
+  ...swing("30. the swing", n, "w", 550),
+  door(),
 ];
-

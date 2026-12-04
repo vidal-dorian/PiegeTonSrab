@@ -1,45 +1,74 @@
 /**
- * Bot solution of Défi 2 « La Cage d'escalier » (defi02.ts).
+ * Bot solution of Défi 2 « La Cage d'escalier » (defi02.ts): its course's sections, in order.
  */
-import { cond, enter, seq, wait, walk, type CoopSolution, type Phase } from "../bots";
-import { after, byX, climbTo, climbWall, decide, line, run } from "./defiKit";
-
-/** Everyone jumps up through the first grille, right of the spikes. */
-function grille(n: number): Phase {
-  return {
-    name: "la grille: everyone jumps up through it, right of the spikes",
-    do: { "*": (i) => seq(walk(14.5 - (n - 1 - i) * 1.0, { tol: 0.2, jump: "never" }), climbTo(14.5 - (n - 1 - i) * 1.0, 41)) },
-    until: after(0.3, cond.allAbove(41)),
-  };
-}
-
-/**
- * From a wall's top, everyone runs left onto the crumbling floor, staggered, and jumps at once up
- * through the grille over it (feet `up`): the front one (leftmost) to `x0`, the next ones further right.
- */
-function rotten(name: string, x0: number, up: number): Phase {
-  return {
-    name,
-    do: {
-      "*": () =>
-        decide((w, i) => {
-          const rank = byX(w, -1).indexOf(i);
-          const x = x0 + rank * 1.0;
-          return seq(wait(rank * 0.15), run(x, { tol: 0.35 }), climbTo(x, up));
-        }),
-    },
-    until: after(0.3, cond.allAbove(up)),
-    timeout: 20,
-  };
-}
+import type { CoopSolution } from "../bots";
+import { column, dash, door, lineUp, onFlag, stopOn, wall } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  grille(n),
-  ...climbWall("le premier mur", n, 14.45, 17, 38, 21),
-  line("le plancher pourri: bunch up", 18.2, -1, { gap: 0.9 }),
-  rotten("le plancher pourri: onto it and up through the grille", 8.0, 34),
-  ...climbWall("le second mur", n, 12.45, 15, 31, 19),
-  line("le second plancher: bunch up", 16.2, -1, { gap: 0.9 }),
-  rotten("le second plancher: onto it and up through the last grille", 7.0, 27),
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  dash("1. bunched up before the crumbling floor", n, 22, 17.4),
+  lineUp("2. Ruben in front", 22, { tol: 0.3 }),
+  dash("3. to the wall", n, 43, 38.4, { stagger: 0.03 }),
+  lineUp("4. Ruben in front", 43, { tol: 0.3 }),
+  ...wall("5. the wall: « 3, 2, 1, saute ! »", n, 45.45, 48, 102, 52.5),
+  dash("6. to the column", n, 75, 70.4, { stagger: 0.03 }),
+  lineUp("7. Ruben in front", 75, { tol: 0.3 }),
+  column("8. the column of grilles, one column each", n, [76.9, 78.15, 79.4, 80.65, 81.9], 92, 90.5),
+  dash("9. to the flag", n, 121.4, 116.8),
+  lineUp("10. Ruben in front", 121.4, { tol: 0.3 }),
+  onFlag("11. the flag: everyone on it", 121.4, 1),
+  dash("12. to the wall", n, 142, 137.4, { stagger: 0.03 }),
+  lineUp("13. Ruben in front", 142, { tol: 0.3 }),
+  ...wall("14. the wall: « 3, 2, 1, saute ! »", n, 144.45, 147, 87, 151.5),
+  dash("15. to the column", n, 168, 163.4),
+  lineUp("16. Ruben in front", 168, { tol: 0.3 }),
+  column("17. the column of grilles, one column each", n, [169.9, 171.15, 172.4, 173.65, 174.9], 77, 183.5),
+  dash("18. bunched up before the crumbling floor", n, 202, 197.4),
+  lineUp("19. Ruben in front", 202, { tol: 0.3 }),
+  dash("20. to the flag", n, 220.4, 215.8, { stagger: 0.03 }),
+  lineUp("21. Ruben in front", 220.4, { tol: 0.3 }),
+  onFlag("22. the flag: everyone on it", 220.4, 2),
+  ...wall("23. the wall: « 3, 2, 1, saute ! »", n, 229.45, 232, 72, 236.5),
+  dash("24. to the column", n, 253, 248.4),
+  lineUp("25. Ruben in front", 253, { tol: 0.3 }),
+  column("26. the column of grilles, one column each", n, [254.9, 256.15, 257.4, 258.65, 259.9], 62, 268.5),
+  dash("27. to the wall", n, 300, 295.4, { stagger: 0.03 }),
+  lineUp("28. Ruben in front", 300, { tol: 0.3 }),
+  ...wall("29. the wall: « 3, 2, 1, saute ! »", n, 302.45, 305, 57, 309.5),
+  onFlag("30. the flag: everyone on it", 321.4, 3),
+  dash("31. to the wall", n, 336, 331.4),
+  lineUp("32. Ruben in front", 336, { tol: 0.3 }),
+  ...wall("33. the wall: « 3, 2, 1, saute ! »", n, 338.45, 341, 54, 345.5),
+  dash("34. to the column", n, 368, 363.4, { stagger: 0.03 }),
+  lineUp("35. Ruben in front", 368, { tol: 0.3 }),
+  column("36. the column of grilles, one column each", n, [369.9, 371.15, 372.4, 373.65, 374.9], 44, 383.5),
+  dash("37. to the flag", n, 414.4, 409.8),
+  lineUp("38. Ruben in front", 414.4, { tol: 0.3 }),
+  onFlag("39. the flag: everyone on it", 414.4, 4),
+  dash("40. to the wall", n, 435, 430.4, { stagger: 0.03 }),
+  lineUp("41. Ruben in front", 435, { tol: 0.3 }),
+  ...wall("42. the wall: « 3, 2, 1, saute ! »", n, 437.45, 440, 39, 444.5),
+  dash("43. to the column", n, 461, 456.4),
+  lineUp("44. Ruben in front", 461, { tol: 0.3 }),
+  column("45. the column of grilles, one column each", n, [462.9, 464.15, 465.4, 466.65, 467.9], 29, 476.5),
+  dash("46. bunched up before the crumbling floor", n, 495, 490.4),
+  lineUp("47. Ruben in front", 495, { tol: 0.3 }),
+  dash("48. to the flag", n, 513.4, 508.8, { stagger: 0.03 }),
+  lineUp("49. Ruben in front", 513.4, { tol: 0.3 }),
+  onFlag("50. the flag: everyone on it", 513.4, 5),
+  ...wall("51. the wall: « 3, 2, 1, saute ! »", n, 522.45, 525, 24, 529.5),
+  dash("52. to the column", n, 546, 541.4),
+  lineUp("53. Ruben in front", 546, { tol: 0.3 }),
+  column("54. the column of grilles, one column each", n, [547.9, 549.15, 550.4, 551.65, 552.9], 14, 561.5),
+  dash("55. to the wall", n, 593, 588.4, { stagger: 0.03 }),
+  lineUp("56. Ruben in front", 593, { tol: 0.3 }),
+  ...wall("57. the wall: « 3, 2, 1, saute ! »", n, 595.45, 598, 9, 602.5),
+  door(),
 ];
+
+export const shortcuts: Record<string, CoopSolution> = {
+  "a stop on the crumbling floor": (n) => [
+      dash("1. bunched up before the crumbling floor", n, 22, 17.4),
+      lineUp("2. Ruben in front", 22, { tol: 0.3 }),
+      stopOn("ATTEMPT: everyone stops on the crumbling floor", 27, 5),
+  ],
+};

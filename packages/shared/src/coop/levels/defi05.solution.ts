@@ -1,46 +1,87 @@
 /**
- * Bot solution of Défi 5 « La Bascule » (defi05.ts).
+ * Bot solution of Défi 5 « La Bascule » (defi05.ts): its course's sections, in order.
  */
-import { cond, enter, seq, wait, walk, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, climbWall, climberOf, hopUp, run } from "./defiKit";
-
-const active = (g: "A" | "B") => (w: CoopWorld) => w.props.active === g;
-
-/** Run across a seesaw bridge (and anything before it) to a line ending at x, staggered. */
-function across(name: string, n: number, x: number, past: number): Phase {
-  return {
-    name,
-    do: { "*": (i) => seq(wait((n - 1 - i) * 0.15), run(x - (n - 1 - i) * 1.0, { tol: 0.25 })) },
-    until: after(0.3, (w) => w.bodies.every((b) => b.grounded && b.x > past)),
-    timeout: 20,
-  };
-}
-
-function underBlock(name: string, n: number, x: number, hitX: number): Phase {
-  const climber = climberOf(n);
-  return {
-    name,
-    do: {
-      R: walk(x, { tol: 0.2, jump: "never" }),
-      [climber]: walk(hitX, { tol: 0.15, jump: "never" }),
-      "*": (i) => walk(hitX - (n - 2 - i) * 1.0, { tol: 0.25, jump: "never" }),
-    },
-    until: after(0.3, cond.all(cond.near("R", x, 0.3), cond.near(climber, hitX, 0.25))),
-  };
-}
-
-function hit(name: string, n: number, to: "A" | "B"): Phase {
-  return { name, do: { [climberOf(n)]: hopUp() }, until: active(to), timeout: 4 };
-}
+import type { CoopSolution } from "../bots";
+import { block, dash, door, lineUp, onFlag, wall } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  across("la première bascule: across it", n, 27.3, 22.2),
-  underBlock("couloir A: the hitter under the block", n, 27.3, 25.5),
-  hit("couloir A: « frappe ! »", n, "B"),
-  underBlock("couloir A: across, everyone on the landing", n, 41.3, 39.5),
-  hit("couloir B: « frappe ! »", n, "A"),
-  ...climbWall("le mur", n, 49.45, 52, 11, 61),
-  across("la seconde bascule: down and across", n, 80.5, 75.2),
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  dash("1. to the block", n, 41.5, 36.9),
+  lineUp("2. Ruben in front", 41.5, { tol: 0.3 }),
+  ...block("3. the block", n, 43.5, "B"),
+  dash("4. before the seesaw", n, 58, 53.4),
+  lineUp("5. Ruben in front", 58, { tol: 0.3 }),
+  dash("6. to the wall", n, 74, 69.4),
+  lineUp("7. Ruben in front", 74, { tol: 0.3 }),
+  ...wall("8. the wall: « 3, 2, 1, saute ! »", n, 76.45, 79, 27, 83.5),
+  dash("9. to the flag", n, 112.4, 107.8),
+  lineUp("10. Ruben in front", 112.4, { tol: 0.3 }),
+  onFlag("11. the flag: everyone on it", 112.4, 1),
+  ...block("12. the block", n, 124.5, "A"),
+  dash("13. before the seesaw", n, 139, 134.4),
+  lineUp("14. Ruben in front", 139, { tol: 0.3 }),
+  dash("15. before the seesaw", n, 156, 151.4),
+  lineUp("16. Ruben in front", 156, { tol: 0.3 }),
+  dash("17. to the wall", n, 180, 175.4),
+  lineUp("18. Ruben in front", 180, { tol: 0.3 }),
+  ...wall("19. the wall: « 3, 2, 1, saute ! »", n, 182.45, 185, 24, 189.5),
+  ...block("20. the block", n, 201.5, "B"),
+  dash("21. to the flag", n, 220.4, 215.8),
+  lineUp("22. Ruben in front", 220.4, { tol: 0.3 }),
+  onFlag("23. the flag: everyone on it", 220.4, 2),
+  dash("24. to the block", n, 247.5, 242.9),
+  lineUp("25. Ruben in front", 247.5, { tol: 0.3 }),
+  ...block("26. the block", n, 249.5, "A"),
+  dash("27. before the seesaw", n, 264, 259.4),
+  lineUp("28. Ruben in front", 264, { tol: 0.3 }),
+  dash("29. to the wall", n, 280, 275.4),
+  lineUp("30. Ruben in front", 280, { tol: 0.3 }),
+  ...wall("31. the wall: « 3, 2, 1, saute ! »", n, 282.45, 285, 21, 289.5),
+  dash("32. to the flag", n, 326.4, 321.8),
+  lineUp("33. Ruben in front", 326.4, { tol: 0.3 }),
+  onFlag("34. the flag: everyone on it", 326.4, 3),
+  dash("35. to the block", n, 361.5, 356.9),
+  lineUp("36. Ruben in front", 361.5, { tol: 0.3 }),
+  ...block("37. the block", n, 363.5, "B"),
+  dash("38. before the seesaw", n, 378, 373.4),
+  lineUp("39. Ruben in front", 378, { tol: 0.3 }),
+  dash("40. to the wall", n, 394, 389.4),
+  lineUp("41. Ruben in front", 394, { tol: 0.3 }),
+  ...wall("42. the wall: « 3, 2, 1, saute ! »", n, 396.45, 399, 18, 403.5),
+  dash("43. to the flag", n, 432.4, 427.8),
+  lineUp("44. Ruben in front", 432.4, { tol: 0.3 }),
+  onFlag("45. the flag: everyone on it", 432.4, 4),
+  ...block("46. the block", n, 444.5, "A"),
+  dash("47. before the seesaw", n, 459, 454.4),
+  lineUp("48. Ruben in front", 459, { tol: 0.3 }),
+  dash("49. before the seesaw", n, 476, 471.4),
+  lineUp("50. Ruben in front", 476, { tol: 0.3 }),
+  dash("51. to the wall", n, 500, 495.4),
+  lineUp("52. Ruben in front", 500, { tol: 0.3 }),
+  ...wall("53. the wall: « 3, 2, 1, saute ! »", n, 502.45, 505, 15, 509.5),
+  ...block("54. the block", n, 521.5, "B"),
+  dash("55. to the flag", n, 540.4, 535.8),
+  lineUp("56. Ruben in front", 540.4, { tol: 0.3 }),
+  onFlag("57. the flag: everyone on it", 540.4, 5),
+  dash("58. to the block", n, 567.5, 562.9),
+  lineUp("59. Ruben in front", 567.5, { tol: 0.3 }),
+  ...block("60. the block", n, 569.5, "A"),
+  dash("61. before the seesaw", n, 584, 579.4),
+  lineUp("62. Ruben in front", 584, { tol: 0.3 }),
+  dash("63. to the wall", n, 600, 595.4),
+  lineUp("64. Ruben in front", 600, { tol: 0.3 }),
+  ...wall("65. the wall: « 3, 2, 1, saute ! »", n, 602.45, 605, 12, 609.5),
+  dash("66. to the flag", n, 646.4, 641.8),
+  lineUp("67. Ruben in front", 646.4, { tol: 0.3 }),
+  onFlag("68. the flag: everyone on it", 646.4, 6),
+  dash("69. to the block", n, 681.5, 676.9),
+  lineUp("70. Ruben in front", 681.5, { tol: 0.3 }),
+  ...block("71. the block", n, 683.5, "B"),
+  dash("72. before the seesaw", n, 698, 693.4),
+  lineUp("73. Ruben in front", 698, { tol: 0.3 }),
+  dash("74. to the wall", n, 714, 709.4),
+  lineUp("75. Ruben in front", 714, { tol: 0.3 }),
+  ...wall("76. the wall: « 3, 2, 1, saute ! »", n, 716.45, 719, 9, 723.5),
+  dash("77. to the door", n, 750.5, 745.9),
+  lineUp("78. Ruben in front", 750.5, { tol: 0.3 }),
+  door(),
 ];

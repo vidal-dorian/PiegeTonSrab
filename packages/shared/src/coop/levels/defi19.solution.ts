@@ -1,52 +1,50 @@
 /**
- * Bot solution of Défi 19 « L'Ascension » (defi19.ts), and the shortcuts it closes.
+ * Bot solution of Défi 19 « L'Ascension » (defi19.ts): its course's sections, in order.
  */
-import { cond, enter, seq, wait, walk, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, allOn, byX, climbTo, decide, line, moverOf, ride } from "./defiKit";
-
-const COLUMN_1 = [1.8, 3.0, 4.2, 5.4, 6.6];
-const COLUMN_2 = [2.9, 4.4, 5.9, 7.4, 8.9];
-
-/** At least k + 1 flags reached. */
-const flagged = (k: number) => (w: CoopWorld) => w.props.flagsReached.toString(2).split("1").length - 1 > k;
-const allUp = (feet: number) => (w: CoopWorld) => w.bodies.every((b) => b.grounded && b.y + b.height <= feet + 0.05);
-const liftAt = (y: number) => (w: CoopWorld) => Math.abs(moverOf(w, "l").y - y) < 0.1;
-const spot = (n: number, i: number) => 0.55 + i * 1.15 - (n === 5 ? 0.1 * i : 0);
-
-function columnOne(n: number): Phase {
-  return {
-    name: "la première colonne: one column each, then onto the flag",
-    do: { "*": (i) => decide((w) => { const r = byX(w, -1).indexOf(i); return seq(wait((n - 1 - r) * 0.4), climbTo(COLUMN_1[r]!, 26), walk(15.4 - (n - 1 - r) * 0.9, { tol: 0.2, jump: "never" })); }) },
-    until: after(0.3, flagged(0)),
-    timeout: 30,
-  };
-}
+import type { CoopSolution } from "../bots";
+import { column, dash, door, lift, liftUp, lineUp, onFlag, wall, withoutRuben } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  columnOne(n),
-  { name: "le sol qui s'effondre: across bunched up, straight onto the lift", do: { "*": (i) => decide((w) => ride("l", spot(n, byX(w, -1).indexOf(i)))) }, until: after(0.3, allOn("l")), timeout: 10 },
-  { name: "le monte-charge: « 3, 2, 1 », up, standing still", do: { "*": (i) => decide((w) => ride("l", spot(n, byX(w, -1).indexOf(i)))) }, until: liftAt(16), timeout: 10 },
-  { ...line("le second drapeau: everyone on it", 20.6, -1, { gap: 0.95, jump: "never" }), until: flagged(1) },
-  {
-    name: "la seconde colonne: in the dark, one column each, the rightmost first",
-    do: {
-      "*": (i) =>
-        decide((w) => {
-          const r = byX(w, -1).indexOf(i);
-          return seq(walk(COLUMN_2[r]!, { tol: 0.15, jump: "never" }), wait((n - 1 - r) * 0.5), climbTo(COLUMN_2[r]!, 6, { near: 30 }), walk(37.5 - (n - 1 - r) * 1.0, { tol: 0.3, jump: "never" }));
-        }),
-    },
-    until: after(0.2, (w) => allUp(6)(w) && w.bodies.every((b) => b.cx > 30)),
-    timeout: 30,
-  },
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  ...lift("1. the lift", n, "a", 188, 30.5, 22.5),
+  column("2. the column of grilles, one column each", n, [40.9, 42.15, 43.4, 44.65, 45.9], 178, 54.5),
+  ...lift("3. the lift", n, "g", 168, 78.5, 70.5),
+  dash("4. to the column", n, 101, 96.4, { stagger: 0.03 }),
+  lineUp("5. Ruben in front", 101, { tol: 0.3 }),
+  column("6. the column of grilles, one column each", n, [102.9, 104.15, 105.4, 106.65, 107.9], 158, 116.5),
+  ...wall("7. the wall: « 3, 2, 1, saute ! »", n, 125.45, 128, 155, 132.5),
+  onFlag("8. the flag: everyone on it", 144.4, 1),
+  ...lift("9. the lift", n, "o", 145, 168.5, 160.5),
+  column("10. the column of grilles, one column each", n, [178.9, 180.15, 181.4, 182.65, 183.9], 135, 192.5),
+  dash("11. to the lift", n, 213.5, 208.9, { stagger: 0.03 }),
+  lineUp("12. Ruben in front", 213.5, { tol: 0.3 }),
+  ...lift("13. the lift", n, "v", 125, 230.5, 222.5),
+  column("14. the column of grilles, one column each", n, [240.9, 242.15, 243.4, 244.65, 245.9], 115, 254.5),
+  onFlag("15. the flag: everyone on it", 266.4, 2),
+  column("16. the column of grilles, one column each", n, [276.9, 278.15, 279.4, 280.65, 281.9], 105, 290.5),
+  ...wall("17. the wall: « 3, 2, 1, saute ! »", n, 299.45, 302, 102, 306.5),
+  ...lift("18. the lift", n, "I", 92, 330.5, 322.5),
+  dash("19. to the column", n, 353, 348.4, { stagger: 0.03 }),
+  lineUp("20. Ruben in front", 353, { tol: 0.3 }),
+  column("21. the column of grilles, one column each", n, [354.9, 356.15, 357.4, 358.65, 359.9], 82, 368.5),
+  onFlag("22. the flag: everyone on it", 380.4, 3),
+  column("23. the column of grilles, one column each", n, [390.9, 392.15, 393.4, 394.65, 395.9], 72, 404.5),
+  ...lift("24. the lift", n, "Y", 62, 428.5, 420.5),
+  dash("25. to the column", n, 451, 446.4, { stagger: 0.03 }),
+  lineUp("26. Ruben in front", 451, { tol: 0.3 }),
+  column("27. the column of grilles, one column each", n, [452.9, 454.15, 455.4, 456.65, 457.9], 52, 466.5),
+  ...wall("28. the wall: « 3, 2, 1, saute ! »", n, 475.45, 478, 49, 482.5),
+  onFlag("29. the flag: everyone on it", 494.4, 4),
+  ...lift("30. the lift", n, "6", 39, 518.5, 510.5),
+  column("31. the column of grilles, one column each", n, [528.9, 530.15, 531.4, 532.65, 533.9], 29, 542.5),
+  dash("32. to the lift", n, 563.5, 558.9, { stagger: 0.03 }),
+  lineUp("33. Ruben in front", 563.5, { tol: 0.3 }),
+  ...lift("34. the lift", n, "δ", 19, 580.5, 572.5),
+  column("35. the column of grilles, one column each", n, [590.9, 592.15, 593.4, 594.65, 595.9], 9, 604.5),
+  door(),
 ];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** The lift without Ruben: it does not move. */
   "the lift without Ruben": (n) => [
-    columnOne(n),
-    { name: "ATTEMPT: the friends on the lift, Ruben stays on the slab", do: { "*": (i) => (i === n - 1 ? walk(29.5, { tol: 0.2, jump: "never" }) : ride("l", 0.6 + (n - 2 - i) * 1.15)) }, until: liftAt(20), timeout: 8 },
+      withoutRuben("ATTEMPT: the friends on the lift, not Ruben", 15.6, liftUp("a", 188)),
   ],
 };

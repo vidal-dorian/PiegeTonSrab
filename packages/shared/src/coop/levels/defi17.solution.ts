@@ -1,56 +1,95 @@
 /**
- * Bot solution of Défi 17 « Les Grilles » (defi17.ts), and the shortcuts it closes.
+ * Bot solution of Défi 17 « Les Grilles » (defi17.ts): its course's sections, in order.
  */
-import { cond, enter, seq, wait, walk, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, line, run } from "./defiKit";
-
-/** Everyone runs to a line ending at x (Ruben in front), staggered, until all are past `past`. */
-function dash(name: string, n: number, x: number, past: number, stagger = 0.1): Phase {
-  return {
-    name,
-    do: { "*": (i) => seq(wait((n - 1 - i) * stagger), run(x - (n - 1 - i) * 1.0, { tol: 0.3 })) },
-    until: after(0.2, (w) => w.bodies.every((b) => b.grounded && b.cx > past)),
-    timeout: 12,
-  };
-}
-
-/** The team lined up with Ruben's centre at x, until the plate is on. */
-function onPlate(name: string, x: number, plate: string, gap = 1.0, jump: "auto" | "never" = "never"): Phase {
-  return { ...line(name, x, 1, { gap, jump, tol: 0.2 }), until: after(0.2, cond.plateActive(plate)) };
-}
-
-const flagged = (w: CoopWorld) => w.props.checkpoint >= 0;
+import type { CoopSolution } from "../bots";
+import { dash, door, lineUp, onFlag, onPlate, stopOn } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  onPlate("plaque 1: Ruben on it", 9.0, "p"),
-  dash("plaque 1: over the saws, through the gate", n, 24.0, 18.4),
-  onPlate("plaque 2: Ruben and his neighbour on it", 26.5, "q"),
-  dash("plaque 2: over the saws, up the belt, through the gate", n, 46.8, 40.4),
-  { ...line("le drapeau: everyone on it", 47.4, 1, { gap: 0.9 }), until: flagged },
-  onPlate("plaque 3: Ruben on it", 51.2, "r"),
-  dash("plaque 3: two ditches, the far gate", n, 72.8, 67.4),
-  onPlate("plaque 4: everyone up on it", 79.4, "u", 0.95, "auto"),
-  dash("plaque 4: « 3, 2, 1, go ! »", n, 95.0, 89.4, 0),
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  dash("1. to the plate", n, 28.8, 24.2, { stagger: 0.03 }),
+  lineUp("2. Ruben in front", 28.8, { tol: 0.3 }),
+  onPlate("3. the timed plate: Ruben on it", 31, "b"),
+  dash("4. to the plate", n, 63.8, 59.2),
+  lineUp("5. Ruben in front", 63.8, { tol: 0.3 }),
+  onPlate("6. the timed plate: Ruben on it", 66, "d"),
+  dash("7. to the plate", n, 107.8, 103.2),
+  lineUp("8. Ruben in front", 107.8, { tol: 0.3 }),
+  onPlate("9. the timed plate: Ruben on it", 110, "g"),
+  dash("10. to the plate", n, 142.8, 138.2),
+  lineUp("11. Ruben in front", 142.8, { tol: 0.3 }),
+  onPlate("12. the timed plate: Ruben on it", 145, "i"),
+  dash("13. to the flag", n, 173.4, 168.8),
+  lineUp("14. Ruben in front", 173.4, { tol: 0.3 }),
+  onFlag("15. the flag: everyone on it", 173.4, 1),
+  onPlate("16. the timed plate: Ruben on it", 184, "l"),
+  dash("17. to the plate", n, 225.8, 221.2),
+  lineUp("18. Ruben in front", 225.8, { tol: 0.3 }),
+  onPlate("19. the timed plate: Ruben on it", 228, "o"),
+  dash("20. to the plate", n, 260.8, 256.2),
+  lineUp("21. Ruben in front", 260.8, { tol: 0.3 }),
+  onPlate("22. the timed plate: Ruben on it", 263, "q"),
+  dash("23. to the flag", n, 308.4, 303.8),
+  lineUp("24. Ruben in front", 308.4, { tol: 0.3 }),
+  onFlag("25. the flag: everyone on it", 308.4, 2),
+  onPlate("26. the timed plate: Ruben on it", 319, "u"),
+  dash("27. to the plate", n, 351.8, 347.2),
+  lineUp("28. Ruben in front", 351.8, { tol: 0.3 }),
+  onPlate("29. the timed plate: Ruben on it", 354, "w"),
+  dash("30. to the plate", n, 378.8, 374.2),
+  lineUp("31. Ruben in front", 378.8, { tol: 0.3 }),
+  onPlate("32. the timed plate: Ruben on it", 381, "y"),
+  dash("33. to the flag", n, 426.4, 421.8),
+  lineUp("34. Ruben in front", 426.4, { tol: 0.3 }),
+  onFlag("35. the flag: everyone on it", 426.4, 3),
+  onPlate("36. the timed plate: Ruben on it", 437, "C"),
+  dash("37. to the plate", n, 469.8, 465.2),
+  lineUp("38. Ruben in front", 469.8, { tol: 0.3 }),
+  onPlate("39. the timed plate: Ruben on it", 472, "F"),
+  dash("40. to the plate", n, 513.8, 509.2),
+  lineUp("41. Ruben in front", 513.8, { tol: 0.3 }),
+  onPlate("42. the timed plate: Ruben on it", 516, "I"),
+  dash("43. to the plate", n, 548.8, 544.2),
+  lineUp("44. Ruben in front", 548.8, { tol: 0.3 }),
+  onPlate("45. the timed plate: Ruben on it", 551, "L"),
+  dash("46. to the flag", n, 579.4, 574.8),
+  lineUp("47. Ruben in front", 579.4, { tol: 0.3 }),
+  onFlag("48. the flag: everyone on it", 579.4, 4),
+  onPlate("49. the timed plate: Ruben on it", 590, "O"),
+  dash("50. to the plate", n, 631.8, 627.2),
+  lineUp("51. Ruben in front", 631.8, { tol: 0.3 }),
+  onPlate("52. the timed plate: Ruben on it", 634, "R"),
+  dash("53. to the plate", n, 666.8, 662.2),
+  lineUp("54. Ruben in front", 666.8, { tol: 0.3 }),
+  onPlate("55. the timed plate: Ruben on it", 669, "V"),
+  dash("56. to the flag", n, 714.4, 709.8),
+  lineUp("57. Ruben in front", 714.4, { tol: 0.3 }),
+  onFlag("58. the flag: everyone on it", 714.4, 5),
+  onPlate("59. the timed plate: Ruben on it", 725, "Z"),
+  dash("60. to the plate", n, 757.8, 753.2),
+  lineUp("61. Ruben in front", 757.8, { tol: 0.3 }),
+  onPlate("62. the timed plate: Ruben on it", 760, "1"),
+  dash("63. to the plate", n, 784.8, 780.2),
+  lineUp("64. Ruben in front", 784.8, { tol: 0.3 }),
+  onPlate("65. the timed plate: Ruben on it", 787, "3"),
+  dash("66. to the flag", n, 832.4, 827.8),
+  lineUp("67. Ruben in front", 832.4, { tol: 0.3 }),
+  onFlag("68. the flag: everyone on it", 832.4, 6),
+  onPlate("69. the timed plate: Ruben on it", 843, "7"),
+  dash("70. to the plate", n, 875.8, 871.2),
+  lineUp("71. Ruben in front", 875.8, { tol: 0.3 }),
+  onPlate("72. the timed plate: Ruben on it", 878, "9"),
+  dash("73. to the plate", n, 919.8, 915.2),
+  lineUp("74. Ruben in front", 919.8, { tol: 0.3 }),
+  onPlate("75. the timed plate: Ruben on it", 922, "γ"),
+  dash("76. to the plate", n, 954.8, 950.2),
+  lineUp("77. Ruben in front", 954.8, { tol: 0.3 }),
+  onPlate("78. the timed plate: Ruben on it", 957, "ε"),
+  dash("79. to the door", n, 983.5, 978.9),
+  lineUp("80. Ruben in front", 983.5, { tol: 0.3 }),
+  door(),
 ];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** Plate 2 by friends only (two at most fit beside Ruben): too light, the gate stays shut. */
-  "plate 2 without Ruben": (n) => [
-    onPlate("plaque 1: Ruben on it", 9.0, "p"),
-    dash("plaque 1: through the gate", n, 24.0, 18.4),
-    { name: "ATTEMPT: Ruben past plate 2, only friends on it", do: { "*": (i) => walk(i === n - 1 ? 27.5 : 26.0 - (n - 2 - i) * 1.0, { tol: 0.12, jump: "never" }) }, until: after(4.0, cond.plateActive("q")), timeout: 9 },
-  ],
-  /** Plate 4 without the whole team: the gate stays shut. */
-  "plate 4 without the last one": (n) => [
-    onPlate("plaque 1", 9.0, "p"),
-    dash("plaque 1: through", n, 24.0, 18.4),
-    onPlate("plaque 2", 26.5, "q"),
-    dash("plaque 2: through", n, 46.8, 40.4),
-    { ...line("le drapeau", 47.4, 1, { gap: 0.9 }), until: flagged },
-    onPlate("plaque 3", 51.2, "r"),
-    dash("plaque 3: through", n, 72.8, 67.4),
-    { name: "ATTEMPT: everyone on plate 4 but F0, left behind", do: { "*": (i) => walk(i === 0 ? 74.45 : 79.4 - (n - 1 - i) * 0.95, { tol: i === 0 ? 0.1 : 0.2 }) }, until: after(1.5, cond.plateActive("u")), timeout: 8 },
+  "a stop on the crumbling floor": (n) => [
+      stopOn("ATTEMPT: everyone stops on the crumbling floor", 19, 5),
   ],
 };

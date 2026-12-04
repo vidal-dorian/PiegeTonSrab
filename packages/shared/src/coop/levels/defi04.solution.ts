@@ -1,16 +1,72 @@
 /**
- * Bot solution of Défi 4 « Le Monte-charge » (defi04.ts).
+ * Bot solution of Défi 4 « Le Monte-charge » (defi04.ts): its course's sections, in order.
  */
-import { cond, enter, type CoopSolution } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, climbWall, go, line } from "./defiKit";
-
-const lifted = (w: CoopWorld) => w.props.movers[0]!.collider.y <= 21.01;
+import type { CoopSolution } from "../bots";
+import { dash, door, lift, liftUp, lineUp, onFlag, wall, withoutRuben } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  { ...line("le monte-charge: everyone on it", 14.6, 1, { gap: 1.0 }), until: after(0.3, lifted) },
-  go("le drapeau: off the lift, everyone at the flag", 22.5, (w) => w.props.checkpoint === 0, { timeout: 10 }),
-  ...climbWall("le mur", n, 29.45, 32, 18, 39),
-  go("la plaque: over it and through the gate", 45, (w) => w.bodies.every((b) => b.grounded && b.x > 42), { timeout: 10 }),
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  dash("1. to the lift", n, 21.5, 16.9),
+  lineUp("2. Ruben in front", 21.5, { tol: 0.3 }),
+  ...lift("3. the lift", n, "a", 114, 38.5, 30.5),
+  dash("4. to the lift", n, 53.5, 48.9),
+  lineUp("5. Ruben in front", 53.5, { tol: 0.3 }),
+  ...lift("6. the lift", n, "b", 104, 70.5, 62.5),
+  dash("7. to the wall", n, 102, 97.4),
+  lineUp("8. Ruben in front", 102, { tol: 0.3 }),
+  ...wall("9. the wall: « 3, 2, 1, saute ! »", n, 104.45, 107, 101, 111.5),
+  onFlag("10. the flag: everyone on it", 123.4, 1),
+  ...lift("11. the lift", n, "e", 91, 147.5, 139.5),
+  dash("12. to the lift", n, 179.5, 174.9),
+  lineUp("13. Ruben in front", 179.5, { tol: 0.3 }),
+  ...lift("14. the lift", n, "g", 81, 196.5, 188.5),
+  dash("15. to the flag", n, 216.4, 211.8),
+  lineUp("16. Ruben in front", 216.4, { tol: 0.3 }),
+  onFlag("17. the flag: everyone on it", 216.4, 2),
+  ...wall("18. the wall: « 3, 2, 1, saute ! »", n, 225.45, 228, 78, 232.5),
+  dash("19. to the lift", n, 256.5, 251.9),
+  lineUp("20. Ruben in front", 256.5, { tol: 0.3 }),
+  ...lift("21. the lift", n, "j", 68, 273.5, 265.5),
+  dash("22. before the seesaw", n, 289, 284.4),
+  lineUp("23. Ruben in front", 289, { tol: 0.3 }),
+  dash("24. to the flag", n, 310.4, 305.8),
+  lineUp("25. Ruben in front", 310.4, { tol: 0.3 }),
+  onFlag("26. the flag: everyone on it", 310.4, 3),
+  dash("27. to the lift", n, 325.5, 320.9),
+  lineUp("28. Ruben in front", 325.5, { tol: 0.3 }),
+  ...lift("29. the lift", n, "m", 58, 342.5, 334.5),
+  dash("30. to the wall", n, 374, 369.4),
+  lineUp("31. Ruben in front", 374, { tol: 0.3 }),
+  ...wall("32. the wall: « 3, 2, 1, saute ! »", n, 376.45, 379, 55, 383.5),
+  onFlag("33. the flag: everyone on it", 395.4, 4),
+  ...lift("34. the lift", n, "p", 45, 419.5, 411.5),
+  dash("35. to the lift", n, 451.5, 446.9),
+  lineUp("36. Ruben in front", 451.5, { tol: 0.3 }),
+  ...lift("37. the lift", n, "r", 35, 468.5, 460.5),
+  dash("38. to the flag", n, 488.4, 483.8),
+  lineUp("39. Ruben in front", 488.4, { tol: 0.3 }),
+  onFlag("40. the flag: everyone on it", 488.4, 5),
+  ...wall("41. the wall: « 3, 2, 1, saute ! »", n, 497.45, 500, 32, 504.5),
+  dash("42. to the lift", n, 528.5, 523.9),
+  lineUp("43. Ruben in front", 528.5, { tol: 0.3 }),
+  ...lift("44. the lift", n, "u", 22, 545.5, 537.5),
+  dash("45. before the seesaw", n, 561, 556.4),
+  lineUp("46. Ruben in front", 561, { tol: 0.3 }),
+  dash("47. to the flag", n, 582.4, 577.8),
+  lineUp("48. Ruben in front", 582.4, { tol: 0.3 }),
+  onFlag("49. the flag: everyone on it", 582.4, 6),
+  dash("50. to the lift", n, 597.5, 592.9),
+  lineUp("51. Ruben in front", 597.5, { tol: 0.3 }),
+  ...lift("52. the lift", n, "x", 12, 614.5, 606.5),
+  dash("53. to the wall", n, 646, 641.4),
+  lineUp("54. Ruben in front", 646, { tol: 0.3 }),
+  ...wall("55. the wall: « 3, 2, 1, saute ! »", n, 648.45, 651, 9, 655.5),
+  door(),
 ];
+
+export const shortcuts: Record<string, CoopSolution> = {
+  "the lift without Ruben": (n) => [
+      dash("1. to the lift", n, 21.5, 16.9),
+      lineUp("2. Ruben in front", 21.5, { tol: 0.3 }),
+      withoutRuben("ATTEMPT: the friends on the lift, not Ruben", 23.6, liftUp("a", 114)),
+  ],
+};

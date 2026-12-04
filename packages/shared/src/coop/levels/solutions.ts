@@ -24,22 +24,22 @@ import { recoveries as coop09Recoveries, shortcuts as coop09Shortcuts, solution 
 import { recoveries as coop10aRecoveries, shortcuts as coop10aShortcuts, solution as coop10aSolution } from "./coop10a.solution";
 import { recoveries as coop10bRecoveries, shortcuts as coop10bShortcuts, solution as coop10bSolution } from "./coop10b.solution";
 import { recoveries as coop10cRecoveries, shortcuts as coop10cShortcuts, solution as coop10cSolution } from "./coop10c.solution";
-import { shortcuts as defi01Shortcuts, solution as defi01Solution } from "./defi01.solution";
-import { solution as defi02Solution } from "./defi02.solution";
+import { solution as defi01Solution } from "./defi01.solution";
+import { shortcuts as defi02Shortcuts, solution as defi02Solution } from "./defi02.solution";
 import { solution as defi03Solution } from "./defi03.solution";
-import { solution as defi04Solution } from "./defi04.solution";
+import { shortcuts as defi04Shortcuts, solution as defi04Solution } from "./defi04.solution";
 import { solution as defi05Solution } from "./defi05.solution";
-import { solution as defi06Solution } from "./defi06.solution";
+import { shortcuts as defi06Shortcuts, solution as defi06Solution } from "./defi06.solution";
 import { shortcuts as defi07Shortcuts, solution as defi07Solution } from "./defi07.solution";
-import { shortcuts as defi08Shortcuts, solution as defi08Solution } from "./defi08.solution";
+import { solution as defi08Solution } from "./defi08.solution";
 import { shortcuts as defi09Shortcuts, solution as defi09Solution } from "./defi09.solution";
 import { shortcuts as defi10Shortcuts, solution as defi10Solution } from "./defi10.solution";
 import { shortcuts as defi11Shortcuts, solution as defi11Solution } from "./defi11.solution";
 import { solution as defi12Solution } from "./defi12.solution";
 import { shortcuts as defi13Shortcuts, solution as defi13Solution } from "./defi13.solution";
-import { solution as defi14Solution } from "./defi14.solution";
+import { shortcuts as defi14Shortcuts, solution as defi14Solution } from "./defi14.solution";
 import { shortcuts as defi15Shortcuts, solution as defi15Solution } from "./defi15.solution";
-import { shortcuts as defi16Shortcuts, solution as defi16Solution } from "./defi16.solution";
+import { solution as defi16Solution } from "./defi16.solution";
 import { shortcuts as defi17Shortcuts, solution as defi17Solution } from "./defi17.solution";
 import { shortcuts as defi18Shortcuts, solution as defi18Solution } from "./defi18.solution";
 import { shortcuts as defi19Shortcuts, solution as defi19Solution } from "./defi19.solution";
@@ -64,22 +64,22 @@ export const COOP_SOLUTIONS: Record<string, LevelSolutions> = {
   coop10a: { solution: coop10aSolution, shortcuts: coop10aShortcuts, recoveries: coop10aRecoveries },
   coop10b: { solution: coop10bSolution, shortcuts: coop10bShortcuts, recoveries: coop10bRecoveries },
   coop10c: { solution: coop10cSolution, shortcuts: coop10cShortcuts, recoveries: coop10cRecoveries },
-  defi01: { solution: defi01Solution, shortcuts: defi01Shortcuts },
-  defi02: { solution: defi02Solution },
+  defi01: { solution: defi01Solution },
+  defi02: { solution: defi02Solution, shortcuts: defi02Shortcuts },
   defi03: { solution: defi03Solution },
-  defi04: { solution: defi04Solution },
+  defi04: { solution: defi04Solution, shortcuts: defi04Shortcuts },
   defi05: { solution: defi05Solution },
-  defi06: { solution: defi06Solution },
+  defi06: { solution: defi06Solution, shortcuts: defi06Shortcuts },
   defi07: { solution: defi07Solution, shortcuts: defi07Shortcuts },
-  defi08: { solution: defi08Solution, shortcuts: defi08Shortcuts },
+  defi08: { solution: defi08Solution },
   defi09: { solution: defi09Solution, shortcuts: defi09Shortcuts },
   defi10: { solution: defi10Solution, shortcuts: defi10Shortcuts },
   defi11: { solution: defi11Solution, shortcuts: defi11Shortcuts },
   defi12: { solution: defi12Solution },
   defi13: { solution: defi13Solution, shortcuts: defi13Shortcuts },
-  defi14: { solution: defi14Solution },
+  defi14: { solution: defi14Solution, shortcuts: defi14Shortcuts },
   defi15: { solution: defi15Solution, shortcuts: defi15Shortcuts },
-  defi16: { solution: defi16Solution, shortcuts: defi16Shortcuts },
+  defi16: { solution: defi16Solution },
   defi17: { solution: defi17Solution, shortcuts: defi17Shortcuts },
   defi18: { solution: defi18Solution, shortcuts: defi18Shortcuts },
   defi19: { solution: defi19Solution, shortcuts: defi19Shortcuts },

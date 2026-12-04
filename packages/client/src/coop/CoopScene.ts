@@ -846,10 +846,10 @@ export class CoopScene extends Phaser.Scene {
     this.bubbles.update(now);
   }
 
-  /** What the camera frames: the group, or the whole level while the deadline waits (the route). */
+  /** What the camera frames: the group, or the route (the whole level if it fits) while the deadline waits. */
   private cameraView(levelTick: number, bodies: readonly CameraBox[]): { boxes: readonly CameraBox[]; minZoom: number | undefined } {
     const cue = deadlineCue(levelTick * COOP_DT, this.cueDelay());
-    return cue.overview ? { boxes: [overviewBox(this.level.width, this.level.height)], minZoom: 0.2 } : { boxes: bodies, minZoom: undefined };
+    return cue.overview ? { boxes: [overviewBox(this.level.width, this.level.height, bodies)], minZoom: 0.2 } : { boxes: bodies, minZoom: undefined };
   }
 
   /** When the deadline (the wall, or else the acid) starts moving, seconds, while no checkpoint is reached. */

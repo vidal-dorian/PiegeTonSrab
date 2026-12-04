@@ -1,65 +1,107 @@
 /**
- * Bot solution of Défi 11 « Terminaux fous » (defi11.ts), and the shortcuts it closes.
+ * Bot solution of Défi 11 « Terminaux fous » (defi11.ts): its course's sections, in order.
  */
-import { cond, enter, seq, use, wait, walk, type CoopSolution, type Phase } from "../bots";
-import { after, climberOf, line, run } from "./defiKit";
-
-/** On the belt: Ruben at x, everyone behind him, all holding their spots against the belt. */
-function onBelt(name: string, n: number, x: number, o: { press?: "R" | "climber"; until: Phase["until"] }): Phase {
-  const spot = (i: number) => (i === n - 1 ? x : x - (n - 1 - i) * 1.0);
-  const presser = o.press === "R" ? "R" : o.press === "climber" ? climberOf(n) : null;
-  return {
-    name,
-    do: {
-      "*": (i) => walk(spot(i), { tol: 0.15, jump: "never" }),
-      ...(presser ? { [presser]: seq(use(), walk(presser === "R" ? x : x - 1, { tol: 0.15, jump: "never" })) } : {}),
-    },
-    until: o.until,
-    timeout: 15,
-  };
-}
-
-function duo(n: number): Phase[] {
-  return [
-    line("le duo: Ruben at « Ferme », his neighbour at « Ouvre »", 14.5, 1, { gap: 1.0, jump: "never", tol: 0.2 }),
-    { name: "le duo: « 3, 2, 1, on tape ! »", do: { R: use(), [climberOf(n)]: use() }, until: cond.all(cond.gateOpen("g"), cond.gateOpen("h")), timeout: 2 },
-  ];
-}
+import type { CoopSolution } from "../bots";
+import { dash, door, duo, friendTerminal, lineUp, onFlag, rubenTerminal } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  ...duo(n),
-  {
-    name: "le tapis: everyone jumps the slot onto the belt",
-    do: { "*": (i) => seq(wait((n - 1 - i) * 0.2), run(29.5 - (n - 1 - i) * 1.0, { tol: 0.3 })) },
-    until: after(0.3, cond.all(cond.near("R", 29.5, 0.4), cond.near(climberOf(n), 28.5, 0.4))),
-    timeout: 15,
-  },
-  onBelt("le tapis: the neighbour asks « Ouvre la grille »", n, 29.5, { press: "climber", until: cond.gateOpen("k") }),
-  {
-    name: "le tapis: on to the last gate",
-    do: { "*": (i) => walk(39.5 - (n - 1 - i) * 1.0, { tol: 0.2, jump: "never" }) },
-    until: after(0.2, cond.near("R", 39.5, 0.3)),
-    timeout: 15,
-  },
-  onBelt("le tapis: Ruben asks « Ferme la grille »", n, 39.5, { press: "R", until: cond.gateOpen("m") }),
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  ...rubenTerminal("1. the terminal", n, 16, "b"),
+  dash("2. to the terminals", n, 28.8, 24.2),
+  lineUp("3. Ruben in front", 28.8, { tol: 0.3 }),
+  ...duo("4. the duo", n, 30, ["e", "f"]),
+  dash("5. to the terminal", n, 61.8, 57.2),
+  lineUp("6. Ruben in front", 61.8, { tol: 0.3 }),
+  ...rubenTerminal("7. the terminal", n, 63, "i"),
+  dash("8. to the terminal", n, 83.8, 79.2),
+  lineUp("9. Ruben in front", 83.8, { tol: 0.3 }),
+  ...friendTerminal("10. the terminal", n, 85, "k"),
+  dash("11. to the terminals", n, 114.8, 110.2),
+  lineUp("12. Ruben in front", 114.8, { tol: 0.3 }),
+  ...duo("13. the duo", n, 116, ["o", "p"]),
+  dash("14. to the flag", n, 134.4, 129.8),
+  lineUp("15. Ruben in front", 134.4, { tol: 0.3 }),
+  onFlag("16. the flag: everyone on it", 134.4, 1),
+  dash("17. to the terminal", n, 159.8, 155.2),
+  lineUp("18. Ruben in front", 159.8, { tol: 0.3 }),
+  ...rubenTerminal("19. the terminal", n, 161, "t"),
+  dash("20. to the terminals", n, 173.8, 169.2),
+  lineUp("21. Ruben in front", 173.8, { tol: 0.3 }),
+  ...duo("22. the duo", n, 175, ["w", "x"]),
+  dash("23. to the terminal", n, 214.8, 210.2),
+  lineUp("24. Ruben in front", 214.8, { tol: 0.3 }),
+  ...friendTerminal("25. the terminal", n, 216, "A"),
+  dash("26. to the flag", n, 232.4, 227.8),
+  lineUp("27. Ruben in front", 232.4, { tol: 0.3 }),
+  onFlag("28. the flag: everyone on it", 232.4, 2),
+  ...duo("29. the duo", n, 242, ["F", "G"]),
+  dash("30. to the terminal", n, 281.8, 277.2),
+  lineUp("31. Ruben in front", 281.8, { tol: 0.3 }),
+  ...rubenTerminal("32. the terminal", n, 283, "J"),
+  dash("33. to the terminals", n, 312.8, 308.2),
+  lineUp("34. Ruben in front", 312.8, { tol: 0.3 }),
+  ...duo("35. the duo", n, 314, ["O", "P"]),
+  dash("36. to the flag", n, 332.4, 327.8),
+  lineUp("37. Ruben in front", 332.4, { tol: 0.3 }),
+  onFlag("38. the flag: everyone on it", 332.4, 3),
+  ...friendTerminal("39. the terminal", n, 342, "U"),
+  dash("40. to the terminals", n, 371.8, 367.2),
+  lineUp("41. Ruben in front", 371.8, { tol: 0.3 }),
+  ...duo("42. the duo", n, 373, ["Y", "Z"]),
+  dash("43. to the terminal", n, 387.8, 383.2),
+  lineUp("44. Ruben in front", 387.8, { tol: 0.3 }),
+  ...rubenTerminal("45. the terminal", n, 389, "1"),
+  dash("46. to the flag", n, 430.4, 425.8),
+  lineUp("47. Ruben in front", 430.4, { tol: 0.3 }),
+  onFlag("48. the flag: everyone on it", 430.4, 4),
+  ...duo("49. the duo", n, 440, ["6", "7"]),
+  dash("50. to the terminal", n, 471.8, 467.2),
+  lineUp("51. Ruben in front", 471.8, { tol: 0.3 }),
+  ...rubenTerminal("52. the terminal", n, 473, "α"),
+  dash("53. to the terminal", n, 493.8, 489.2),
+  lineUp("54. Ruben in front", 493.8, { tol: 0.3 }),
+  ...friendTerminal("55. the terminal", n, 495, "γ"),
+  dash("56. to the terminals", n, 524.8, 520.2),
+  lineUp("57. Ruben in front", 524.8, { tol: 0.3 }),
+  ...duo("58. the duo", n, 526, ["η", "θ"]),
+  dash("59. to the flag", n, 544.4, 539.8),
+  lineUp("60. Ruben in front", 544.4, { tol: 0.3 }),
+  onFlag("61. the flag: everyone on it", 544.4, 5),
+  dash("62. to the terminal", n, 569.8, 565.2),
+  lineUp("63. Ruben in front", 569.8, { tol: 0.3 }),
+  ...rubenTerminal("64. the terminal", n, 571, "μ"),
+  dash("65. to the terminals", n, 583.8, 579.2),
+  lineUp("66. Ruben in front", 583.8, { tol: 0.3 }),
+  ...duo("67. the duo", n, 585, ["ο", "π"]),
+  dash("68. to the terminal", n, 624.8, 620.2),
+  lineUp("69. Ruben in front", 624.8, { tol: 0.3 }),
+  ...friendTerminal("70. the terminal", n, 626, "τ"),
+  dash("71. to the flag", n, 642.4, 637.8),
+  lineUp("72. Ruben in front", 642.4, { tol: 0.3 }),
+  onFlag("73. the flag: everyone on it", 642.4, 6),
+  ...duo("74. the duo", n, 652, ["ψ", "ω"]),
+  dash("75. to the terminal", n, 691.8, 687.2),
+  lineUp("76. Ruben in front", 691.8, { tol: 0.3 }),
+  ...rubenTerminal("77. the terminal", n, 693, "Θ"),
+  dash("78. to the terminals", n, 722.8, 718.2),
+  lineUp("79. Ruben in front", 722.8, { tol: 0.3 }),
+  ...duo("80. the duo", n, 724, ["Σ", "Φ"]),
+  dash("81. to the flag", n, 742.4, 737.8),
+  lineUp("82. Ruben in front", 742.4, { tol: 0.3 }),
+  onFlag("83. the flag: everyone on it", 742.4, 7),
+  ...friendTerminal("84. the terminal", n, 752, "а"),
+  dash("85. to the terminals", n, 781.8, 777.2),
+  lineUp("86. Ruben in front", 781.8, { tol: 0.3 }),
+  ...duo("87. the duo", n, 783, ["д", "е"]),
+  dash("88. to the terminal", n, 797.8, 793.2),
+  lineUp("89. Ruben in front", 797.8, { tol: 0.3 }),
+  ...rubenTerminal("90. the terminal", n, 799, "з"),
+  dash("91. to the door", n, 838.5, 833.9),
+  lineUp("92. Ruben in front", 838.5, { tol: 0.3 }),
+  door(),
 ];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** One terminal of the duo at a time: nothing happens. */
-  "the duo one at a time": (n) => [
-    line("le duo", 14.5, 1, { gap: 1.0, jump: "never", tol: 0.2 }),
-    { name: "ATTEMPT: Ruben types, then his neighbour 2 s later", do: { R: use(), [climberOf(n)]: seq(wait(2), use()) }, until: cond.all(cond.gateOpen("g"), cond.gateOpen("h")), timeout: 4 },
-  ],
-  /** Ruben asks « Ouvre la grille » on the belt: it stays shut. */
-  "Ruben at « Ouvre la grille »": (n) => [
-    ...duo(n),
-    {
-      name: "le tapis: Ruben in front of « Ouvre la grille »",
-      do: { "*": (i) => seq(wait((n - 1 - i) * 0.2), run(28.5 - (n - 1 - i) * 1.0, { tol: 0.3 })) },
-      until: after(0.3, cond.near("R", 28.5, 0.4)),
-      timeout: 15,
-    },
-    { name: "ATTEMPT: Ruben asks", do: { R: seq(use(), wait(1)) }, until: cond.gateOpen("k"), timeout: 3 },
+  "a friend at Ruben's terminal": (n) => [
+      ...friendTerminal("ATTEMPT: a friend asks Claude", n, 16, "b"),
   ],
 };

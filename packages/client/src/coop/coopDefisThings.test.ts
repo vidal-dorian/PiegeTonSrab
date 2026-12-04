@@ -4,6 +4,7 @@
  * challenges' list and the session's next level within a set.
  */
 import { describe, expect, it } from "vitest";
+import { OVERVIEW_MAX_H, OVERVIEW_MAX_W, overviewBox } from "./deadlineCue";
 import {
   BIT_JUMP,
   BIT_JUMP_PRESS,
@@ -346,3 +347,19 @@ describe("checkpoint flag", () => {
 });
 
 void BIT_LEFT;
+
+describe("the overview on a long challenge", () => {
+  it("frames the route ahead of the team, not the whole level", () => {
+    const team = [{ x: 400, y: 120, w: 4, h: 2 }];
+    const box = overviewBox(1200, 280, team);
+    expect(box.w).toBe(OVERVIEW_MAX_W);
+    expect(box.h).toBe(OVERVIEW_MAX_H);
+    expect(box.x).toBe(390);
+    expect(box.y).toBeLessThan(120);
+    expect(box.y + box.h).toBeGreaterThan(122);
+    // A level that fits is shown whole, as before.
+    expect(overviewBox(88, 30, team)).toEqual({ x: 0, y: 0, w: 88, h: 30 });
+    // At its edges, the box stays inside the level.
+    expect(overviewBox(1200, 280, [{ x: 1195, y: 2, w: 2, h: 2 }])).toEqual({ x: 1200 - OVERVIEW_MAX_W, y: 0, w: OVERVIEW_MAX_W, h: OVERVIEW_MAX_H });
+  });
+});

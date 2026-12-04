@@ -512,7 +512,6 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
   }
   const { terrain } = level;
   const at = (x: number, y: number) => y * terrain.width + x;
-  if (terrain.width > 100) problems.push(`width ${terrain.width} is over 100 cells (terrain texture limit)`);
   for (let x = 0; x < terrain.width; x++) {
     if (!isSolidCell(terrain, x, 0)) {
       problems.push(`top row is not solid at x=${x}`);

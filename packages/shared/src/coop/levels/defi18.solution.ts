@@ -1,38 +1,100 @@
 /**
- * Bot solution of Défi 18 « Le Tunnel à pics » (defi18.ts), and the shortcuts it closes.
+ * Bot solution of Défi 18 « Le Tunnel à pics » (defi18.ts): its course's sections, in order.
  */
-import { cond, enter, jumpTo, seq, wait, walk, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, line } from "./defiKit";
-
-/** Everyone walks (never jumps) to a line ending at x (Ruben in front), until all are past `past`. */
-function file(name: string, n: number, x: number, past: number, stagger = 0): Phase {
-  return {
-    name,
-    do: { "*": (i) => seq(wait((n - 1 - i) * stagger), walk(x - (n - 1 - i) * 0.95, { tol: 0.3, jump: "never" })) },
-    until: after(0.2, (w) => w.bodies.every((b) => b.grounded && b.cx > past)),
-    timeout: 15,
-  };
-}
-
-const flagged = (w: CoopWorld) => w.props.checkpoint >= 0;
+import type { CoopSolution } from "../bots";
+import { dash, door, file, jumpAll, lineUp, onFlag } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  file("tunnel 1: against the belt, heads down", n, 33.0, 27.4),
-  { ...line("la plaque: Ruben and his neighbour on it", 38.5, 1, { gap: 1.0, jump: "never", tol: 0.2 }), until: after(0.2, cond.plateActive("p")) },
-  file("tunnel 2: « 3, 2, 1 », through the gate and over the crumbling floor at once", n, 60.5, 51.6),
-  { ...line("le drapeau: everyone on it", 61.4, 1, { gap: 0.9, jump: "never" }), until: flagged },
-  file("tunnel 3: in the dark, against the belt, over the last crumbling floor", n, 91.5, 82.6),
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  lineUp("1. in order before the tunnel, Ruben first", 13, { tol: 0.3 }),
+  file("2. the tunnel, heads down", n, 33.4, 28.6),
+  lineUp("3. in order before the tunnel, Ruben first", 37, { tol: 0.3 }),
+  file("4. the tunnel, heads down", n, 57.4, 52.6),
+  dash("5. before the tunnel", n, 69, 64.4),
+  lineUp("6. Ruben in front", 69, { tol: 0.3 }),
+  lineUp("7. in order before the tunnel, Ruben first", 69, { tol: 0.3 }),
+  file("8. the tunnel: over the crumbling floor bunched up", n, 91.4, 86.6),
+  dash("9. before the tunnel", n, 112, 107.4),
+  lineUp("10. Ruben in front", 112, { tol: 0.3 }),
+  lineUp("11. in order before the tunnel, Ruben first", 112, { tol: 0.3 }),
+  file("12. the tunnel, heads down", n, 132.4, 127.6),
+  dash("13. to the flag", n, 149.4, 144.8),
+  lineUp("14. Ruben in front", 149.4, { tol: 0.3 }),
+  onFlag("15. the flag: everyone on it", 149.4, 1),
+  lineUp("16. in order before the tunnel, Ruben first", 156, { tol: 0.3 }),
+  file("17. the tunnel: over the crumbling floor bunched up", n, 178.4, 173.6),
+  lineUp("18. in order before the tunnel, Ruben first", 182, { tol: 0.3 }),
+  file("19. the tunnel, heads down", n, 202.4, 197.6),
+  dash("20. before the tunnel", n, 231, 226.4),
+  lineUp("21. Ruben in front", 231, { tol: 0.3 }),
+  lineUp("22. in order before the tunnel, Ruben first", 231, { tol: 0.3 }),
+  file("23. the tunnel, heads down", n, 251.4, 246.6),
+  lineUp("24. in order before the tunnel, Ruben first", 255, { tol: 0.3 }),
+  file("25. the tunnel: over the crumbling floor bunched up", n, 277.4, 272.6),
+  onFlag("26. the flag: everyone on it", 286.4, 2),
+  lineUp("27. in order before the tunnel, Ruben first", 293, { tol: 0.3 }),
+  file("28. the tunnel, heads down", n, 313.4, 308.6),
+  dash("29. before the tunnel", n, 325, 320.4),
+  lineUp("30. Ruben in front", 325, { tol: 0.3 }),
+  lineUp("31. in order before the tunnel, Ruben first", 325, { tol: 0.3 }),
+  file("32. the tunnel: over the crumbling floor bunched up", n, 347.4, 342.6),
+  dash("33. before the tunnel", n, 368, 363.4),
+  lineUp("34. Ruben in front", 368, { tol: 0.3 }),
+  lineUp("35. in order before the tunnel, Ruben first", 368, { tol: 0.3 }),
+  file("36. the tunnel, heads down", n, 388.4, 383.6),
+  onFlag("37. the flag: everyone on it", 397.4, 3),
+  lineUp("38. in order before the tunnel, Ruben first", 404, { tol: 0.3 }),
+  file("39. the tunnel, heads down", n, 424.4, 419.6),
+  dash("40. before the tunnel", n, 436, 431.4),
+  lineUp("41. Ruben in front", 436, { tol: 0.3 }),
+  lineUp("42. in order before the tunnel, Ruben first", 436, { tol: 0.3 }),
+  file("43. the tunnel: over the crumbling floor bunched up", n, 458.4, 453.6),
+  dash("44. before the tunnel", n, 479, 474.4),
+  lineUp("45. Ruben in front", 479, { tol: 0.3 }),
+  lineUp("46. in order before the tunnel, Ruben first", 479, { tol: 0.3 }),
+  file("47. the tunnel, heads down", n, 499.4, 494.6),
+  dash("48. to the flag", n, 516.4, 511.8),
+  lineUp("49. Ruben in front", 516.4, { tol: 0.3 }),
+  onFlag("50. the flag: everyone on it", 516.4, 4),
+  lineUp("51. in order before the tunnel, Ruben first", 523, { tol: 0.3 }),
+  file("52. the tunnel: over the crumbling floor bunched up", n, 545.4, 540.6),
+  lineUp("53. in order before the tunnel, Ruben first", 549, { tol: 0.3 }),
+  file("54. the tunnel, heads down", n, 569.4, 564.6),
+  dash("55. before the tunnel", n, 598, 593.4),
+  lineUp("56. Ruben in front", 598, { tol: 0.3 }),
+  lineUp("57. in order before the tunnel, Ruben first", 598, { tol: 0.3 }),
+  file("58. the tunnel, heads down", n, 618.4, 613.6),
+  lineUp("59. in order before the tunnel, Ruben first", 622, { tol: 0.3 }),
+  file("60. the tunnel: over the crumbling floor bunched up", n, 644.4, 639.6),
+  onFlag("61. the flag: everyone on it", 653.4, 5),
+  lineUp("62. in order before the tunnel, Ruben first", 660, { tol: 0.3 }),
+  file("63. the tunnel, heads down", n, 680.4, 675.6),
+  dash("64. before the tunnel", n, 692, 687.4),
+  lineUp("65. Ruben in front", 692, { tol: 0.3 }),
+  lineUp("66. in order before the tunnel, Ruben first", 692, { tol: 0.3 }),
+  file("67. the tunnel: over the crumbling floor bunched up", n, 714.4, 709.6),
+  dash("68. before the tunnel", n, 735, 730.4),
+  lineUp("69. Ruben in front", 735, { tol: 0.3 }),
+  lineUp("70. in order before the tunnel, Ruben first", 735, { tol: 0.3 }),
+  file("71. the tunnel, heads down", n, 755.4, 750.6),
+  onFlag("72. the flag: everyone on it", 764.4, 6),
+  lineUp("73. in order before the tunnel, Ruben first", 771, { tol: 0.3 }),
+  file("74. the tunnel, heads down", n, 791.4, 786.6),
+  dash("75. before the tunnel", n, 803, 798.4),
+  lineUp("76. Ruben in front", 803, { tol: 0.3 }),
+  lineUp("77. in order before the tunnel, Ruben first", 803, { tol: 0.3 }),
+  file("78. the tunnel: over the crumbling floor bunched up", n, 825.4, 820.6),
+  dash("79. before the tunnel", n, 846, 841.4),
+  lineUp("80. Ruben in front", 846, { tol: 0.3 }),
+  lineUp("81. in order before the tunnel, Ruben first", 846, { tol: 0.3 }),
+  file("82. the tunnel, heads down", n, 866.4, 861.6),
+  dash("83. to the door", n, 881.5, 876.9),
+  lineUp("84. Ruben in front", 881.5, { tol: 0.3 }),
+  door(),
 ];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** A jump in tunnel 1: the spikes. */
-  "a jump in the tunnel": () => [{ name: "ATTEMPT: everyone jumps in tunnel 1", do: { "*": (i) => seq(walk(18 + i * 0.95, { jump: "never", tol: 0.2 }), jumpTo(22 + i)) }, until: (w) => w.bodies.every((b) => b.cx > 21.5), timeout: 8 }],
-  /** The team stops on the crumbling floor to wait for each other: it falls. */
-  "a stop on the crumbling floor": (n) => [
-    file("tunnel 1", n, 33.0, 27.4),
-    { ...line("la plaque", 38.5, 1, { gap: 1.0, jump: "never", tol: 0.2 }), until: after(0.2, cond.plateActive("p")) },
-    { ...line("ATTEMPT: everyone stops on the crumbling floor", 50.0, 1, { gap: 0.95, jump: "never", tol: 0.2 }), until: after(3, (w) => w.bodies.every((b) => b.grounded)), timeout: 8 },
+  "a jump in the tunnel": (n) => [
+      lineUp("1. in order before the tunnel, Ruben first", 13, { tol: 0.3 }),
+      jumpAll("ATTEMPT: everyone jumps in the tunnel", 19),
   ],
 };

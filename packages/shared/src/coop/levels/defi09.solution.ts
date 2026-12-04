@@ -1,60 +1,109 @@
 /**
- * Bot solution of Défi 9 « La Balance » (defi09.ts), and the shortcuts it closes.
+ * Bot solution of Défi 9 « La Balance » (defi09.ts): its course's sections, in order.
  */
-import { cond, enter, jumpTo, seq, use, wait, walk, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, climberOf, decide, line } from "./defiKit";
-
-const active = (g: "A" | "B") => (w: CoopWorld) => w.props.active === g;
-const down = (w: CoopWorld) => w.bodies.every((b) => b.grounded && b.y + b.height >= 14.9);
-
-/** Ruben in front at x, his neighbour under the block at hitX, the others behind. */
-function underBlock(name: string, n: number, x: number, hitX: number): Phase {
-  const climber = climberOf(n);
-  return {
-    name,
-    do: {
-      R: walk(x, { tol: 0.2, jump: "never" }),
-      [climber]: walk(hitX, { tol: 0.15, jump: "never" }),
-      "*": (i) => walk(hitX - (n - 2 - i) * 1.0, { tol: 0.25, jump: "never" }),
-    },
-    until: after(0.3, cond.all(cond.near("R", x, 0.3), cond.near(climber, hitX, 0.25))),
-    timeout: 15,
-  };
-}
-
-function hit(name: string, n: number, to: "A" | "B"): Phase {
-  return { name, do: { [climberOf(n)]: decide((w, i) => jumpTo(w.bodies[i]!.cx)) }, until: active(to), timeout: 4 };
-}
-
-const lift: Phase = { ...line("la balance: everyone on the pan, Ruben too", 11.6, 1, { gap: 0.95 }), until: after(0.3, down) };
-
-function corridors(n: number): Phase[] {
-  return [
-    lift,
-    underBlock("couloir A: line up, the hitter under the first block", n, 18.3, 17.5),
-    hit("couloir A: « 3, 2, 1, frappe ! » A goes in", n, "B"),
-    underBlock("couloir A: cross it, everyone on the landing", n, 31.3, 30.5),
-    hit("couloir B: « frappe ! »", n, "A"),
-  ];
-}
+import type { CoopSolution } from "../bots";
+import { balance, block, column, dash, door, friendTerminal, lineUp, onFlag, panDown, rubenTerminal, withoutRuben } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  ...corridors(n),
-  { ...line("le terminal: Ruben in front of it", 43.5, 1, { gap: 1.0, jump: "never" }) },
-  { name: "le terminal: Ruben asks « Ferme la grille »: it opens", do: { R: use() }, until: cond.gateOpen("g"), timeout: 2 },
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  balance("1. the balance: everyone on the pan, Ruben too", 15, 14),
+  dash("2. to the terminal", n, 43.8, 39.2),
+  lineUp("3. Ruben in front", 43.8, { tol: 0.3 }),
+  ...rubenTerminal("4. the terminal", n, 45, "e"),
+  dash("5. to the balance", n, 57, 52.4),
+  lineUp("6. Ruben in front", 57, { tol: 0.3 }),
+  balance("7. the balance: everyone on the pan, Ruben too", 58, 19),
+  dash("8. to the block", n, 88.5, 83.9),
+  lineUp("9. Ruben in front", 88.5, { tol: 0.3 }),
+  ...block("10. the block", n, 90.5, "B"),
+  dash("11. to the terminal", n, 105.8, 101.2),
+  lineUp("12. Ruben in front", 105.8, { tol: 0.3 }),
+  ...rubenTerminal("13. the terminal", n, 107, "m"),
+  dash("14. to the balance", n, 119, 114.4),
+  lineUp("15. Ruben in front", 119, { tol: 0.3 }),
+  balance("16. the balance: everyone on the pan, Ruben too", 120, 24),
+  dash("17. to the flag", n, 160.4, 155.8),
+  lineUp("18. Ruben in front", 160.4, { tol: 0.3 }),
+  onFlag("19. the flag: everyone on it", 160.4, 1),
+  ...block("20. the block", n, 172.5, "A"),
+  dash("21. to the balance", n, 187, 182.4),
+  lineUp("22. Ruben in front", 187, { tol: 0.3 }),
+  balance("23. the balance: everyone on the pan, Ruben too", 188, 29),
+  dash("24. to the terminal", n, 216.8, 212.2),
+  lineUp("25. Ruben in front", 216.8, { tol: 0.3 }),
+  ...rubenTerminal("26. the terminal", n, 218, "y"),
+  dash("27. to the block", n, 232.5, 227.9),
+  lineUp("28. Ruben in front", 232.5, { tol: 0.3 }),
+  ...block("29. the block", n, 234.5, "B"),
+  dash("30. to the balance", n, 249, 244.4),
+  lineUp("31. Ruben in front", 249, { tol: 0.3 }),
+  balance("32. the balance: everyone on the pan, Ruben too", 250, 34),
+  dash("33. to the flag", n, 290.4, 285.8),
+  lineUp("34. Ruben in front", 290.4, { tol: 0.3 }),
+  onFlag("35. the flag: everyone on it", 290.4, 2),
+  column("36. the column of grilles, one column each", n, [300.9, 302.15, 303.4, 304.65, 305.9], 24, 314.5),
+  ...rubenTerminal("37. the terminal", n, 324, "O"),
+  dash("38. to the balance", n, 336, 331.4),
+  lineUp("39. Ruben in front", 336, { tol: 0.3 }),
+  balance("40. the balance: everyone on the pan, Ruben too", 337, 29),
+  dash("41. to the block", n, 367.5, 362.9),
+  lineUp("42. Ruben in front", 367.5, { tol: 0.3 }),
+  ...block("43. the block", n, 369.5, "A"),
+  dash("44. to the column", n, 385, 380.4),
+  lineUp("45. Ruben in front", 385, { tol: 0.3 }),
+  column("46. the column of grilles, one column each", n, [386.9, 388.15, 389.4, 390.65, 391.9], 19, 400.5),
+  onFlag("47. the flag: everyone on it", 412.4, 3),
+  balance("48. the balance: everyone on the pan, Ruben too", 421, 24),
+  dash("49. to the block", n, 451.5, 446.9),
+  lineUp("50. Ruben in front", 451.5, { tol: 0.3 }),
+  ...block("51. the block", n, 453.5, "B"),
+  dash("52. to the terminal", n, 468.8, 464.2),
+  lineUp("53. Ruben in front", 468.8, { tol: 0.3 }),
+  ...rubenTerminal("54. the terminal", n, 470, "α"),
+  dash("55. to the column", n, 483, 478.4),
+  lineUp("56. Ruben in front", 483, { tol: 0.3 }),
+  column("57. the column of grilles, one column each", n, [484.9, 486.15, 487.4, 488.65, 489.9], 14, 498.5),
+  dash("58. to the flag", n, 518.4, 513.8),
+  lineUp("59. Ruben in front", 518.4, { tol: 0.3 }),
+  onFlag("60. the flag: everyone on it", 518.4, 4),
+  balance("61. the balance: everyone on the pan, Ruben too", 527, 19),
+  dash("62. to the block", n, 557.5, 552.9),
+  lineUp("63. Ruben in front", 557.5, { tol: 0.3 }),
+  ...block("64. the block", n, 559.5, "A"),
+  dash("65. to the terminal", n, 574.8, 570.2),
+  lineUp("66. Ruben in front", 574.8, { tol: 0.3 }),
+  ...rubenTerminal("67. the terminal", n, 576, "ο"),
+  dash("68. to the balance", n, 588, 583.4),
+  lineUp("69. Ruben in front", 588, { tol: 0.3 }),
+  balance("70. the balance: everyone on the pan, Ruben too", 589, 24),
+  dash("71. to the flag", n, 629.4, 624.8),
+  lineUp("72. Ruben in front", 629.4, { tol: 0.3 }),
+  onFlag("73. the flag: everyone on it", 629.4, 5),
+  ...block("74. the block", n, 641.5, "B"),
+  dash("75. to the balance", n, 656, 651.4),
+  lineUp("76. Ruben in front", 656, { tol: 0.3 }),
+  balance("77. the balance: everyone on the pan, Ruben too", 657, 29),
+  dash("78. to the terminal", n, 685.8, 681.2),
+  lineUp("79. Ruben in front", 685.8, { tol: 0.3 }),
+  ...rubenTerminal("80. the terminal", n, 687, "Θ"),
+  dash("81. to the block", n, 701.5, 696.9),
+  lineUp("82. Ruben in front", 701.5, { tol: 0.3 }),
+  ...block("83. the block", n, 703.5, "A"),
+  dash("84. to the balance", n, 718, 713.4),
+  lineUp("85. Ruben in front", 718, { tol: 0.3 }),
+  balance("86. the balance: everyone on the pan, Ruben too", 719, 34),
+  dash("87. to the door", n, 757.5, 752.9),
+  lineUp("88. Ruben in front", 757.5, { tol: 0.3 }),
+  door(),
 ];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** Ruben stays on the start floor: the pan does not go down. */
   "the pan without Ruben": (n) => [
-    { ...line("ATTEMPT: the friends on the pan", 11.6, 1, { gap: 0.95 }), do: { R: walk(3.0, { jump: "never" }), "*": (i) => walk(11.6 - (n - 2 - i) * 0.95, { jump: "never" }) }, until: after(1.5, down), timeout: 6 },
+      withoutRuben("ATTEMPT: the friends on the pan, not Ruben", 15.6, panDown(14)),
   ],
-  /** A friend at the terminal: the gate stays shut. */
-  "a friend asks the terminal": (n) => [
-    ...corridors(n),
-    { ...line("the friend in front at the terminal", 43.5, 1, { gap: 1.0, jump: "never" }), do: { [climberOf(n)]: walk(43.5, { jump: "never", tol: 0.2 }), R: walk(47.5, { jump: "never", tol: 0.3 }), "*": (i) => walk(42.5 - (n - 3 - i), { jump: "never", tol: 0.3 }) }, until: after(0.3, cond.near(climberOf(n), 43.5, 0.3)) },
-    { name: "ATTEMPT: the friend asks « Ferme la grille »", do: { [climberOf(n)]: seq(use(), wait(1)) }, until: cond.gateOpen("g"), timeout: 3 },
+  "a friend at Ruben's terminal": (n) => [
+      balance("1. the balance: everyone on the pan, Ruben too", 15, 14),
+      dash("2. to the terminal", n, 43.8, 39.2),
+      lineUp("3. Ruben in front", 43.8, { tol: 0.3 }),
+      ...friendTerminal("ATTEMPT: a friend asks Claude", n, 45, "e"),
   ],
 };

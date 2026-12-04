@@ -1,54 +1,85 @@
 /**
- * Bot solution of Défi 15 « Sol fragile » (defi15.ts), and the shortcut it closes.
+ * Bot solution of Défi 15 « Sol fragile » (defi15.ts): its course's sections, in order.
  */
-import { cond, enter, jumpTo, seq, wait, walk, type CoopSolution, type Phase } from "../bots";
-import { after, climbWall, run } from "./defiKit";
-
-/** Ruben jumps a fragile floor (from his spot to `to`), the friends walk right behind him. */
-function jumpIt(name: string, n: number, to: number): Phase {
-  return {
-    name,
-    do: { R: seq(jumpTo(to, { rise: 0.05 }), walk(to, { tol: 0.3, jump: "never" })), "*": (i) => walk(to - (n - 1 - i) * 1.0, { tol: 0.3, jump: "never" }) },
-    until: after(0.2, (w) => w.bodies.every((b, i) => b.grounded && Math.abs(b.cx - (i === n - 1 ? to : to - (n - 1 - i))) < 0.5)),
-    timeout: 8,
-  };
-}
-
-/** Everyone to a line with Ruben at x (in front), no jumping. */
-function lineUp(name: string, n: number, x: number): Phase {
-  return {
-    name,
-    do: { "*": (i) => walk(x - (n - 1 - i) * 1.0, { tol: 0.2, jump: "never" }) },
-    until: after(0.2, (w) => w.bodies.every((b, i) => b.grounded && Math.abs(b.cx - (x - (n - 1 - i))) < 0.3)),
-    timeout: 10,
-  };
-}
+import type { CoopSolution } from "../bots";
+import { dash, door, fragile, lineUp, onFlag, rubenWalksOver, wall } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  lineUp("le premier plancher: Ruben at its edge", n, 9.4),
-  jumpIt("le premier plancher: « 3, 2, 1, saute ! »", n, 14.5),
-  lineUp("le second plancher: Ruben at its edge", n, 18.4),
-  jumpIt("le second plancher: « saute ! »", n, 24),
-  {
-    name: "le tapis: everyone along it, Ruben jumps off its end over the third floor",
-    do: { R: seq(walk(35.6, { tol: 0.4, jump: "never" }), jumpTo(42, { rise: 0.05 }), walk(42, { tol: 0.3, jump: "never" })), "*": (i) => seq(wait(0.3), walk(42 - (n - 1 - i) * 1.0, { tol: 0.3, jump: "never" })) },
-    until: after(0.2, (w) => w.bodies.every((b) => b.grounded && b.cx > 37.5)),
-    timeout: 12,
-  },
-  {
-    name: "la balançoire: across at a run, one after the other",
-    do: { "*": (i) => seq(wait((n - 1 - i) * 0.15), run(64.4 - (n - 1 - i) * 1.0, { tol: 0.25 })) },
-    until: after(0.3, (w) => w.bodies.every((b) => b.grounded && b.cx > 57.3)),
-    timeout: 15,
-  },
-  ...climbWall("le dernier mur: Ruben fait la base", n, 65.45, 68, 10, 77.6),
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  ...fragile("1. the fragile floor", n, 16),
+  ...fragile("2. the fragile floor", n, 30),
+  dash("3. before the seesaw", n, 59, 54.4),
+  lineUp("4. Ruben in front", 59, { tol: 0.3 }),
+  dash("5. to the fragile floor", n, 76.4, 71.8),
+  lineUp("6. Ruben in front", 76.4, { tol: 0.3 }),
+  ...fragile("7. the fragile floor", n, 78),
+  ...wall("8. the wall: « 3, 2, 1, saute ! »", n, 91.45, 94, 27, 98.5),
+  dash("9. to the flag", n, 127.4, 122.8),
+  lineUp("10. Ruben in front", 127.4, { tol: 0.3 }),
+  onFlag("11. the flag: everyone on it", 127.4, 1),
+  dash("12. to the fragile floor", n, 152.4, 147.8),
+  lineUp("13. Ruben in front", 152.4, { tol: 0.3 }),
+  ...fragile("14. the fragile floor", n, 154),
+  dash("15. to the fragile floor", n, 183.4, 178.8),
+  lineUp("16. Ruben in front", 183.4, { tol: 0.3 }),
+  ...fragile("17. the fragile floor", n, 185),
+  ...wall("18. the wall: « 3, 2, 1, saute ! »", n, 198.45, 201, 24, 205.5),
+  dash("19. to the flag", n, 234.4, 229.8),
+  lineUp("20. Ruben in front", 234.4, { tol: 0.3 }),
+  onFlag("21. the flag: everyone on it", 234.4, 2),
+  dash("22. to the fragile floor", n, 259.4, 254.8),
+  lineUp("23. Ruben in front", 259.4, { tol: 0.3 }),
+  ...fragile("24. the fragile floor", n, 261),
+  dash("25. to the wall", n, 289, 284.4),
+  lineUp("26. Ruben in front", 289, { tol: 0.3 }),
+  ...wall("27. the wall: « 3, 2, 1, saute ! »", n, 291.45, 294, 21, 298.5),
+  ...fragile("28. the fragile floor", n, 308),
+  dash("29. to the flag", n, 341.4, 336.8),
+  lineUp("30. Ruben in front", 341.4, { tol: 0.3 }),
+  onFlag("31. the flag: everyone on it", 341.4, 3),
+  ...fragile("32. the fragile floor", n, 351),
+  dash("33. before the seesaw", n, 380, 375.4),
+  lineUp("34. Ruben in front", 380, { tol: 0.3 }),
+  dash("35. to the fragile floor", n, 397.4, 392.8),
+  lineUp("36. Ruben in front", 397.4, { tol: 0.3 }),
+  ...fragile("37. the fragile floor", n, 399),
+  ...wall("38. the wall: « 3, 2, 1, saute ! »", n, 412.45, 415, 18, 419.5),
+  dash("39. to the flag", n, 448.4, 443.8),
+  lineUp("40. Ruben in front", 448.4, { tol: 0.3 }),
+  onFlag("41. the flag: everyone on it", 448.4, 4),
+  dash("42. to the fragile floor", n, 473.4, 468.8),
+  lineUp("43. Ruben in front", 473.4, { tol: 0.3 }),
+  ...fragile("44. the fragile floor", n, 475),
+  dash("45. to the fragile floor", n, 504.4, 499.8),
+  lineUp("46. Ruben in front", 504.4, { tol: 0.3 }),
+  ...fragile("47. the fragile floor", n, 506),
+  ...wall("48. the wall: « 3, 2, 1, saute ! »", n, 519.45, 522, 15, 526.5),
+  dash("49. to the flag", n, 555.4, 550.8),
+  lineUp("50. Ruben in front", 555.4, { tol: 0.3 }),
+  onFlag("51. the flag: everyone on it", 555.4, 5),
+  dash("52. to the fragile floor", n, 580.4, 575.8),
+  lineUp("53. Ruben in front", 580.4, { tol: 0.3 }),
+  ...fragile("54. the fragile floor", n, 582),
+  dash("55. to the wall", n, 610, 605.4),
+  lineUp("56. Ruben in front", 610, { tol: 0.3 }),
+  ...wall("57. the wall: « 3, 2, 1, saute ! »", n, 612.45, 615, 12, 619.5),
+  ...fragile("58. the fragile floor", n, 629),
+  dash("59. to the flag", n, 662.4, 657.8),
+  lineUp("60. Ruben in front", 662.4, { tol: 0.3 }),
+  onFlag("61. the flag: everyone on it", 662.4, 6),
+  ...fragile("62. the fragile floor", n, 672),
+  dash("63. before the seesaw", n, 701, 696.4),
+  lineUp("64. Ruben in front", 701, { tol: 0.3 }),
+  dash("65. to the fragile floor", n, 718.4, 713.8),
+  lineUp("66. Ruben in front", 718.4, { tol: 0.3 }),
+  ...fragile("67. the fragile floor", n, 720),
+  ...wall("68. the wall: « 3, 2, 1, saute ! »", n, 733.45, 736, 9, 740.5),
+  dash("69. to the door", n, 767.5, 762.9),
+  lineUp("70. Ruben in front", 767.5, { tol: 0.3 }),
+  door(),
 ];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** Ruben walks onto the first fragile floor. */
   "Ruben on the fragile floor": (n) => [
-    lineUp("le premier plancher", n, 9.4),
-    { name: "ATTEMPT: everyone walks across", do: { "*": (i) => walk(14.5 - (n - 1 - i) * 1.0, { jump: "never" }) }, until: (w) => w.bodies[n - 1]!.cx > 13.5 && w.bodies[n - 1]!.grounded, timeout: 6 },
+      rubenWalksOver("ATTEMPT: Ruben walks over it too", 16),
   ],
 };

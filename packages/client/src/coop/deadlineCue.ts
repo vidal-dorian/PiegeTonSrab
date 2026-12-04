@@ -25,7 +25,21 @@ export function deadlineCue(t: number, delay: number | null): DeadlineCue {
   return { overview: false, text: t < delay + GO_SHOWN ? "DEADLINE !" : null };
 }
 
-/** The box the camera frames for the overview: the whole level. */
-export function overviewBox(levelW: number, levelH: number): CameraBox {
-  return { x: 0, y: 0, w: levelW, h: levelH };
+/** The largest overview, cells: past it (the long challenges), the route ahead of the team only. */
+export const OVERVIEW_MAX_W = 110;
+export const OVERVIEW_MAX_H = 62;
+
+/**
+ * The box the camera frames for the overview: the whole level, or on a level too big for that, the
+ * route ahead of the team (`team`: the boxes around the players): from just behind them, to the
+ * right, and more above them than below (the courses climb).
+ */
+export function overviewBox(levelW: number, levelH: number, team: readonly CameraBox[] = []): CameraBox {
+  if ((levelW <= OVERVIEW_MAX_W && levelH <= OVERVIEW_MAX_H) || team.length === 0) return { x: 0, y: 0, w: levelW, h: levelH };
+  const left = Math.min(...team.map((b) => b.x));
+  const cy = (Math.min(...team.map((b) => b.y)) + Math.max(...team.map((b) => b.y + b.h))) / 2;
+  const w = Math.min(levelW, OVERVIEW_MAX_W);
+  const h = Math.min(levelH, OVERVIEW_MAX_H);
+  const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
+  return { x: clamp(left - 10, levelW - w), y: clamp(cy - h * 0.65, levelH - h), w, h };
 }

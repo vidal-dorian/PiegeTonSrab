@@ -1,67 +1,69 @@
 /**
- * Bot solution of Défi 7 « Les Caisses » (defi07.ts), and the shortcut it closes.
+ * Bot solution of Défi 7 « Les Caisses » (defi07.ts): its course's sections, in order.
  */
-import { cond, enter, hold, idle, mount, seq, wait, walk, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, climberOf, leap, run } from "./defiKit";
-
-/** The first crate (on the start floor) and the second (on the upper floor), by height. */
-const lowCrate = (w: CoopWorld) => w.props.crates.find((c) => c.y > 10.5)!;
-const highCrate = (w: CoopWorld) => w.props.crates.find((c) => c.y < 10.5)!;
-
-function firstCrate(n: number): Phase[] {
-  return [
-    {
-      name: "la caisse: Ruben pushes it against the wall",
-      do: { R: hold(1), "*": (i) => walk(14 - (n - 2 - i) * 1.0, { jump: "never", tol: 0.3 }) },
-      until: (w) => lowCrate(w).x >= 15.9,
-      timeout: 15,
-    },
-    {
-      name: "la caisse: everyone up onto the wall, Ruben before the fragile floor",
-      do: { R: walk(21.3, { tol: 0.2 }), "*": (i) => walk(20.3 - (n - 2 - i) * 0.9, { tol: 0.3 }) },
-      until: after(0.3, (w) => cond.allAbove(10)(w) && cond.near("R", 21.3, 0.3)(w)),
-      timeout: 20,
-    },
-  ];
-}
+import type { CoopSolution } from "../bots";
+import { crate, dash, door, fragile, lineUp, onFlag, rubenWalksOver } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  ...firstCrate(n),
-  {
-    name: "le plancher fragile: « 3, 2, 1, saute ! » Ruben over it",
-    do: { R: leap(26.5, { rise: 0.05 }), "*": () => idle() },
-    until: (w) => w.bodies[w.bodies.length - 1]!.grounded && cond.near("R", 26.5, 1.2)(w),
-    timeout: 6,
-  },
-  {
-    name: "le tapis: everyone runs across the gap and up the belt",
-    do: { R: run(53.3, { tol: 0.25 }), "*": (i) => seq(wait((n - 2 - i) * 0.25), run(52.6 - (n - 2 - i) * 1.0, { tol: 0.3 })) },
-    until: after(0.2, cond.near("R", 53.3, 0.3)),
-    timeout: 20,
-  },
-  {
-    name: "la seconde caisse: Ruben pushes it against the tower",
-    do: { R: hold(1), "*": (i) => walk(56.6 - (n - 2 - i) * 1.0, { jump: "never", tol: 0.25 }) },
-    until: (w) => highCrate(w).x >= 57.9,
-    timeout: 15,
-  },
-  {
-    name: "la seconde caisse: Ruben on it",
-    do: { R: walk(58.5, { tol: 0.15 }), "*": (i) => walk(57.4 - (n - 2 - i) * 1.0, { jump: "never", tol: 0.25 }) },
-    until: after(0.3, (w) => cond.near("R", 58.5, 0.25)(w) && w.bodies[w.bodies.length - 1]!.y + w.bodies[w.bodies.length - 1]!.height <= 9.05),
-    timeout: 10,
-  },
-  { name: "la tour: the climber gets on Ruben", do: { R: walk(58.5, { tol: 0.1, jump: "never" }), [climberOf(n)]: mount("R") }, until: cond.on(climberOf(n), "R"), timeout: 8 },
-  { name: "la tour: « 3, 2, 1, saute ! » onto the top", do: { [climberOf(n)]: leap(61, { rise: 0.15 }) }, until: cond.standsAbove(climberOf(n), 6) },
-  { name: "la tour: haul everyone up", do: { "*": () => walk(76, { jump: "never", tol: 0.3 }) }, until: after(0.4, cond.allAbove(6)), timeout: 30 },
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  ...fragile("1. the fragile floor", n, 16),
+  ...crate("2. the crate", n, 30, 41, 36, 47.5),
+  ...fragile("3. the fragile floor", n, 56),
+  dash("4. to the crate", n, 86, 81.4),
+  lineUp("5. Ruben in front", 86, { tol: 0.3 }),
+  ...crate("6. the crate", n, 87, 98, 33, 104.5),
+  dash("7. to the fragile floor", n, 119.4, 114.8),
+  lineUp("8. Ruben in front", 119.4, { tol: 0.3 }),
+  ...fragile("9. the fragile floor", n, 121),
+  onFlag("10. the flag: everyone on it", 137.4, 1),
+  dash("11. to the crate", n, 163, 158.4),
+  lineUp("12. Ruben in front", 163, { tol: 0.3 }),
+  ...crate("13. the crate", n, 164, 175, 30, 181.5),
+  ...fragile("14. the fragile floor", n, 190),
+  dash("15. to the crate", n, 228, 223.4),
+  lineUp("16. Ruben in front", 228, { tol: 0.3 }),
+  ...crate("17. the crate", n, 229, 240, 27, 246.5),
+  onFlag("18. the flag: everyone on it", 257.4, 2),
+  ...fragile("19. the fragile floor", n, 267),
+  dash("20. to the crate", n, 297, 292.4),
+  lineUp("21. Ruben in front", 297, { tol: 0.3 }),
+  ...crate("22. the crate", n, 298, 309, 24, 315.5),
+  dash("23. to the fragile floor", n, 330.4, 325.8),
+  lineUp("24. Ruben in front", 330.4, { tol: 0.3 }),
+  ...fragile("25. the fragile floor", n, 332),
+  dash("26. to the flag", n, 365.4, 360.8),
+  lineUp("27. Ruben in front", 365.4, { tol: 0.3 }),
+  onFlag("28. the flag: everyone on it", 365.4, 3),
+  ...crate("29. the crate", n, 375, 386, 21, 392.5),
+  ...fragile("30. the fragile floor", n, 401),
+  dash("31. to the crate", n, 431, 426.4),
+  lineUp("32. Ruben in front", 431, { tol: 0.3 }),
+  ...crate("33. the crate", n, 432, 443, 18, 449.5),
+  dash("34. to the fragile floor", n, 464.4, 459.8),
+  lineUp("35. Ruben in front", 464.4, { tol: 0.3 }),
+  ...fragile("36. the fragile floor", n, 466),
+  onFlag("37. the flag: everyone on it", 482.4, 4),
+  dash("38. to the crate", n, 508, 503.4),
+  lineUp("39. Ruben in front", 508, { tol: 0.3 }),
+  ...crate("40. the crate", n, 509, 520, 15, 526.5),
+  ...fragile("41. the fragile floor", n, 535),
+  dash("42. to the crate", n, 573, 568.4),
+  lineUp("43. Ruben in front", 573, { tol: 0.3 }),
+  ...crate("44. the crate", n, 574, 585, 12, 591.5),
+  onFlag("45. the flag: everyone on it", 602.4, 5),
+  ...fragile("46. the fragile floor", n, 612),
+  dash("47. to the crate", n, 642, 637.4),
+  lineUp("48. Ruben in front", 642, { tol: 0.3 }),
+  ...crate("49. the crate", n, 643, 654, 9, 660.5),
+  dash("50. to the fragile floor", n, 675.4, 670.8),
+  lineUp("51. Ruben in front", 675.4, { tol: 0.3 }),
+  ...fragile("52. the fragile floor", n, 677),
+  dash("53. to the door", n, 708.5, 703.9),
+  lineUp("54. Ruben in front", 708.5, { tol: 0.3 }),
+  door(),
 ];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** Ruben walks over the fragile floor with the others. */
   "Ruben on the fragile floor": (n) => [
-    ...firstCrate(n),
-    { name: "ATTEMPT: everyone walks across", do: { "*": () => walk(28, { jump: "never" }) }, until: (w) => w.bodies.every((b) => b.cx > 25.5), timeout: 8 },
+      rubenWalksOver("ATTEMPT: Ruben walks over it too", 16),
   ],
 };

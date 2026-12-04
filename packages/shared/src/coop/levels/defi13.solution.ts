@@ -1,53 +1,122 @@
 /**
- * Bot solution of Défi 13 « Panne de courant » (defi13.ts), and the shortcuts it closes.
+ * Bot solution of Défi 13 « Panne de courant » (defi13.ts): its course's sections, in order.
  */
-import { cond, enter, idle, jumpTo, seq, use, wait, walk, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, climberOf, decide, line, run } from "./defiKit";
-
-const active = (g: "A" | "B") => (w: CoopWorld) => w.props.active === g;
-
-function power(n: number): Phase[] {
-  return [
-    { ...line("le courant: Ruben on the plate, his neighbour at the terminal", 12.4, 1, { gap: 1.0, jump: "never", tol: 0.2 }), until: after(0.3, cond.all(cond.plateActive("p"), cond.near(climberOf(n), 11.4, 0.3))) },
-    // The friend nearest the terminal types (Ruben's neighbour, stepping back to it, at 2 players).
-    { name: "le courant: « Ouvre la grille »", do: { [n === 2 ? climberOf(n) : `F${n - 3}`]: seq(walk(10.5, { tol: 0.15, jump: "never" }), use()) }, until: cond.gateOpen("g"), timeout: 4 },
-  ];
-}
-
-function onPlate(n: number): Phase {
-  return { ...line("le pont: Ruben and his neighbour on the timed plate", 21.4, 1, { gap: 1.0, jump: "never", tol: 0.2 }), until: after(0.3, cond.plateActive("q")) };
-}
+import type { CoopSolution } from "../bots";
+import { block, dash, door, lineUp, onFlag, onPlate, powered, stopOn } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  ...power(n),
-  onPlate(n),
-  {
-    name: "le pont: « 3, 2, 1, on traverse ! »",
-    do: { "*": (i) => walk(40.4 - (n - 1 - i) * 1.0, { tol: 0.2, jump: "never" }) },
-    until: after(0.3, (w) => w.bodies.every((b) => b.grounded && b.cx > 35.6)),
-    timeout: 10,
-  },
-  {
-    name: "le bloc: the hitter under it, everyone past the B spikes",
-    do: { R: walk(40.4, { tol: 0.2, jump: "never" }), [climberOf(n)]: walk(39.5, { tol: 0.15, jump: "never" }), "*": (i) => walk(38.55 - (n - 3 - i) * 0.9, { tol: 0.2, jump: "never" }) },
-    until: after(0.3, cond.near(climberOf(n), 39.5, 0.25)),
-    timeout: 8,
-  },
-  { name: "le bloc: « frappe ! »", do: { [climberOf(n)]: decide((w, i) => jumpTo(w.bodies[i]!.cx)) }, until: active("B"), timeout: 4 },
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  onPlate("1. the bridge: Ruben and a friend on the plate", 17.5, "a"),
+  dash("2. to the powered terminal", n, 38, 33.4),
+  lineUp("3. Ruben in front", 38, { tol: 0.3 }),
+  ...powered("4. the powered terminal", n, 40, "d", "e"),
+  dash("5. to the bridge's plate", n, 53.8, 49.2),
+  lineUp("6. Ruben in front", 53.8, { tol: 0.3 }),
+  onPlate("7. the bridge: Ruben and a friend on the plate", 56.5, "f"),
+  dash("8. to the block", n, 78.5, 73.9),
+  lineUp("9. Ruben in front", 78.5, { tol: 0.3 }),
+  ...block("10. the block", n, 80.5, "B"),
+  dash("11. to the powered terminal", n, 104, 99.4),
+  lineUp("12. Ruben in front", 104, { tol: 0.3 }),
+  ...powered("13. the powered terminal", n, 106, "l", "m"),
+  dash("14. to the flag", n, 123.4, 118.8),
+  lineUp("15. Ruben in front", 123.4, { tol: 0.3 }),
+  onFlag("16. the flag: everyone on it", 123.4, 1),
+  onPlate("17. the bridge: Ruben and a friend on the plate", 134.5, "o"),
+  dash("18. to the block", n, 156.5, 151.9),
+  lineUp("19. Ruben in front", 156.5, { tol: 0.3 }),
+  ...block("20. the block", n, 158.5, "A"),
+  dash("21. to the powered terminal", n, 174, 169.4),
+  lineUp("22. Ruben in front", 174, { tol: 0.3 }),
+  ...powered("23. the powered terminal", n, 176, "u", "v"),
+  dash("24. to the bridge's plate", n, 197.8, 193.2),
+  lineUp("25. Ruben in front", 197.8, { tol: 0.3 }),
+  onPlate("26. the bridge: Ruben and a friend on the plate", 200.5, "w"),
+  dash("27. to the flag", n, 224.4, 219.8),
+  lineUp("28. Ruben in front", 224.4, { tol: 0.3 }),
+  onFlag("29. the flag: everyone on it", 224.4, 2),
+  ...block("30. the block", n, 236.5, "B"),
+  dash("31. to the powered terminal", n, 252, 247.4),
+  lineUp("32. Ruben in front", 252, { tol: 0.3 }),
+  ...powered("33. the powered terminal", n, 254, "E", "F"),
+  dash("34. to the bridge's plate", n, 267.8, 263.2),
+  lineUp("35. Ruben in front", 267.8, { tol: 0.3 }),
+  onPlate("36. the bridge: Ruben and a friend on the plate", 270.5, "G"),
+  dash("37. to the block", n, 300.5, 295.9),
+  lineUp("38. Ruben in front", 300.5, { tol: 0.3 }),
+  ...block("39. the block", n, 302.5, "A"),
+  dash("40. to the flag", n, 321.4, 316.8),
+  lineUp("41. Ruben in front", 321.4, { tol: 0.3 }),
+  onFlag("42. the flag: everyone on it", 321.4, 3),
+  ...powered("43. the powered terminal", n, 332, "O", "P"),
+  dash("44. to the bridge's plate", n, 345.8, 341.2),
+  lineUp("45. Ruben in front", 345.8, { tol: 0.3 }),
+  onPlate("46. the bridge: Ruben and a friend on the plate", 348.5, "Q"),
+  dash("47. to the block", n, 370.5, 365.9),
+  lineUp("48. Ruben in front", 370.5, { tol: 0.3 }),
+  ...block("49. the block", n, 372.5, "B"),
+  dash("50. to the powered terminal", n, 396, 391.4),
+  lineUp("51. Ruben in front", 396, { tol: 0.3 }),
+  ...powered("52. the powered terminal", n, 398, "Y", "Z"),
+  dash("53. to the flag", n, 415.4, 410.8),
+  lineUp("54. Ruben in front", 415.4, { tol: 0.3 }),
+  onFlag("55. the flag: everyone on it", 415.4, 4),
+  onPlate("56. the bridge: Ruben and a friend on the plate", 426.5, "1"),
+  dash("57. to the block", n, 448.5, 443.9),
+  lineUp("58. Ruben in front", 448.5, { tol: 0.3 }),
+  ...block("59. the block", n, 450.5, "A"),
+  dash("60. to the powered terminal", n, 466, 461.4),
+  lineUp("61. Ruben in front", 466, { tol: 0.3 }),
+  ...powered("62. the powered terminal", n, 468, "7", "8"),
+  dash("63. to the bridge's plate", n, 489.8, 485.2),
+  lineUp("64. Ruben in front", 489.8, { tol: 0.3 }),
+  onPlate("65. the bridge: Ruben and a friend on the plate", 492.5, "9"),
+  dash("66. to the flag", n, 516.4, 511.8),
+  lineUp("67. Ruben in front", 516.4, { tol: 0.3 }),
+  onFlag("68. the flag: everyone on it", 516.4, 5),
+  ...block("69. the block", n, 528.5, "B"),
+  dash("70. to the powered terminal", n, 544, 539.4),
+  lineUp("71. Ruben in front", 544, { tol: 0.3 }),
+  ...powered("72. the powered terminal", n, 546, "η", "θ"),
+  dash("73. to the bridge's plate", n, 559.8, 555.2),
+  lineUp("74. Ruben in front", 559.8, { tol: 0.3 }),
+  onPlate("75. the bridge: Ruben and a friend on the plate", 562.5, "ι"),
+  dash("76. to the block", n, 592.5, 587.9),
+  lineUp("77. Ruben in front", 592.5, { tol: 0.3 }),
+  ...block("78. the block", n, 594.5, "A"),
+  dash("79. to the flag", n, 613.4, 608.8),
+  lineUp("80. Ruben in front", 613.4, { tol: 0.3 }),
+  onFlag("81. the flag: everyone on it", 613.4, 6),
+  ...powered("82. the powered terminal", n, 624, "π", "ρ"),
+  dash("83. to the bridge's plate", n, 637.8, 633.2),
+  lineUp("84. Ruben in front", 637.8, { tol: 0.3 }),
+  onPlate("85. the bridge: Ruben and a friend on the plate", 640.5, "σ"),
+  dash("86. to the block", n, 662.5, 657.9),
+  lineUp("87. Ruben in front", 662.5, { tol: 0.3 }),
+  ...block("88. the block", n, 664.5, "B"),
+  dash("89. to the powered terminal", n, 688, 683.4),
+  lineUp("90. Ruben in front", 688, { tol: 0.3 }),
+  ...powered("91. the powered terminal", n, 690, "ω", "Γ"),
+  dash("92. to the flag", n, 707.4, 702.8),
+  lineUp("93. Ruben in front", 707.4, { tol: 0.3 }),
+  onFlag("94. the flag: everyone on it", 707.4, 7),
+  onPlate("95. the bridge: Ruben and a friend on the plate", 718.5, "Θ"),
+  dash("96. to the block", n, 740.5, 735.9),
+  lineUp("97. Ruben in front", 740.5, { tol: 0.3 }),
+  ...block("98. the block", n, 742.5, "A"),
+  dash("99. to the powered terminal", n, 758, 753.4),
+  lineUp("100. Ruben in front", 758, { tol: 0.3 }),
+  ...powered("101. the powered terminal", n, 760, "Ψ", "Ω"),
+  dash("102. to the bridge's plate", n, 781.8, 777.2),
+  lineUp("103. Ruben in front", 781.8, { tol: 0.3 }),
+  onPlate("104. the bridge: Ruben and a friend on the plate", 784.5, "а"),
+  dash("105. to the door", n, 806.5, 801.9),
+  lineUp("106. Ruben in front", 806.5, { tol: 0.3 }),
+  door(),
 ];
 
 export const shortcuts: Record<string, CoopSolution> = {
-  /** The terminal without the power plate: nothing happens. */
-  "the terminal without power": (n) => [
-    line("everyone before the plate", 9.6, 1, { gap: 1.0, jump: "never", tol: 0.2 }),
-    { name: "ATTEMPT: Ruben's neighbour types « Ouvre la grille »", do: { R: idle(), [climberOf(n)]: seq(use(), wait(1)) }, until: cond.gateOpen("g"), timeout: 3 },
-  ],
-  /** A stop on the bridge: it goes out under the team. */
-  "stop on the bridge": (n) => [
-    ...power(n),
-    onPlate(n),
-    { name: "ATTEMPT: everyone stops half way across", do: { "*": (i) => seq(walk(31.5 - (n - 1 - i) * 1.0, { jump: "never" }), wait(4), walk(40.4 - (n - 1 - i) * 1.0, { jump: "never" })) }, until: after(0.3, (w) => w.bodies.every((b) => b.grounded && b.cx > 35.6)), timeout: 12 },
+  "a stop on the bridge": (n) => [
+      onPlate("1. the bridge: Ruben and a friend on the plate", 17.5, "a"),
+      stopOn("ATTEMPT: everyone waits on the bridge", 24, 6),
   ],
 };

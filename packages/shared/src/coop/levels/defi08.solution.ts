@@ -1,77 +1,74 @@
 /**
- * Bot solution of Défi 8 « La Cheminée » (defi08.ts), and the shortcut it closes.
+ * Bot solution of Défi 8 « La Cheminée » (defi08.ts): its course's sections, in order.
  */
-import { cond, enter, seq, wait, walk, type CoopSolution, type Phase } from "../bots";
-import type { CoopWorld } from "../world";
-import { after, byX, climbTo, climbWall, climberOf, decide, hopUp, run } from "./defiKit";
-
-const active = (g: "A" | "B") => (w: CoopWorld) => w.props.active === g;
-
-/** The climber at hitX under a block, the others (Ruben first) at their spots `spots(rank)`. */
-function underBlock(name: string, n: number, hitX: number, others: (rank: number) => number, feet: number): Phase {
-  const climber = climberOf(n);
-  return {
-    name,
-    do: {
-      [climber]: walk(hitX, { tol: 0.15, jump: "never" }),
-      "*": (i) => decide((w) => walk(others(byX(w, -1).filter((j) => j !== n - 2).indexOf(i)), { tol: 0.25, jump: "never" })),
-    },
-    until: after(0.3, (w) => cond.near(climber, hitX, 0.25)(w) && w.bodies.every((b) => b.grounded && b.y + b.height <= feet + 0.05)),
-    timeout: 15,
-  };
-}
-
-function firstSwap(n: number): Phase[] {
-  return [
-    ...climbWall("le premier mur", n, 19.45, 22, 26, 27.5),
-    underBlock("les étagères: the hitter under the first block", n, 27.5, (r) => 26.6 - (n - 2 - r) * 0.9, 26),
-    { name: "les étagères: « frappe ! » B comes out", do: { [climberOf(n)]: hopUp() }, until: active("B"), timeout: 4 },
-  ];
-}
-
-/** One column each up the grilles (x 1-9), the first one over the bridge the leftmost. */
-const column = (rank: number) => 1.8 + rank * 1.7;
+import type { CoopSolution } from "../bots";
+import { block, column, dash, door, lineUp, onFlag, onPlate, wall } from "./defiCourse";
 
 export const solution: CoopSolution = (n) => [
-  ...firstSwap(n),
-  {
-    name: "le pont: everyone runs across it to the rock ledge",
-    do: { "*": (i) => decide((w) => { const rank = byX(w, -1).indexOf(i); return seq(wait(rank * 0.2), run(column(rank), { tol: 0.25 })); }) },
-    until: after(0.3, (w) => w.bodies.every((b) => b.grounded && b.cx < 10 && b.y + b.height <= 25.05)),
-    timeout: 20,
-  },
-  {
-    name: "les grilles: up through them, one column each, Ruben and his neighbour to the plate",
-    do: {
-      "*": (i) =>
-        decide((w) => {
-          const rank = byX(w, -1).indexOf(i);
-          const to = i === n - 1 ? 11.9 : i === n - 2 ? 10.7 : 16.2 - rank * 1.0;
-          return seq(wait(rank * 0.15), climbTo(column(rank), 17), walk(to, { tol: 0.25, jump: "never" }));
-        }),
-    },
-    until: after(0.3, (w) => w.bodies.every((b) => b.grounded && b.y + b.height <= 17.05) && cond.plateActive("p")(w)),
-    timeout: 25,
-  },
-  {
-    name: "la plaque: « 3, 2, 1, on file ! » everyone runs to the door",
-    do: { "*": () => run(25.5, { tol: 0.6 }) },
-    until: (w) => w.bodies.every((b, i) => w.inside[i] || b.cx > 22.5),
-    timeout: 10,
-  },
-  { name: "everyone through the door", do: { "*": () => enter() }, until: cond.won },
+  ...block("1. the block", n, 18.5, "B"),
+  dash("2. to the column", n, 34, 29.4),
+  lineUp("3. Ruben in front", 34, { tol: 0.3 }),
+  column("4. the column of grilles, one column each", n, [35.9, 37.15, 38.4, 39.65, 40.9], 91, 49.5),
+  onPlate("5. the timed plate: Ruben on it", 60, "i"),
+  dash("6. to the wall", n, 83, 78.4),
+  lineUp("7. Ruben in front", 83, { tol: 0.3 }),
+  ...wall("8. the wall: « 3, 2, 1, saute ! »", n, 85.45, 88, 88, 92.5),
+  ...block("9. the block", n, 104.5, "A"),
+  dash("10. to the flag", n, 123.4, 118.8),
+  lineUp("11. Ruben in front", 123.4, { tol: 0.3 }),
+  onFlag("12. the flag: everyone on it", 123.4, 1),
+  column("13. the column of grilles, one column each", n, [133.9, 135.15, 136.4, 137.65, 138.9], 78, 147.5),
+  ...block("14. the block", n, 159.5, "B"),
+  dash("15. to the plate", n, 174.8, 170.2),
+  lineUp("16. Ruben in front", 174.8, { tol: 0.3 }),
+  onPlate("17. the timed plate: Ruben on it", 177, "w"),
+  dash("18. to the column", n, 202, 197.4),
+  lineUp("19. Ruben in front", 202, { tol: 0.3 }),
+  column("20. the column of grilles, one column each", n, [203.9, 205.15, 206.4, 207.65, 208.9], 68, 217.5),
+  onFlag("21. the flag: everyone on it", 229.4, 2),
+  ...block("22. the block", n, 241.5, "A"),
+  dash("23. to the wall", n, 255, 250.4),
+  lineUp("24. Ruben in front", 255, { tol: 0.3 }),
+  ...wall("25. the wall: « 3, 2, 1, saute ! »", n, 257.45, 260, 65, 264.5),
+  column("26. the column of grilles, one column each", n, [274.9, 276.15, 277.4, 278.65, 279.9], 55, 288.5),
+  onPlate("27. the timed plate: Ruben on it", 299, "O"),
+  dash("28. to the block", n, 325.5, 320.9),
+  lineUp("29. Ruben in front", 325.5, { tol: 0.3 }),
+  ...block("30. the block", n, 327.5, "B"),
+  dash("31. to the flag", n, 346.4, 341.8),
+  lineUp("32. Ruben in front", 346.4, { tol: 0.3 }),
+  onFlag("33. the flag: everyone on it", 346.4, 3),
+  ...block("34. the block", n, 358.5, "A"),
+  dash("35. to the column", n, 374, 369.4),
+  lineUp("36. Ruben in front", 374, { tol: 0.3 }),
+  column("37. the column of grilles, one column each", n, [375.9, 377.15, 378.4, 379.65, 380.9], 45, 389.5),
+  onPlate("38. the timed plate: Ruben on it", 400, "4"),
+  dash("39. to the wall", n, 423, 418.4),
+  lineUp("40. Ruben in front", 423, { tol: 0.3 }),
+  ...wall("41. the wall: « 3, 2, 1, saute ! »", n, 425.45, 428, 42, 432.5),
+  ...block("42. the block", n, 444.5, "B"),
+  dash("43. to the flag", n, 463.4, 458.8),
+  lineUp("44. Ruben in front", 463.4, { tol: 0.3 }),
+  onFlag("45. the flag: everyone on it", 463.4, 4),
+  column("46. the column of grilles, one column each", n, [473.9, 475.15, 476.4, 477.65, 478.9], 32, 487.5),
+  ...block("47. the block", n, 499.5, "A"),
+  dash("48. to the plate", n, 514.8, 510.2),
+  lineUp("49. Ruben in front", 514.8, { tol: 0.3 }),
+  onPlate("50. the timed plate: Ruben on it", 517, "ι"),
+  dash("51. to the column", n, 542, 537.4),
+  lineUp("52. Ruben in front", 542, { tol: 0.3 }),
+  column("53. the column of grilles, one column each", n, [543.9, 545.15, 546.4, 547.65, 548.9], 22, 557.5),
+  onFlag("54. the flag: everyone on it", 569.4, 5),
+  ...block("55. the block", n, 581.5, "B"),
+  dash("56. to the wall", n, 595, 590.4),
+  lineUp("57. Ruben in front", 595, { tol: 0.3 }),
+  ...wall("58. the wall: « 3, 2, 1, saute ! »", n, 597.45, 600, 19, 604.5),
+  column("59. the column of grilles, one column each", n, [614.9, 616.15, 617.4, 618.65, 619.9], 9, 628.5),
+  onPlate("60. the timed plate: Ruben on it", 639, "Γ"),
+  dash("61. to the block", n, 665.5, 660.9),
+  lineUp("62. Ruben in front", 665.5, { tol: 0.3 }),
+  ...block("63. the block", n, 667.5, "A"),
+  dash("64. to the door", n, 684.5, 679.9),
+  lineUp("65. Ruben in front", 684.5, { tol: 0.3 }),
+  door(),
 ];
-
-export const shortcuts: Record<string, CoopSolution> = {
-  /** The block hit a second time once everyone is over the bridge: the spikes are back out. */
-  "hit the block twice": (n) => [
-    ...firstSwap(n),
-    { name: "the block again", do: { [climberOf(n)]: seq(wait(0.5), hopUp()) }, until: active("A"), timeout: 4 },
-    {
-      name: "ATTEMPT: up the grilles anyway",
-      do: { "*": (i) => decide((w) => climbTo(column(byX(w, -1).indexOf(i)), 17)) },
-      until: (w) => w.bodies.every((b) => b.grounded && b.y + b.height <= 17.05),
-      timeout: 15,
-    },
-  ],
-};
