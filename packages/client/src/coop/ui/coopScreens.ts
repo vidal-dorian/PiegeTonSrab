@@ -9,7 +9,7 @@ import type { CoopLobbyInfo } from "@game/shared/coop";
 import { el, overlay } from "../../ui/overlay";
 import { cssColor } from "../../ui/screens";
 import type { PredictionChoice, Reactivity } from "../net/reactivity";
-import { levelPicker, type LevelChoice } from "./coopCleared";
+import { challengeGrid, levelPicker, type ChallengeChoice, type LevelChoice } from "./coopCleared";
 import { REACTIVITY_LABELS, lobbyStart, reactivityHint, reactivityStatus, type ResumeChoice } from "./coopText";
 import "./coop.css";
 
@@ -37,6 +37,8 @@ export interface CoopLobbyActions {
   start(): void;
   /** Host: play this level now (between levels, or from the lobby without the intro). */
   play(index: number): void;
+  /** Host: play this challenge (« Les Défis », 0 for the first). */
+  playChallenge(index: number): void;
   replayIntro(): void;
   leave(): void;
 }
@@ -94,6 +96,10 @@ export class CoopLobbyScreen {
   private lobbyPicked: { index: number; resume: number | null } | null = null;
   /** Whether the host opened that list (closed by default: the story, or resuming, comes first). */
   private lobbyListOpen = false;
+  /** Whether the host opened « Les Défis » (their grid instead of the story's ways in). */
+  private defisOpen = false;
+  /** The challenge outlined in that grid. */
+  private defiPicked = 0;
   /** The room those choices were made in (the screen outlives a room: a new room starts afresh). */
   private room = "";
   private reactivity = new ReactivityPanel();
@@ -106,6 +112,7 @@ export class CoopLobbyScreen {
     levels: readonly LevelChoice[] = [],
     reactivity: ReactivityControls | null = null,
     resume: ResumeChoice | null = null,
+    challenges: readonly ChallengeChoice[] = [],
   ): void {
     const isHost = info.hostId === myId;
     const list = el("ul");
@@ -167,6 +174,8 @@ export class CoopLobbyScreen {
       this.picked = null;
       this.lobbyPicked = null;
       this.lobbyListOpen = false;
+      this.defisOpen = false;
+      this.defiPicked = 0;
     }
     if (info.phase !== "lobby" || (this.lobbyPicked && this.lobbyPicked.resume !== resumeIndex)) {
       this.lobbyPicked = null;
@@ -175,11 +184,19 @@ export class CoopLobbyScreen {
     if (info.phase === "select" && levels.length > 0) {
       // Between levels: the host picks the next one (the server's next is preselected).
       if (this.picked && this.picked.next !== info.levelIndex) this.picked = null;
-      if (isHost) {
+      if (isHost && info.levelIndex >= levels.length && challenges.length > 0) {
+        // After a challenge: the challenges' grid, the next one preselected.
+        const selected = Math.min(Math.max(0, (this.picked?.index ?? info.levelIndex) - levels.length), challenges.length - 1);
+        const grid = challengeGrid(challenges, selected, (i) => {
+          this.picked = { index: levels.length + i, next: info.levelIndex };
+          this.show(info, myId, actions, allowSolo, levels, reactivity, resume, challenges);
+        });
+        parts.push(grid, button(`Jouer le défi ${selected + 1}`, () => actions.playChallenge(selected), true));
+      } else if (isHost) {
         const selected = Math.min(this.picked?.index ?? info.levelIndex, levels.length - 1);
         const list = levelPicker(levels, selected, (i) => {
           this.picked = { index: i, next: info.levelIndex };
-          this.show(info, myId, actions, allowSolo, levels, reactivity, resume);
+          this.show(info, myId, actions, allowSolo, levels, reactivity, resume, challenges);
         });
         parts.push(el("div", "coop-next", "Niveau suivant"), list, button("Jouer", () => actions.play(selected), true), button("Rejouer l'histoire", () => actions.start()));
       } else {
@@ -187,16 +204,41 @@ export class CoopLobbyScreen {
         parts.push(el("div", "wait", `${host} choisit le prochain niveau…`));
       }
     } else if (isHost) {
-      // The story from level 1 (a new group), or straight at a level without the intro (a group
-      // resuming where it stopped: that level preselected), under the same player-count rule.
+      // Two ways in, side by side: Ruben's story (from level 1 with the intro, or resuming where
+      // the group stopped, or straight at a level) and « Les Défis » (any challenge, in any order).
       const plan = lobbyStart(connected, allowSolo, levels.length, resume, this.lobbyPicked?.index ?? null);
-      const story = button(plan.storyLabel, () => actions.start(), plan.primary === "story");
+      const again = () => this.show(info, myId, actions, allowSolo, levels, reactivity, resume, challenges);
+      const inLobby = info.phase === "lobby";
+      const defis = this.defisOpen && inLobby && challenges.length > 0;
+      const story = button(plan.storyLabel, () => actions.start(), !defis && plan.primary === "story");
       story.disabled = !plan.allowed;
-      parts.push(story);
-      if (!plan.allowed) parts.push(el("div", "wait", "Il faut au moins 2 joueurs : envoie le lien à un pote."));
+      const sets = el("div", "ui-row coop-sets");
+      sets.append(story);
       // Only in the lobby: during the story's intro a coopPlay would cut it short for everyone.
-      if (levels.length > 0 && info.phase === "lobby") {
-        const again = () => this.show(info, myId, actions, allowSolo, levels, reactivity, resume);
+      if (inLobby && challenges.length > 0) {
+        const open = button("Les Défis", () => {
+          this.defisOpen = !this.defisOpen;
+          again();
+        }, defis);
+        open.dataset.coopDefis = "1";
+        open.setAttribute?.("aria-expanded", String(defis));
+        sets.append(open);
+      }
+      parts.push(sets);
+      if (!plan.allowed) parts.push(el("div", "wait", "Il faut au moins 2 joueurs : envoie le lien à un pote."));
+      if (defis) {
+        const chosen = Math.max(0, Math.min(this.defiPicked, challenges.length - 1));
+        parts.push(
+          challengeGrid(challenges, chosen, (i) => {
+            this.defiPicked = i;
+            again();
+          }),
+        );
+        const play = button(`Jouer le défi ${chosen + 1}`, () => actions.playChallenge(chosen), true);
+        play.disabled = !plan.allowed;
+        play.dataset.coopDefi = String(chosen);
+        parts.push(play);
+      } else if (levels.length > 0 && inLobby) {
         const open = this.lobbyListOpen;
         if (resume || open) {
           // « Reprendre au niveau 5 · … » on the level this computer's last game stopped at.

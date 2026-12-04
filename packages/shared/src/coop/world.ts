@@ -875,10 +875,12 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     this.won = false;
     this.restartHeld = 0;
     this.props.reset();
+    // Past a checkpoint flag (« Les Défis »): every thing as it was then, and everyone at the flag.
+    this.props.restoreCheckpoint();
     this.bodies.forEach((b, i) => {
       this.inside[i] = false;
       this.colliders[i]!.off = false;
-      const s = this.level.spawns[i]!;
+      const s = this.props.spawnOf(i);
       b.placeInCell(s.x, s.y);
       this.syncCollider(i);
       const c = this.colliders[i]!;
@@ -1076,6 +1078,7 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
 
     this.referee();
     this.checkDeaths();
+    if (this.dying === 0 && this.props.flags.length > 0) this.props.checkFlags(this);
     if (this.dying === 0 && this.inside.every((x) => x)) {
       this.won = true;
       this.events.push({ kind: "win" });

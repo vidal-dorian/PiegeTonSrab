@@ -118,7 +118,7 @@ describe("the host's start in the lobby (the story, or « Commencer au niveau »
   it("a new group: the story is the main button, level 1 preselected, no resume line", () => {
     expect(lobbyStart(3, false, COOP_LEVELS.length, null, null)).toEqual({
       allowed: true,
-      storyLabel: "Lancer l'histoire",
+      storyLabel: "L'histoire de Ruben",
       selected: 0,
       playLabel: "Commencer au niveau 1",
       primary: "story",
@@ -134,8 +134,8 @@ describe("the host's start in the lobby (the story, or « Commencer au niveau »
   });
 
   it("the same player-count rule as the story: 2 connected, or alone where testing allows it", () => {
-    expect(lobbyStart(1, false, COOP_LEVELS.length, fifth, null)).toMatchObject({ allowed: false, storyLabel: "Lancer l'histoire" });
-    expect(lobbyStart(1, true, COOP_LEVELS.length, fifth, null)).toMatchObject({ allowed: true, storyLabel: "Lancer seul (test)" });
+    expect(lobbyStart(1, false, COOP_LEVELS.length, fifth, null)).toMatchObject({ allowed: false, storyLabel: "L'histoire de Ruben" });
+    expect(lobbyStart(1, true, COOP_LEVELS.length, fifth, null)).toMatchObject({ allowed: true, storyLabel: "L'histoire de Ruben (seul, test)" });
   });
 
   it("a choice outside the list stays in it", () => {

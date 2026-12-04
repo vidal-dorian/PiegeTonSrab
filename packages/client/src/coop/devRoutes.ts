@@ -7,7 +7,7 @@
  *   &t=30                       start 30 seconds in
  * ?coopLocal=2                 a co-op level with two players on one keyboard
  *                              (J1: Q/D, Z, S, R; J2: arrows, Suppr); 3 to 5 adds passive bodies
- *   &level=<id>                 which level: a campaign id, "showcase" for one of every thing, or
+ *   &level=<id>                 which level: a campaign or challenge id (defi01..defi20), "showcase" for one of every thing, or
  *                              "sandbox" for the rope (the pulley is at its far right)
  *                              (default: the first level of the campaign)
  *   &spawn=<x>                  the team spawns from column x instead (on the highest floor there;
@@ -16,7 +16,7 @@
  *                              sides then weigh the same
  */
 import type Phaser from "phaser";
-import { COOP_LEVELS, sandboxLevel, type CoopLevelDef } from "@game/shared/coop";
+import { COOP_CHALLENGES, COOP_LEVELS, sandboxLevel, type CoopLevelDef } from "@game/shared/coop";
 import { SPLIT_KEYS } from "../input";
 import { PLAYER_COLORS } from "../render/playerColors";
 import { overlay } from "../ui/overlay";
@@ -30,7 +30,7 @@ function colorOf(seat: number): number {
 }
 
 /** Levels the dev tool can open: the campaign, then the showcase and the rope's sandbox. */
-export const DEV_LEVELS: readonly CoopLevelDef[] = [...COOP_LEVELS, showcaseLevel, sandboxLevel];
+export const DEV_LEVELS: readonly CoopLevelDef[] = [...COOP_LEVELS, ...COOP_CHALLENGES, showcaseLevel, sandboxLevel];
 
 /** The level asked for by `?level=` (unknown or missing: the first). */
 export function devLevel(id: string | null): CoopLevelDef {

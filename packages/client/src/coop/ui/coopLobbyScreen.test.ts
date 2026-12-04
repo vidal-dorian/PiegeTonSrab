@@ -71,7 +71,8 @@ function lobby(code: string, phase: CoopLobbyInfo["phase"] = "lobby"): CoopLobby
   };
 }
 
-const actions = { setRuben: vi.fn(), start: vi.fn(), play: vi.fn(), replayIntro: vi.fn(), leave: vi.fn() };
+const actions = { setRuben: vi.fn(), start: vi.fn(), play: vi.fn(), playChallenge: vi.fn(), replayIntro: vi.fn(), leave: vi.fn() };
+const challenges = Array.from({ length: 20 }, (_, i) => ({ label: `Défi ${i + 1} · D${i + 1}`, name: `D${i + 1}`, tags: "→", cleared: i < 2 }));
 
 function buttons(screen: InstanceType<typeof CoopLobbyScreen>): FakeEl[] {
   const div = (screen as unknown as { div: FakeEl }).div;
@@ -128,7 +129,52 @@ describe("the host's start in the co-op lobby", () => {
     const screen = new CoopLobbyScreen();
     const alone = { ...lobby("ABCD"), players: [lobby("ABCD").players[0]!] };
     screen.show(alone, "me", actions, false, levels, null, fifth);
-    expect(find(screen, "Lancer l'histoire")!.disabled).toBe(true);
+    expect(find(screen, "L'histoire de Ruben")!.disabled).toBe(true);
     expect(find(screen, "Reprendre au niveau 5 · La Salle")!.disabled).toBe(true);
+  });
+});
+
+describe("« Les Défis » in the co-op lobby", () => {
+  it("two buttons side by side; the second opens the grid of challenges, any one can be played", () => {
+    const screen = new CoopLobbyScreen();
+    const show = () => screen.show(lobby("ABCD"), "me", actions, false, levels, null, null, challenges);
+    show();
+    const story = find(screen, "L'histoire de Ruben")!;
+    const defis = find(screen, "Les Défis")!;
+    expect(story.className).toContain("primary");
+    expect(defis.className).not.toContain("primary");
+    // Closed: no tile.
+    expect(find(screen, "8")).toBeUndefined();
+    defis.click();
+    expect(find(screen, "Les Défis")!.className).toContain("primary");
+    expect(find(screen, "L'histoire de Ruben")!.className).not.toContain("primary");
+    // 20 tiles, the cleared ones ticked; the 8th picked, then played.
+    expect(find(screen, "1✓")).toBeDefined();
+    find(screen, "8")!.click();
+    find(screen, "Jouer le défi 8")!.click();
+    expect(actions.playChallenge).toHaveBeenLastCalledWith(7);
+    // The story's level list is not shown meanwhile; the story button still launches it.
+    expect(find(screen, "Choisir un autre niveau")).toBeUndefined();
+    find(screen, "L'histoire de Ruben")!.click();
+    expect(actions.start).toHaveBeenCalled();
+    // Closing the grid brings the story's ways in back.
+    find(screen, "Les Défis")!.click();
+    expect(find(screen, "Commencer à un autre niveau")).toBeDefined();
+  });
+
+  it("not enough players: a challenge cannot be launched", () => {
+    const screen = new CoopLobbyScreen();
+    const alone = { ...lobby("ABCD"), players: [lobby("ABCD").players[0]!] };
+    screen.show(alone, "me", actions, false, levels, null, null, challenges);
+    find(screen, "Les Défis")!.click();
+    expect(find(screen, "Jouer le défi 1")!.disabled).toBe(true);
+  });
+
+  it("between two challenges, the grid with the next one preselected", () => {
+    const screen = new CoopLobbyScreen();
+    const info = { ...lobby("ABCD", "select"), levelIndex: levels.length + 4 };
+    screen.show(info, "me", actions, false, levels, null, null, challenges);
+    find(screen, "Jouer le défi 5")!.click();
+    expect(actions.playChallenge).toHaveBeenLastCalledWith(4);
   });
 });

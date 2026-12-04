@@ -18,3 +18,4 @@ export * from "./titles";
 export * from "./world";
 export { sandboxLevel } from "./levels/sandbox";
 export { COOP_LEVELS } from "./levelList";
+export * from "./challengeList";

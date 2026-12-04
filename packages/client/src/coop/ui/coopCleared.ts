@@ -33,8 +33,18 @@ export interface LevelChoice {
   cleared: boolean;
 }
 
+/** A challenge in the grid (« Les Défis »): its number is its place, its line says what it is like. */
+export interface ChallengeChoice extends LevelChoice {
+  /** « La Cheminée ». */
+  name: string;
+  /** « ↑ vertical · acide », shown under the grid for the chosen one. */
+  tags: string;
+}
+
 export interface HostChoice {
   levels: LevelChoice[];
+  /** The challenges' grid instead of the story's list (the level just cleared was a challenge). */
+  grid?: ChallengeChoice[];
   selected: number;
   onSelect(index: number): void;
   onPlay(index: number): void;
@@ -83,11 +93,43 @@ export function levelPicker(levels: readonly LevelChoice[], selected: number, on
   return list;
 }
 
+/**
+ * The challenges as a grid of numbered tiles (« Les Défis »): click to choose, the chosen one
+ * outlined, cleared ones ticked, the name on hover; under it the chosen one's name and what it is
+ * like. Shared by the lobby and the end card.
+ */
+export function challengeGrid(challenges: readonly ChallengeChoice[], selected: number, onSelect: (index: number) => void): HTMLElement {
+  const box = el("div", "coop-defis");
+  const done = challenges.filter((c) => c.cleared).length;
+  box.append(el("div", "coop-next", `Les Défis · ${done} / ${challenges.length} réussis`));
+  const grid = el("div", "coop-defis-grid");
+  challenges.forEach((c, i) => {
+    const b = el("button", `coop-defi${i === selected ? " chosen" : ""}${c.cleared ? " cleared" : ""}`);
+    b.append(el("span", "coop-defi-num", String(i + 1)), el("span", "coop-defi-tick", c.cleared ? "✓" : ""));
+    b.title = c.label;
+    b.dataset.defi = String(i);
+    b.addEventListener("click", () => {
+      b.blur();
+      onSelect(i);
+    });
+    grid.append(b);
+  });
+  box.append(grid);
+  const chosen = challenges[selected];
+  if (chosen) {
+    const line = el("div", "coop-defi-line");
+    line.append(el("span", "coop-defi-name", chosen.label), el("span", "coop-defi-tags", chosen.tags));
+    box.append(line);
+  }
+  return box;
+}
+
 /** The host's part: the list, "Jouer", "Retour au salon". */
 function hostChoice(c: HostChoice): HTMLElement[] {
-  const play = button("Jouer", () => c.onPlay(c.selected), true);
+  const play = button(c.grid ? `Jouer le défi ${c.selected + 1}` : "Jouer", () => c.onPlay(c.selected), true);
   const row = el("div", "ui-row");
   row.append(button("Retour au salon", () => c.onBack()), play);
+  if (c.grid) return [challengeGrid(c.grid, c.selected, (i) => c.onSelect(i)), row];
   return [el("div", "coop-next", "Niveau suivant"), levelPicker(c.levels, c.selected, (i) => c.onSelect(i)), row];
 }
 

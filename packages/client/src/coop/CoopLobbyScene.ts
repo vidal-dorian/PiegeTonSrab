@@ -6,7 +6,7 @@
  * (CoopScene) takes over the link.
  */
 import Phaser from "phaser";
-import { COOP_LEVELS, type CoopIntroCast, type CoopLobbyInfo, type CoopServerMessage } from "@game/shared/coop";
+import { COOP_CHALLENGES, COOP_LEVELS, type CoopIntroCast, type CoopLobbyInfo, type CoopServerMessage } from "@game/shared/coop";
 import { PLAYER_COLORS } from "../render/playerColors";
 import { overlay } from "../ui/overlay";
 import { COOP_SCENE_KEY, type CoopSceneData } from "./CoopScene";
@@ -15,7 +15,7 @@ import type { CoopLink } from "./net/coopLink";
 import { forgetLevelChoice, loadReactivity, previewPrediction, saveReactivity } from "./net/reactivity";
 import { coopBanner, coopLobbyScreen, type ReactivityControls } from "./ui/coopScreens";
 import { loadCleared, loadResume } from "./progress";
-import { levelLabel, resumeChoice } from "./ui/coopText";
+import { challengeChoices, levelLabel, resumeChoice } from "./ui/coopText";
 
 export const COOP_LOBBY_KEY = "coopLobby";
 
@@ -136,6 +136,8 @@ export class CoopLobbyScene extends Phaser.Scene {
         setRuben: (id) => this.link.send({ type: "coopRuben", playerId: id }),
         start: () => this.link.send({ type: "coopStart" }),
         play: (index) => this.link.send({ type: "coopPlay", index }),
+        // The server's list is the story, then the challenges (COOP_PLAYABLE).
+        playChallenge: (index) => this.link.send({ type: "coopPlay", index: COOP_LEVELS.length + index }),
         replayIntro: () => {
           if (this.lobby) this.playIntro(castFromLobby(this.lobby), 0, false);
         },
@@ -145,6 +147,7 @@ export class CoopLobbyScene extends Phaser.Scene {
       COOP_LEVELS.map((l) => ({ label: levelLabel(COOP_LEVELS, l), cleared: loadCleared().has(l.id) })),
       this.reactivity,
       resumeChoice(COOP_LEVELS, loadResume()),
+      challengeChoices(COOP_CHALLENGES, loadCleared()),
     );
   }
 
