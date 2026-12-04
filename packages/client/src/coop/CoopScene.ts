@@ -645,6 +645,12 @@ export class CoopScene extends Phaser.Scene {
         if (t) this.effects.pof(t.x + t.w / 2, t.y - 0.2, "CRAC !");
         break;
       }
+      case "flag": {
+        const t = thing(e.thing);
+        if (t) this.effects.pof(t.x + t.w / 2, t.y - 0.6, "CHECKPOINT !");
+        overlay.showNotice("Checkpoint : en cas de chute, on repart d'ici.", 2400);
+        break;
+      }
       case "catapult": {
         const t = thing(e.thing);
         if (t) this.effects.pof(t.x + t.w / 2, t.y - 0.4, "BOING !");
@@ -842,8 +848,14 @@ export class CoopScene extends Phaser.Scene {
 
   /** What the camera frames: the group, or the whole level while the deadline waits (the route). */
   private cameraView(levelTick: number, bodies: readonly CameraBox[]): { boxes: readonly CameraBox[]; minZoom: number | undefined } {
-    const cue = deadlineCue(levelTick * COOP_DT, this.level.deadline?.delay ?? null);
+    const cue = deadlineCue(levelTick * COOP_DT, this.cueDelay());
     return cue.overview ? { boxes: [overviewBox(this.level.width, this.level.height)], minZoom: 0.2 } : { boxes: bodies, minZoom: undefined };
+  }
+
+  /** When the deadline (the wall, or else the acid) starts moving, seconds, while no checkpoint is reached. */
+  private cueDelay(): number | null {
+    if (this.driver.world.props.checkpoint >= 0) return null;
+    return this.level.deadline?.delay ?? this.level.acid?.delay ?? null;
   }
 
   private snapCamera(): void {
@@ -875,7 +887,7 @@ export class CoopScene extends Phaser.Scene {
         key,
         inside: this.level.door && (p.doorOpen || count > 0) ? { count, total: n } : null,
         restart: holders.length > 0 || progress > 0 ? { progress, holders: holders.map(person), needed } : null,
-        deadline: deadlineCue(frame.levelTick * COOP_DT, this.level.deadline?.delay ?? null).text,
+        deadline: deadlineCue(frame.levelTick * COOP_DT, this.cueDelay()).text,
       },
       now,
     );
