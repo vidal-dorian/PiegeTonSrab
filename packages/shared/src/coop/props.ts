@@ -441,6 +441,11 @@ export class CoopProps {
   /** The checkpoint flag the team reached (-1: none, the start), and every thing's state then. */
   checkpoint = -1;
   checkpointState: number[] = [];
+  /**
+   * The checkpoint was reached since the last restart: the deadline and the acid go on from where
+   * they were (they start again from the flag's `wall` / `acid` only at a restart).
+   */
+  checkpointFresh = false;
   /** Links set by terminals (on/off), in a fixed order. */
   readonly latchLinks: string[] = [];
   latches: boolean[] = [];
@@ -1439,14 +1444,14 @@ export class CoopProps {
   deadlineX(levelTick: number): number | null {
     const d = this.level.deadline;
     if (!d) return null;
-    return (this.flag?.wall ?? d.x0) + Math.max(0, levelTick * COOP_DT - d.delay) * d.speed;
+    return ((this.checkpointFresh ? null : this.flag?.wall) ?? d.x0) + Math.max(0, levelTick * COOP_DT - d.delay) * d.speed;
   }
 
   /** The acid's surface, cells (a y), or null without acid (from the checkpoint's `acid` once one is reached). */
   acidY(levelTick: number): number | null {
     const a = this.level.acid;
     if (!a) return null;
-    return Math.max(a.top, (this.flag?.acid ?? a.y0) - Math.max(0, levelTick * COOP_DT - a.delay) * a.speed);
+    return Math.max(a.top, ((this.checkpointFresh ? null : this.flag?.acid) ?? a.y0) - Math.max(0, levelTick * COOP_DT - a.delay) * a.speed);
   }
 
   /** Where body i (re)spawns: at the checkpoint flag reached, else at the level's start. */
@@ -1469,6 +1474,7 @@ export class CoopProps {
       }
       if (!all) continue;
       this.checkpoint = k;
+      this.checkpointFresh = true;
       this.checkpointState = this.saveCore();
       host.emit({ kind: "flag", thing: t.index });
       return true;
@@ -1478,6 +1484,7 @@ export class CoopProps {
 
   /** At a restart: every thing as it was when the team reached the checkpoint (after reset()). */
   restoreCheckpoint(): void {
+    this.checkpointFresh = false;
     if (this.checkpoint < 0 || this.checkpointState.length === 0) return;
     this.loadCore(this.checkpointState, 0);
     // Nobody stands anywhere yet: the weights are measured again from the next step.
@@ -1502,7 +1509,7 @@ export class CoopProps {
   save(): number[] {
     const out = this.saveCore();
     // Only levels with a checkpoint flag carry it (every other level's snapshot is unchanged).
-    if (this.flags.length > 0) out.push(this.checkpoint, this.checkpointState.length, ...this.checkpointState);
+    if (this.flags.length > 0) out.push(this.checkpoint, this.checkpointFresh ? 1 : 0, this.checkpointState.length, ...this.checkpointState);
     return out;
   }
 
@@ -1510,8 +1517,9 @@ export class CoopProps {
     const o = this.loadCore(v, levelTick);
     if (this.flags.length > 0) {
       this.checkpoint = v[o] ?? -1;
-      const len = v[o + 1] ?? 0;
-      this.checkpointState = v.slice(o + 2, o + 2 + len);
+      this.checkpointFresh = v[o + 1] === 1;
+      const len = v[o + 2] ?? 0;
+      this.checkpointState = v.slice(o + 3, o + 3 + len);
     }
   }
 
