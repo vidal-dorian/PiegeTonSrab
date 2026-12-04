@@ -1,5 +1,8 @@
 /** The challenges, in their order (« Défi 1 » to « Défi 20 »): challengeList.ts. */
 import type { CoopLevelDef } from "../levelFormat";
 import { defi01 } from "./defi01";
+import { defi02 } from "./defi02";
+import { defi03 } from "./defi03";
+import { defi04 } from "./defi04";
 
-export const CHALLENGE_DEFS: readonly CoopLevelDef[] = [defi01];
+export const CHALLENGE_DEFS: readonly CoopLevelDef[] = [defi01, defi02, defi03, defi04];
