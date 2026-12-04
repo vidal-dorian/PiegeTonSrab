@@ -1,18 +1,18 @@
 /**
- * Every campaign level is solved by the test bots at 2, 3, 4 and 5 players on the real physics,
+ * Every campaign level and every challenge (« Les Défis ») is solved by the test bots at 2, 3, 4 and 5 players on the real physics,
  * in at most 90 s at 2 players, with no problem reported by coopLevelProblems; every documented
  * shortcut fails; and every documented recovery (a mistake, then the way back) finishes. Levels
  * are designed with packages/shared/scripts/check-coop-level.ts (see docs/coop-levels.md).
  */
 import { describe, expect, it } from "vitest";
-import { COOP_LEVELS, coopLevelProblems } from "@game/shared/coop";
+import { COOP_CHALLENGES, COOP_LEVELS, coopLevelProblems } from "@game/shared/coop";
 import { drawWorld, runSolution } from "@game/shared/coop/bots";
 import { COOP_SOLUTIONS } from "../../../shared/src/coop/levels/solutions";
 
-const campaign = COOP_LEVELS.filter((l) => l.id !== "sandbox");
+const campaign = [...COOP_LEVELS.filter((l) => l.id !== "sandbox"), ...COOP_CHALLENGES];
 
-describe("co-op campaign levels", () => {
-  it("every campaign level has a bot solution", () => {
+describe("co-op campaign levels and challenges", () => {
+  it("every campaign level and challenge has a bot solution", () => {
     for (const def of campaign) expect(COOP_SOLUTIONS[def.id], def.id).toBeDefined();
   });
 
