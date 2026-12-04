@@ -181,8 +181,9 @@ export type ServerMessage =
       done: boolean;
     }
   /**
-   * Your objects on these cells were refused and dropped from your choice: another player had
-   * already put one of this round's objects there. Any "done" in the same message was ignored.
+   * Your choices on these cells were refused and dropped: another player had already put one of
+   * this round's objects there or, for your eraser, already erases the object on that cell. Any
+   * "done" in the same message was ignored.
    * Only sent to the player who tried the cell (placement stays hidden).
    */
   | { type: "placementTaken"; cells: Array<{ x: number; y: number }> }

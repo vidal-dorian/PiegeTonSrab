@@ -237,6 +237,51 @@ describe("placement of turned objects", () => {
         ["b", 9],
       ]);
     });
+
+    it("an eraser on an object another player already erases is refused at once", () => {
+      const { io, s } = toPlacement(openField, ["a", "b", "c"]);
+      deal(s, "b", ["platform", "saw"]);
+      s.handle("b", {
+        type: "placement",
+        objects: [
+          { kind: "platform", x: 9, y: 0 },
+          { kind: "saw", x: 12, y: 0 },
+        ],
+        done: true,
+      });
+      for (const id of ["a", "c"]) s.handle(id, { type: "placement", objects: [], done: true });
+      const bobs = io.last("countdown", "a")!.objects;
+      // Nobody finishes: straight to round 2.
+      io.advance(TIMING.countdown);
+      for (const id of ["a", "b", "c"]) s.handle(id, { type: "died", killerId: null, x: 5, y: 1, fell: true });
+      io.advance(TIMING.raceEndPause + 5_000);
+      expect(io.last("placement", "a")!.round).toBe(2);
+      deal(s, "a", ["eraser"]);
+      deal(s, "c", ["eraser"]);
+      s.handle("a", { type: "placement", objects: [{ kind: "eraser", x: 9, y: 0 }], done: false });
+      s.handle("c", { type: "placement", objects: [{ kind: "eraser", x: 9, y: 0 }], done: true });
+      expect(io.sent.filter((m) => m.msg.type === "placementTaken")).toEqual([
+        { to: "c", msg: { type: "placementTaken", cells: [{ x: 9, y: 0 }] } },
+      ]);
+      expect(io.last("placedStatus")!.done).toEqual([]);
+      // c erases the saw instead: both erasures go through, nothing is refused.
+      s.handle("c", { type: "placement", objects: [{ kind: "eraser", x: 12, y: 0 }], done: true });
+      s.handle("a", { type: "placement", objects: [{ kind: "eraser", x: 9, y: 0 }], done: true });
+      s.handle("b", { type: "placement", objects: [], done: true });
+      expect(io.last("countdown", "a")!.refusedObjects).toEqual([]);
+      expect(io.last("countdown", "c")!.refusedObjects).toEqual([]);
+      const left = io.last("countdown", "a")!.objects.map((o) => o.id);
+      expect(bobs.every((o) => !left.includes(o.id))).toBe(true);
+    });
+
+    it("an eraser and an object never clash: only the same kind of choice takes a cell", () => {
+      const { io, s } = toPlacement(openField, ["a", "b"]);
+      deal(s, "a", ["eraser"]);
+      deal(s, "b", ["saw"]);
+      s.handle("a", { type: "placement", objects: [{ kind: "eraser", x: 9, y: 0 }], done: false });
+      s.handle("b", { type: "placement", objects: [{ kind: "saw", x: 9, y: 0 }], done: false });
+      expect(io.last("placementTaken")).toBeUndefined();
+    });
   });
 
   it("spikes against a block another player's eraser removes first get the reason 'support'", () => {

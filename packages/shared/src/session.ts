@@ -498,11 +498,12 @@ export class GameSession {
     if (this.phase !== "placement" || !p.inGame || p.doneAt !== null) return;
     const choice = this.cleanChoice(p, msg.objects);
     if (!choice) return;
-    // First come, first served: an object on a cell already in another player's hand this round
-    // is refused now, so its owner is told at once and can put it elsewhere, instead of losing
-    // it at the end of placement. Placement stays hidden: only the player who tried that cell
-    // learns it is taken, never what is there nor whose it is.
-    const taken = choice.filter((c) => c.kind !== "eraser" && this.cellInOtherHand(p, c.x, c.y));
+    // First come, first served: an object on a cell already in another player's hand this round,
+    // or an eraser on an object another player already erases, is refused now, so its owner is
+    // told at once and can play the card elsewhere, instead of losing it at the end of placement.
+    // Placement stays hidden: only the player who tried that cell learns it is taken, never what
+    // is there nor whose it is.
+    const taken = choice.filter((c) => this.cellInOtherHand(p, c));
     p.choice = taken.length === 0 ? choice : choice.filter((c) => !taken.includes(c));
     if (taken.length > 0) {
       this.io.send(p.id, { type: "placementTaken", cells: taken.map(({ x, y }) => ({ x, y })) });
@@ -520,9 +521,15 @@ export class GameSession {
     }
   }
 
-  /** Whether another player in the game has already put one of this round's objects on (x, y). */
-  private cellInOtherHand(p: Player, x: number, y: number): boolean {
-    return this.inGamePlayers().some((q) => q !== p && q.choice.some((c) => c.kind !== "eraser" && c.x === x && c.y === y));
+  /**
+   * Whether another player in the game already has this choice's cell: an object of this round
+   * on it, or, for an eraser, an eraser on the same object.
+   */
+  private cellInOtherHand(p: Player, choice: PlacementChoice): boolean {
+    const erasing = choice.kind === "eraser";
+    return this.inGamePlayers().some(
+      (q) => q !== p && q.choice.some((c) => (c.kind === "eraser") === erasing && c.x === choice.x && c.y === choice.y),
+    );
   }
 
   /** Keep only well-formed choices that use the player's offered objects. */

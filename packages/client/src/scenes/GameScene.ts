@@ -37,7 +37,6 @@ import {
   prepareObjects,
   RACE_LEVELS,
   startBlocker,
-  supportCell,
   supportFirst,
   teammatesOf,
   teamOf,
@@ -702,6 +701,14 @@ export class GameScene extends Phaser.Scene {
    * object through objectPlacementProblem and then the path check. Null: all accepted.
    */
   private handProblem(pending: readonly PlacedObject[], erasing: readonly Erasure[] = this.erasing): HandProblem | null {
+    return this.handFailure(pending, erasing)?.problem ?? null;
+  }
+
+  /** handProblem, with the first object of `pending` the session would refuse. */
+  private handFailure(
+    pending: readonly PlacedObject[],
+    erasing: readonly Erasure[] = this.erasing,
+  ): { problem: HandProblem; object: PlacedObject } | null {
     const base = this.baseObjects(erasing);
     // The cached graph is for the current erasures only.
     const graph = erasing === this.erasing ? (this.baseGraph ??= buildReachGraph(this.level, base, DEFAULT_MOVEMENT)) : undefined;
@@ -709,10 +716,10 @@ export class GameScene extends Phaser.Scene {
     // An erased object's cell counts as taken, as on screen: the hand never goes there.
     const taken = (x: number, y: number) => erasing.some((e) => e.target.x === x && e.target.y === y);
     for (const p of supportFirst(pending)) {
-      if (taken(p.x, p.y)) return "taken";
+      if (taken(p.x, p.y)) return { problem: "taken", object: p };
       const problem = objectPlacementProblem(this.level, guard.objects, p);
-      if (problem) return problem;
-      if (!guard.tryAdd(p)) return "path";
+      if (problem) return { problem, object: p };
+      if (!guard.tryAdd(p)) return { problem: "path", object: p };
     }
     return null;
   }
@@ -850,40 +857,53 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * The session refused our objects on these cells: another player had already put something
-   * there this round (first come, first served). They go back in hand, with any of our spikes
-   * that leaned on them, and the session ignored a "done" sent with them, so we can place again.
+   * The session refused our choices on these cells: another player had already put an object
+   * there this round, or already erases that object (first come, first served). The cards go
+   * back in hand, and the session ignored a "done" sent with them, so we can play them again.
+   * Our other objects that relied on them (spikes leaning on a refused block, an object that
+   * only kept the path open because of a refused erasure) come back too: the session would
+   * refuse them at the end.
    */
   private onPlacementTaken(cells: ReadonlyArray<{ x: number; y: number }>): void {
     const lost = new Set(cells.map(({ x, y }) => `${x},${y}`));
-    const removed = this.pending.filter((p) => lost.has(`${p.x},${p.y}`));
-    const leaning = this.pending.filter((p) => {
-      if (removed.includes(p) || !OBJECT_DEFS[p.kind].needsSupport) return false;
-      const s = supportCell(p.x, p.y, p.dir ?? defaultDir(p.kind));
-      return removed.some((r) => r.x === s.x && r.y === s.y);
-    });
-    const back = [...removed, ...leaning];
-    for (const p of back) {
-      this.offer[p.card]!.used = false;
-      this.discarded.delete(p.card);
+    const objects = this.pending.filter((p) => lost.has(`${p.x},${p.y}`));
+    const erasures = this.erasing.filter((e) => lost.has(`${e.target.x},${e.target.y}`));
+    this.pending = this.pending.filter((p) => !objects.includes(p));
+    this.erasing = this.erasing.filter((e) => !erasures.includes(e));
+    if (erasures.length > 0) this.baseGraph = null;
+    const cards = [...objects.map((p) => p.card), ...erasures.map((e) => e.card)];
+    // What is left of the hand must still pass as the session applies it.
+    let dependents = 0;
+    for (;;) {
+      const plain = this.pending.map((p) => this.plain(p));
+      const failure = this.handFailure(plain);
+      if (!failure) break;
+      const i = plain.indexOf(failure.object as PlacedObject);
+      cards.push(this.pending[i]!.card);
+      this.pending.splice(i, 1);
+      dependents++;
     }
-    this.pending = this.pending.filter((p) => !back.includes(p));
+    for (const card of cards) {
+      this.offer[card]!.used = false;
+      this.discarded.delete(card);
+    }
     this.validated = false;
-    const first = removed[0];
-    if (first) {
-      // An old answer may find the object already taken back: then there is nothing to say.
-      this.selected = first.card;
-      this.showRefusal(
-        first.x,
-        first.y,
-        leaning.length > 0
-          ? "Un autre joueur a déjà posé un piège ici (tes pics qui s'y appuyaient reviennent aussi)"
-          : "Un autre joueur a déjà posé un piège ici",
-      );
+    const at = objects[0] ?? erasures[0]?.target;
+    if (at) {
+      // An old answer may find the card already taken back: then there is nothing to say.
+      this.selected = cards[0]!;
+      const text = objects[0] ? "Un autre joueur a déjà posé un piège ici" : "Un autre joueur gomme déjà cet objet";
+      const more =
+        dependents === 0
+          ? ""
+          : dependents === 1
+            ? " (un objet qui en dépendait revient aussi)"
+            : ` (${dependents} objets qui en dépendaient reviennent aussi)`;
+      this.showRefusal(at.x, at.y, text + more);
     } else if (this.selected === null && this.chosenCount() < this.needed) {
       this.selected = this.nextFreeCard();
     }
-    // The session kept the rest of our choice, the leaning spikes included: send it again.
+    // The session kept the rest of our choice, the objects that depended on these included.
     this.sendPlacement(false);
     this.rebuildGraph();
     this.scanForRoom();
