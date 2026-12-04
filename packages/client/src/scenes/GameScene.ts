@@ -37,6 +37,7 @@ import {
   prepareObjects,
   RACE_LEVELS,
   startBlocker,
+  supportCell,
   supportFirst,
   teammatesOf,
   teamOf,
@@ -397,6 +398,9 @@ export class GameScene extends Phaser.Scene {
         break;
       case "placement":
         this.startPlacement(msg);
+        break;
+      case "placementTaken":
+        if (this.phase === "placement") this.onPlacementTaken(msg.cells);
         break;
       case "placedStatus":
         this.doneIds = msg.done;
@@ -839,6 +843,47 @@ export class GameScene extends Phaser.Scene {
       this.offer[card]!.used = true;
       this.selected = this.chosenCount() < this.needed ? this.nextFreeCard() : null;
     }
+    this.sendPlacement(false);
+    this.rebuildGraph();
+    this.scanForRoom();
+    this.renderTray();
+  }
+
+  /**
+   * The session refused our objects on these cells: another player had already put something
+   * there this round (first come, first served). They go back in hand, with any of our spikes
+   * that leaned on them, and the session ignored a "done" sent with them, so we can place again.
+   */
+  private onPlacementTaken(cells: ReadonlyArray<{ x: number; y: number }>): void {
+    const lost = new Set(cells.map(({ x, y }) => `${x},${y}`));
+    const removed = this.pending.filter((p) => lost.has(`${p.x},${p.y}`));
+    const leaning = this.pending.filter((p) => {
+      if (removed.includes(p) || !OBJECT_DEFS[p.kind].needsSupport) return false;
+      const s = supportCell(p.x, p.y, p.dir ?? defaultDir(p.kind));
+      return removed.some((r) => r.x === s.x && r.y === s.y);
+    });
+    const back = [...removed, ...leaning];
+    for (const p of back) {
+      this.offer[p.card]!.used = false;
+      this.discarded.delete(p.card);
+    }
+    this.pending = this.pending.filter((p) => !back.includes(p));
+    this.validated = false;
+    const first = removed[0];
+    if (first) {
+      // An old answer may find the object already taken back: then there is nothing to say.
+      this.selected = first.card;
+      this.showRefusal(
+        first.x,
+        first.y,
+        leaning.length > 0
+          ? "Un autre joueur a déjà posé un piège ici (tes pics qui s'y appuyaient reviennent aussi)"
+          : "Un autre joueur a déjà posé un piège ici",
+      );
+    } else if (this.selected === null && this.chosenCount() < this.needed) {
+      this.selected = this.nextFreeCard();
+    }
+    // The session kept the rest of our choice, the leaning spikes included: send it again.
     this.sendPlacement(false);
     this.rebuildGraph();
     this.scanForRoom();

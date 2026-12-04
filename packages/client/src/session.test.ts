@@ -303,7 +303,7 @@ describe("GameSession", () => {
     expect(io.last("countdown", "a")!.objects.filter((o) => o.ownerId === "a")).toHaveLength(0);
   });
 
-  it("tells who ran out of time how many objects they never placed, and names cells already taken", () => {
+  it("tells who ran out of time how many objects they never placed, a cell already taken included", () => {
     const { io, s } = setup();
     s.addPlayer("a", "A");
     s.addPlayer("b", "B");
@@ -321,11 +321,14 @@ describe("GameSession", () => {
       ],
       done: false,
     });
+    // "a" hears at once that (5, 0) is taken: that object goes back to their hand...
+    expect(io.last("placementTaken", "a")!.cells).toEqual([{ x: 5, y: 0 }]);
     io.advance(35_000 + TIMING.placementGrace);
+    // ...so, not placed again before the timer, it counts as never placed, not as refused.
     const ca = io.last("countdown", "a")!;
-    expect(ca.unplaced).toBe(1);
-    expect(ca.refusedObjects).toEqual([{ kind: pa.offer[0]!, reason: "taken" }]);
-    expect(ca.refused).toBe(1);
+    expect(ca.unplaced).toBe(2);
+    expect(ca.refusedObjects).toEqual([]);
+    expect(ca.refused).toBe(0);
     expect(ca.objects.filter((o) => o.ownerId === "a")).toHaveLength(1);
     const cb = io.last("countdown", "b")!;
     expect(cb.unplaced).toBe(0);

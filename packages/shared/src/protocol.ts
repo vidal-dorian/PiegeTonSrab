@@ -180,6 +180,12 @@ export type ServerMessage =
       /** You already validated it (rejoining after "Valider la pose"). */
       done: boolean;
     }
+  /**
+   * Your objects on these cells were refused and dropped from your choice: another player had
+   * already put one of this round's objects there. Any "done" in the same message was ignored.
+   * Only sent to the player who tried the cell (placement stays hidden).
+   */
+  | { type: "placementTaken"; cells: Array<{ x: number; y: number }> }
   /** Who has validated their placement. Never where (placement is hidden). */
   | { type: "placedStatus"; done: string[] }
   | {
@@ -191,7 +197,8 @@ export type ServerMessage =
       /**
        * Your objects refused at the end of placement, and why: "path" (together with the others'
        * objects it would have cut the last path to the finish; for an eraser, removing its target
-       * would), "taken" (a player who validated before you put something on that cell),
+       * would), "taken" (another player's object got that cell first; normally already refused
+       * during placement with "placementTaken"),
        * "invalid" (a cell where nothing can go), "gone" (an eraser whose target was already erased).
        */
       refusedObjects?: RefusedObject[];

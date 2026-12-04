@@ -161,17 +161,82 @@ describe("placement of turned objects", () => {
     deal(s, "a", ["platform"]);
     deal(s, "b", ["spikes"]);
     deal(s, "c", ["saw"]);
-    // Applied in the order players validated: c's saw takes (9, 0) first, so a's platform is
-    // refused, and b's spikes (pointing right from (10, 0)) are left leaning on a saw.
+    // c's saw takes (9, 0) first, so a's platform is refused there at once, and b's spikes
+    // (pointing right from (10, 0)) are left leaning on a saw.
     s.handle("c", { type: "placement", objects: [{ kind: "saw", x: 9, y: 0 }], done: true });
     io.advance(100);
     s.handle("a", { type: "placement", objects: [{ kind: "platform", x: 9, y: 0 }], done: true });
+    expect(io.last("placementTaken", "a")!.cells).toEqual([{ x: 9, y: 0 }]);
+    s.handle("a", { type: "placement", objects: [], done: true });
     io.advance(100);
     s.handle("b", { type: "placement", objects: [{ kind: "spikes", x: 10, y: 0, dir: 2 }], done: true });
-    expect(io.last("countdown", "a")!.refusedObjects).toEqual([{ kind: "platform", reason: "taken" }]);
+    expect(io.last("countdown", "a")!.refusedObjects).toEqual([]);
     expect(io.last("countdown", "b")!.refusedObjects).toEqual([{ kind: "spikes", reason: "support" }]);
     expect(io.last("countdown", "c")!.refusedObjects).toEqual([]);
     expect(io.last("countdown", "b")!.objects.map((o) => o.kind)).toEqual(["saw"]);
+  });
+
+  describe("two players on the same cell (first come, first served)", () => {
+    it("the second one is told at once, and the cell is dropped from their choice", () => {
+      const { io, s } = toPlacement(openField, ["a", "b"]);
+      deal(s, "a", ["saw"]);
+      deal(s, "b", ["platform", "saw"]);
+      s.handle("a", { type: "placement", objects: [{ kind: "saw", x: 9, y: 0 }], done: false });
+      expect(io.last("placementTaken", "a")).toBeUndefined();
+      s.handle("b", {
+        type: "placement",
+        objects: [
+          { kind: "platform", x: 5, y: 0 },
+          { kind: "saw", x: 9, y: 0 },
+        ],
+        done: true,
+      });
+      // Only b hears about it, and only the cell: never what is there nor whose it is.
+      expect(io.sent.filter((m) => m.msg.type === "placementTaken")).toEqual([
+        { to: "b", msg: { type: "placementTaken", cells: [{ x: 9, y: 0 }] } },
+      ]);
+      // b's "done" was ignored: b has an object back in hand.
+      expect(io.last("placedStatus")!.done).toEqual([]);
+      // b puts the saw elsewhere and validates; a validates: both saws are in the level.
+      s.handle("b", {
+        type: "placement",
+        objects: [
+          { kind: "platform", x: 5, y: 0 },
+          { kind: "saw", x: 11, y: 0 },
+        ],
+        done: true,
+      });
+      s.handle("a", { type: "placement", objects: [{ kind: "saw", x: 9, y: 0 }], done: true });
+      const cd = io.last("countdown", "b")!;
+      expect(cd.refusedObjects).toEqual([]);
+      expect(cd.objects.map((o) => [o.ownerId, o.kind, o.x]).sort()).toEqual([
+        ["a", "saw", 9],
+        ["b", "platform", 5],
+        ["b", "saw", 11],
+      ]);
+    });
+
+    it("the cell is free again once its first owner takes the object back", () => {
+      const { io, s } = toPlacement(openField, ["a", "b"]);
+      deal(s, "a", ["saw"]);
+      deal(s, "b", ["saw"]);
+      s.handle("a", { type: "placement", objects: [{ kind: "saw", x: 9, y: 0 }], done: false });
+      s.handle("b", { type: "placement", objects: [{ kind: "saw", x: 9, y: 0 }], done: false });
+      expect(io.last("placementTaken", "b")!.cells).toEqual([{ x: 9, y: 0 }]);
+      // a moves its saw: b may now take (9, 0), and a may not come back to it.
+      s.handle("a", { type: "placement", objects: [{ kind: "saw", x: 12, y: 0 }], done: false });
+      const before = io.all("placementTaken").length;
+      s.handle("b", { type: "placement", objects: [{ kind: "saw", x: 9, y: 0 }], done: true });
+      expect(io.all("placementTaken").length).toBe(before);
+      s.handle("a", { type: "placement", objects: [{ kind: "saw", x: 9, y: 0 }], done: true });
+      expect(io.last("placementTaken", "a")!.cells).toEqual([{ x: 9, y: 0 }]);
+      s.handle("a", { type: "placement", objects: [{ kind: "saw", x: 12, y: 0 }], done: true });
+      const cd = io.last("countdown", "a")!;
+      expect(cd.objects.map((o) => [o.ownerId, o.x]).sort()).toEqual([
+        ["a", 12],
+        ["b", 9],
+      ]);
+    });
   });
 
   it("spikes against a block another player's eraser removes first get the reason 'support'", () => {
