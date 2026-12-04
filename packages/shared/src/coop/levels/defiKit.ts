@@ -280,3 +280,31 @@ export function hopUp(): Goal {
     },
   };
 }
+
+/** The moving platform drawn with `char` (its collider: x, y, w). */
+export function moverOf(w: CoopWorld, char: string): { x: number; y: number; w: number } {
+  return w.props.movers.find((m) => m.thing.char === char)!.collider;
+}
+
+/**
+ * Stand at `off` from the left end of the moving platform `char` (walking onto it, keeping one's
+ * spot while it carries everyone); never jumps.
+ */
+export function ride(char: string, off: number): Goal {
+  return {
+    label: `ride ${char} at ${off}`,
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      const dx = moverOf(c.w, char).x + off - b.cx;
+      return Math.abs(dx) > 0.12 ? (dx > 0 ? BIT_RIGHT : BIT_LEFT) : 0;
+    },
+  };
+}
+
+/** Every body stands on the moving platform `char`. */
+export function allOn(char: string): (w: CoopWorld) => boolean {
+  return (w) => {
+    const m = moverOf(w, char);
+    return w.bodies.every((b) => b.grounded && b.cx > m.x && b.cx < m.x + m.w && Math.abs(b.y + b.height - m.y) < 0.05);
+  };
+}

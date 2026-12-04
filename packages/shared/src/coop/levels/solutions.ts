@@ -35,6 +35,7 @@ import { shortcuts as defi08Shortcuts, solution as defi08Solution } from "./defi
 import { shortcuts as defi09Shortcuts, solution as defi09Solution } from "./defi09.solution";
 import { shortcuts as defi10Shortcuts, solution as defi10Solution } from "./defi10.solution";
 import { shortcuts as defi11Shortcuts, solution as defi11Solution } from "./defi11.solution";
+import { solution as defi12Solution } from "./defi12.solution";
 
 export interface LevelSolutions {
   solution: CoopSolution;
@@ -66,4 +67,5 @@ export const COOP_SOLUTIONS: Record<string, LevelSolutions> = {
   defi09: { solution: defi09Solution, shortcuts: defi09Shortcuts },
   defi10: { solution: defi10Solution, shortcuts: defi10Shortcuts },
   defi11: { solution: defi11Solution, shortcuts: defi11Shortcuts },
+  defi12: { solution: defi12Solution },
 };
