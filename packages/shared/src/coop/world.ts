@@ -875,10 +875,12 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
     this.won = false;
     this.restartHeld = 0;
     this.props.reset();
+    // Past a checkpoint flag (« Les Défis »): every thing as it was then, and everyone at the flag.
+    this.props.restoreCheckpoint();
     this.bodies.forEach((b, i) => {
       this.inside[i] = false;
       this.colliders[i]!.off = false;
-      const s = this.level.spawns[i]!;
+      const s = this.props.spawnOf(i);
       b.placeInCell(s.x, s.y);
       this.syncCollider(i);
       const c = this.colliders[i]!;
@@ -1076,6 +1078,7 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
 
     this.referee();
     this.checkDeaths();
+    if (this.dying === 0 && this.props.flags.length > 0) this.props.checkFlags(this);
     if (this.dying === 0 && this.inside.every((x) => x)) {
       this.won = true;
       this.events.push({ kind: "win" });
@@ -1174,7 +1177,8 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       // How long the wall would still have taken to reach his back (the referee's « Le Redoublant »).
       const front = this.props.deadlineX(this.levelTick) ?? dl.x0;
       this.stats.lastIn = i;
-      this.stats.lastInMargin = (b.x - front) / dl.speed + Math.max(0, dl.delay - this.levelTick * COOP_DT);
+      const gap = this.props.wallDir > 0 ? b.x - front : front - (b.x + b.width);
+      this.stats.lastInMargin = gap / dl.speed + Math.max(0, dl.delay - (this.levelTick - this.props.wallTick) * COOP_DT);
     }
     this.inside[i] = true;
     b.x = door.x + door.w / 2 - b.width / 2;

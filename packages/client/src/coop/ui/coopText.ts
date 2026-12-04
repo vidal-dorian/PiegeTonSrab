@@ -2,13 +2,23 @@
  * Short texts of the co-op screens (French, in-game): level names, the level to resume, the clock, attempts, and how
  * long Claude's bubbles stay up, and the lobby's "Réactivité" setting. Pure functions, tested.
  */
-import type { CoopLevelDef } from "@game/shared/coop";
+import { COOP_CHALLENGES, type CoopLevelDef } from "@game/shared/coop";
 import type { PredictionChoice, Reactivity } from "../net/reactivity";
 
-/** "Niveau 3 · L'Amphi" for a campaign level; a level outside the campaign keeps its name. */
+/**
+ * "Niveau 3 · L'Amphi" for a campaign level, "Défi 8 · La Cheminée" for a challenge; any other
+ * level keeps its name.
+ */
 export function levelLabel(levels: readonly CoopLevelDef[], def: CoopLevelDef): string {
   const i = levels.findIndex((l) => l.id === def.id);
-  return i >= 0 ? `Niveau ${i + 1} · ${def.name}` : def.name;
+  if (i >= 0) return `Niveau ${i + 1} · ${def.name}`;
+  const c = COOP_CHALLENGES.findIndex((l) => l.id === def.id);
+  return c >= 0 ? `Défi ${c + 1} · ${def.name}` : def.name;
+}
+
+/** The challenges' tiles (« Les Défis »): « Défi 8 · La Cheminée », ticked when cleared on this computer. */
+export function challengeChoices(challenges: readonly CoopLevelDef[], cleared: ReadonlySet<string>): Array<{ label: string; name: string; tags: string; cleared: boolean }> {
+  return challenges.map((def) => ({ label: levelLabel([], def), name: def.name, tags: def.tags ?? "", cleared: cleared.has(def.id) }));
 }
 
 /** The level the lobby preselects to resume where the group stopped (progress.ts). */
@@ -43,7 +53,7 @@ export function lobbyStart(connected: number, allowSolo: boolean, levelCount: nu
   const resuming = resume !== null && selected === resume.index;
   return {
     allowed,
-    storyLabel: allowed && connected < 2 ? "Lancer seul (test)" : "Lancer l'histoire",
+    storyLabel: allowed && connected < 2 ? "L'histoire de Ruben (seul, test)" : "L'histoire de Ruben",
     selected,
     playLabel: resuming ? `Reprendre au ${resume.level}` : `Commencer au niveau ${selected + 1}`,
     primary: resume ? "play" : "story",

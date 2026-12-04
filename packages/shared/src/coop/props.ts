@@ -86,6 +86,14 @@ export const PROPS = {
   fragileWeight: 2,
   /** Spikes: depth of the deadly strip from the base of their cell, cells. */
   spikeDepth: 0.45,
+  /** A crumbling floor gives way this long after something stood on it, seconds. */
+  crumbleDelay: 0.6,
+  /** ... and comes back this long after it gave way (once free), seconds. */
+  crumbleBack: 3,
+  /** A conveyor belt's speed, cells/s. */
+  beltSpeed: 2.5,
+  /** Acid: how deep a body's feet may dip into it before it kills (its surface ripples), cells. */
+  acidGrace: 0.1,
 } as const;
 
 const DERIVED = deriveMovement(COOP_MOVEMENT);
@@ -174,6 +182,8 @@ export interface PlateState {
   latch: boolean;
   /** Bodies standing on it after the last step (the referee's blame; not saved). */
   on: number[];
+  /** A timed plate's countdown (ThingDef plate `timer`), seconds, or null. */
+  timer: number | null;
 }
 
 export interface GateState {
@@ -273,6 +283,35 @@ export interface FragileState {
 export interface SpikesState {
   thing: CoopThing;
   dir: SpikeDir;
+  /** A/B spikes: out only while this shelf group is active (null: always out). */
+  group: "A" | "B" | null;
+}
+
+export interface CrumbleState {
+  thing: CoopThing;
+  collider: BoxCollider;
+  delay: number;
+  back: number;
+  /** Seconds since something first stood on it (-1: untouched), then since it gave way. */
+  t: number;
+  broken: boolean;
+}
+
+export interface BeltState {
+  thing: CoopThing;
+  collider: BoxCollider;
+  /** Cells per step, signed. */
+  step: number;
+}
+
+export interface FlagState {
+  thing: CoopThing;
+  /** Where each body respawns from it, in body order (as level.spawns). */
+  spawns: Array<{ x: number; y: number }>;
+  wall: number | null;
+  acid: number | null;
+  /** The wall turns round here (« Les Défis »' snaking levels): its new heading. */
+  turn: 1 | -1 | null;
 }
 
 /** What the props need from the world. */
@@ -364,7 +403,9 @@ export type PropEvent =
   | { kind: "catapult"; thing: number; by: number; height: number }
   /** A guided bar (crate `rack`) went back home. */
   | { kind: "rack"; thing: number }
-  | { kind: "plate"; thing: number; active: boolean; body: number };
+  | { kind: "plate"; thing: number; active: boolean; body: number }
+  /** The whole team reached a checkpoint flag. */
+  | { kind: "flag"; thing: number };
 
 /**
  * Whether a press does the opposite of the terminal's prompt: Ruben's always do, except at a
@@ -396,6 +437,29 @@ export class CoopProps {
   readonly terminals: TerminalState[] = [];
   readonly fragiles: FragileState[] = [];
   readonly spikes: SpikesState[] = [];
+  readonly crumbles: CrumbleState[] = [];
+  readonly belts: BeltState[] = [];
+  readonly flags: FlagState[] = [];
+  /** The checkpoint flag the team reached (-1: none, the start), and every thing's state then. */
+  checkpoint = -1;
+  checkpointState: number[] = [];
+  /**
+   * The checkpoint was reached since the last restart: the deadline and the acid go on from where
+   * they were (they start again from the flag's `wall` / `acid` only at a restart).
+   */
+  checkpointFresh = false;
+  /** The flags the team already reached (bit k: flag k), each a checkpoint once, in any order. */
+  flagsReached = 0;
+  /**
+   * The deadline wall's current leg: its front leaves `wallFrom` heading `wallDir` once
+   * `deadline.delay` seconds have passed since level tick `wallTick` (a flag with a `turn` starts a
+   * new leg; a restart starts the checkpoint's, with the heading the wall had there).
+   */
+  wallFrom = 0;
+  wallDir: 1 | -1 = 1;
+  wallTick = 0;
+  /** The wall's heading when the team reached the checkpoint. */
+  checkpointWallDir: 1 | -1 = 1;
   /** Links set by terminals (on/off), in a fixed order. */
   readonly latchLinks: string[] = [];
   latches: boolean[] = [];
@@ -443,6 +507,7 @@ export class CoopProps {
             active: false,
             load: 0,
             on: [],
+            timer: d.timer ?? null,
           });
           break;
         case "gate":
@@ -510,8 +575,24 @@ export class CoopProps {
           this.fragiles.push({ thing: t, collider: make(t.x, t.y, t.w, t.h, "solid"), broken: false, load: 0 });
           break;
         case "spikes":
-          this.spikes.push({ thing: t, dir: d.dir });
+          this.spikes.push({ thing: t, dir: d.dir, group: d.group ?? null });
           break;
+        case "crumble":
+          this.crumbles.push({ thing: t, collider: make(t.x, t.y, t.w, t.h, "solid"), delay: d.delay ?? PROPS.crumbleDelay, back: d.back ?? PROPS.crumbleBack, t: -1, broken: false });
+          break;
+        case "belt":
+          this.belts.push({ thing: t, collider: make(t.x, t.y, t.w, t.h, "solid"), step: d.dir * (d.speed ?? PROPS.beltSpeed) * COOP_DT });
+          break;
+        case "flag": {
+          const sy = t.y + t.h - 1;
+          const spawns: Array<{ x: number; y: number }> = [];
+          for (let i = 0; i < COOP.maxPlayers; i++) {
+            const k = level.def.rubenSpawnsLeft && i < players ? players - 1 - i : i;
+            spawns.push({ x: t.x + Math.min(k, t.w - 1), y: sy });
+          }
+          this.flags.push({ thing: t, spawns, wall: d.wall ?? null, acid: d.acid ?? null, turn: d.turn ?? null });
+          break;
+        }
         case "wall":
           break;
       }
@@ -554,6 +635,9 @@ export class CoopProps {
 
   /** Everything back as at the start of an attempt. */
   reset(): void {
+    this.wallFrom = this.level.deadline?.x0 ?? 0;
+    this.wallDir = 1;
+    this.wallTick = 0;
     for (const p of this.plates) {
       p.hold = 0;
       p.active = false;
@@ -600,6 +684,11 @@ export class CoopProps {
       f.broken = false;
       f.load = 0;
       f.collider.off = false;
+    }
+    for (const c of this.crumbles) {
+      c.t = -1;
+      c.broken = false;
+      c.collider.off = false;
     }
     this.keyCarrier = this.level.key ? -1 : -2;
     this.doorOpen = !this.level.key;
@@ -706,6 +795,9 @@ export class CoopProps {
       m.p = p;
     }
     this.placeKinematic(host.levelTick);
+    // Conveyor belts stay where they are but carry what stands on them, like a platform moving by
+    // their speed: the world moves their riders (and crates) by their dx.
+    for (const b of this.belts) b.collider.dx = b.step;
   }
 
   /**
@@ -1023,7 +1115,7 @@ export class CoopProps {
       p.on = on;
       const pressed = p.exact ? p.load === p.need : p.load >= p.need;
       const was = p.active;
-      if (pressed) p.hold = PROPS.plateHold;
+      if (pressed) p.hold = p.timer ?? PROPS.plateHold;
       else p.hold = Math.max(0, p.hold - COOP_DT);
       p.active = pressed || p.hold > 0 || (p.latch && was);
       // This plate turns its link on: whoever just stepped on is remembered for the blame.
@@ -1098,6 +1190,30 @@ export class CoopProps {
         f.broken = true;
         f.collider.off = true;
         host.emit({ kind: "crack", thing: f.thing.index });
+      }
+    }
+
+    // Crumbling floors: once stood on, they give way after their delay, and come back later.
+    for (const c of this.crumbles) {
+      if (!c.broken) {
+        if (c.t < 0 && host.standersOn(c.collider.id).length > 0) c.t = 0;
+        if (c.t >= 0) {
+          c.t += COOP_DT;
+          if (c.t >= c.delay - 1e-9) {
+            c.broken = true;
+            c.t = 0;
+            c.collider.off = true;
+            host.emit({ kind: "crack", thing: c.thing.index });
+          }
+        }
+      } else {
+        c.t += COOP_DT;
+        const k = c.collider;
+        if (c.t >= c.back - 1e-9 && !this.boxOccupied(host, k.x, k.y, k.w, k.h)) {
+          c.broken = false;
+          c.t = -1;
+          k.off = false;
+        }
       }
     }
 
@@ -1320,6 +1436,7 @@ export class CoopProps {
     if (this.touchesVoid(x, y, w, h)) return "hazard";
     const d = PROPS.spikeDepth;
     for (const s of this.spikes) {
+      if (s.group !== null && s.group !== this.active) continue;
       const t = s.thing;
       let r: [number, number, number, number];
       if (s.dir === "up") r = [t.x, t.y + t.h - d, t.w, d];
@@ -1328,16 +1445,89 @@ export class CoopProps {
       else r = [t.x, t.y, d, t.h];
       if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]) return "hazard";
     }
-    const dl = this.deadlineX(levelTick);
-    if (dl !== null && x < dl) return "deadline";
+    if (this.behindWall(x, w, levelTick)) return "deadline";
+    const acid = this.acidY(levelTick);
+    if (acid !== null && y + h > acid + PROPS.acidGrace) return "deadline";
     return null;
   }
 
-  /** Front of the deadline wall, cells, or null without one. */
+  /** The checkpoint flag reached, or null. */
+  private get flag(): FlagState | null {
+    return this.checkpoint >= 0 ? (this.flags[this.checkpoint] ?? null) : null;
+  }
+
+  /** Front of the deadline wall, cells, or null without one (from the checkpoint's `wall` once one is reached). */
   deadlineX(levelTick: number): number | null {
     const d = this.level.deadline;
     if (!d) return null;
-    return d.x0 + Math.max(0, levelTick * COOP_DT - d.delay) * d.speed;
+    return this.wallFrom + this.wallDir * Math.max(0, (levelTick - this.wallTick) * COOP_DT - d.delay) * d.speed;
+  }
+
+  /** Whether a box is behind the deadline's front (on the side it comes from). */
+  private behindWall(x: number, w: number, levelTick: number): boolean {
+    const dl = this.deadlineX(levelTick);
+    if (dl === null) return false;
+    return this.wallDir > 0 ? x < dl : x + w > dl;
+  }
+
+  /** The acid's surface, cells (a y), or null without acid (from the checkpoint's `acid` once one is reached). */
+  acidY(levelTick: number): number | null {
+    const a = this.level.acid;
+    if (!a) return null;
+    return Math.max(a.top, ((this.checkpointFresh ? null : this.flag?.acid) ?? a.y0) - Math.max(0, levelTick * COOP_DT - a.delay) * a.speed);
+  }
+
+  /** Where body i (re)spawns: at the checkpoint flag reached, else at the level's start. */
+  spawnOf(i: number): { x: number; y: number } {
+    return this.flag?.spawns[i] ?? this.level.spawns[i]!;
+  }
+
+  /**
+   * After a step: a flag not reached yet with the whole team (everyone out of the door) standing in
+   * it becomes the checkpoint, with every thing's state now. Returns whether one did.
+   */
+  checkFlags(host: PropsHost): boolean {
+    for (let k = 0; k < this.flags.length; k++) {
+      if (this.flagsReached & (1 << k)) continue;
+      const t = this.flags[k]!.thing;
+      let all = true;
+      for (let i = 0; i < host.bodies.length && all; i++) {
+        if (host.isInside(i)) continue;
+        const b = host.bodies[i]!;
+        all = host.isGrounded(i) && b.cx >= t.x && b.cx <= t.x + t.w && b.y + b.height > t.y && b.y < t.y + t.h + 0.05;
+      }
+      if (!all) continue;
+      this.checkpoint = k;
+      this.flagsReached |= 1 << k;
+      this.checkpointFresh = true;
+      const f = this.flags[k]!;
+      if (f.turn !== null && this.level.deadline) {
+        this.wallFrom = f.wall ?? this.level.deadline.x0;
+        this.wallDir = f.turn;
+        this.wallTick = host.levelTick;
+      }
+      this.checkpointWallDir = this.wallDir;
+      this.checkpointState = this.saveCore();
+      host.emit({ kind: "flag", thing: t.index });
+      return true;
+    }
+    return false;
+  }
+
+  /** At a restart: every thing as it was when the team reached the checkpoint (after reset()). */
+  restoreCheckpoint(): void {
+    this.checkpointFresh = false;
+    this.wallFrom = this.flag?.wall ?? this.level.deadline?.x0 ?? 0;
+    this.wallDir = this.checkpoint >= 0 ? this.checkpointWallDir : 1;
+    this.wallTick = 0;
+    if (this.checkpoint < 0 || this.checkpointState.length === 0) return;
+    this.loadCore(this.checkpointState, 0);
+    // Nobody stands anywhere yet: the weights are measured again from the next step.
+    for (const p of this.plates) p.on = [];
+    for (const c of this.colliders) {
+      c.dx = 0;
+      c.dy = 0;
+    }
   }
 
   private touchesVoid(x: number, y: number, w: number, h: number): boolean {
@@ -1352,6 +1542,32 @@ export class CoopProps {
 
   /** The whole state as numbers, in a fixed order (snapshots, prediction, hashes). */
   save(): number[] {
+    const out = this.saveCore();
+    // Only levels with a checkpoint flag carry it (every other level's snapshot is unchanged).
+    if (this.flags.length > 0) {
+      out.push(this.checkpoint, this.checkpointFresh ? 1 : 0, this.flagsReached, this.wallFrom, this.wallDir, this.wallTick, this.checkpointWallDir);
+      out.push(this.checkpointState.length, ...this.checkpointState);
+    }
+    return out;
+  }
+
+  load(v: readonly number[], levelTick: number): void {
+    const o = this.loadCore(v, levelTick);
+    if (this.flags.length > 0) {
+      this.checkpoint = v[o] ?? -1;
+      this.checkpointFresh = v[o + 1] === 1;
+      this.flagsReached = v[o + 2] ?? 0;
+      this.wallFrom = v[o + 3] ?? 0;
+      this.wallDir = v[o + 4] === -1 ? -1 : 1;
+      this.wallTick = v[o + 5] ?? 0;
+      this.checkpointWallDir = v[o + 6] === -1 ? -1 : 1;
+      const len = v[o + 7] ?? 0;
+      this.checkpointState = v.slice(o + 8, o + 8 + len);
+    }
+  }
+
+  /** Every thing's state, without the checkpoint's (what a checkpoint keeps). */
+  private saveCore(): number[] {
     const out: number[] = [];
     for (const c of this.crates) {
       const s = c.support;
@@ -1373,10 +1589,13 @@ export class CoopProps {
     out.push(this.active === "A" ? 0 : 1, this.switchCooldown, this.keyCarrier, this.doorOpen ? 1 : 0, this.doorOpener);
     // Only levels with a `perJump` switch carry it (every other level's snapshot is unchanged).
     if (this.switches.some((s) => s.perJump)) out.push(this.switchSpent);
+    // The challenges' things (« Les Défis »): only levels that have them.
+    for (const c of this.crumbles) out.push(c.t, c.broken ? 1 : 0);
     return out;
   }
 
-  load(v: readonly number[], levelTick: number): void {
+  /** Loads what saveCore wrote; returns how many numbers it read. */
+  private loadCore(v: readonly number[], levelTick: number): number {
     let o = 0;
     const next = () => v[o++] ?? 0;
     for (const c of this.crates) {
@@ -1443,8 +1662,15 @@ export class CoopProps {
     this.doorOpen = next() === 1;
     this.doorOpener = next();
     if (this.switches.some((s) => s.perJump)) this.switchSpent = next();
+    for (const c of this.crumbles) {
+      c.t = next();
+      c.broken = next() === 1;
+      c.collider.off = c.broken;
+    }
     this.computeSignals();
     this.placeKinematic(levelTick);
+    for (const b of this.belts) b.collider.dx = 0;
+    return o;
   }
 }
 

@@ -75,6 +75,7 @@ const DEPTH = {
   keyHome: 2.62,
   over: 2.7,
   keyCarried: 5,
+  dark: 5.2,
   deadline: 5.5,
 } as const;
 
@@ -87,6 +88,9 @@ const TERMINAL_FLASH_MS = 700;
 const BUMP_MS = 160;
 /** Height of the striped band drawn on top of a non-slip floor, pixels. */
 const GRIP_BAND = 9;
+/** How far each player sees in a dark zone, cells. */
+const DARK_SIGHT = 3.2;
+const ACID = 0x8fd14f;
 
 /** Terrain as drawn by the level view: glass and team-size walls are drawn by the things instead. */
 export function drawableTerrain(level: CoopLevel): Level {
@@ -123,6 +127,9 @@ export class ThingViews {
   private key: Phaser.GameObjects.Image | null = null;
   private door: { img: Phaser.GameObjects.Image; count: Label } | null = null;
   private deadline: Phaser.GameObjects.Image[] = [];
+
+  private spikeViews: Array<{ img: Phaser.GameObjects.Image; group: "A" | "B" | null }> = [];
+  private dark: Phaser.GameObjects.Graphics | null = null;
 
   constructor(
     private scene: Phaser.Scene,
@@ -603,7 +610,13 @@ export class ThingViews {
       for (const open of [false, true]) a.add(`door-${open ? "open" : "closed"}`, -8, -8, door.w * C + 20, door.h * C + 14, (ctx) => drawDoor(ctx, door.w * C, door.h * C, open));
     }
     // The deadline's front edge.
-    if (level.deadline) a.add("deadline", -DEADLINE_EDGE - 2, 0, DEADLINE_EDGE + 10, DEADLINE_TILE, drawDeadlineTile);
+    if (level.deadline) {
+      a.add("deadline", -DEADLINE_EDGE - 2, 0, DEADLINE_EDGE + 10, DEADLINE_TILE, (ctx) => drawDeadlineTile(ctx, 1));
+      // Coming from the right (a flag turned it round, « Les Défis »).
+      if (level.def.legend && Object.values(level.def.legend).some((d) => d.kind === "flag" && d.turn === -1)) {
+        a.add("deadlineLeft", -10, 0, DEADLINE_EDGE + 12, DEADLINE_TILE, (ctx) => drawDeadlineTile(ctx, -1));
+      }
+    }
   }
 
   private balancePairs(): Array<{ left: CoopThing; right: CoopThing }> {
@@ -680,7 +693,11 @@ export class ThingViews {
       const name = fragileFrame(t, "intact");
       this.fragiles.push({ img: this.img(name, t.x * C, t.y * C, DEPTH.props), name });
     }
-    for (const t of thingsOf("spikes")) this.img(`spikes-${t.index}`, 0, 0, DEPTH.over);
+    for (const t of thingsOf("spikes")) {
+      const group = t.def.kind === "spikes" ? (t.def.group ?? null) : null;
+      this.spikeViews.push({ img: this.img(`spikes-${t.index}`, 0, 0, DEPTH.over), group });
+    }
+    if (level.def.dark && level.def.dark.length > 0) this.dark = this.track(this.scene.add.graphics().setDepth(DEPTH.dark));
     for (let i = 0; this.atlas.has(`void-${i}`); i++) this.img(`void-${i}`, 0, 0, DEPTH.over);
     for (let i = 0; this.atlas.has(`glass-${i}`); i++) this.img(`glass-${i}`, 0, 0, DEPTH.over);
     for (let i = 0; this.atlas.has(`stop-${i}`); i++) this.img(`stop-${i}`, 0, 0, DEPTH.under);
@@ -928,20 +945,58 @@ export class ThingViews {
       this.setLabel(this.door.count, `${inside.length}/${world.bodies.length}`);
     }
 
+    // A/B spikes: drawn faint while retracted (the other group is active).
+    for (const v of this.spikeViews) v.img.setAlpha(v.group === null || v.group === p.active ? 1 : 0.22);
+
+    // Timed plates: the seconds left once nobody presses them any more.
+    p.plates.forEach((s, i) => {
+      if (s.timer === null || !s.active || s.hold <= 0 || s.hold >= s.timer - COOP_DT / 2) return;
+      this.setLabel(this.plates[i]!.label, `${Math.ceil(s.hold)} s`);
+    });
+
+    // Crumbling floors: shaking once stepped on, a dashed outline while gone.
+    for (const c of p.crumbles) drawCrumble(back, c.thing, c.broken, c.t, c.delay, t);
+
+    // Conveyor belts: chevrons marching the way they carry.
+    for (const b of p.belts) drawBelt(back, b.thing, Math.sign(b.step), t * Math.abs(b.step / COOP_DT));
+
+    // Checkpoint flags: white until the whole team reaches one, then orange.
+    p.flags.forEach((f, k) => drawFlag(back, f.thing, (p.flagsReached & (1 << k)) !== 0, t));
+
+    // Rising acid.
+    const acid = p.acidY(frame.levelTick);
+    if (acid !== null && acid < this.level.height + 2) drawAcid(this.top, acid, this.level.width, this.level.height, t);
+
+    // Dark zones: only circles around the players and the lamps are seen.
+    if (this.dark) drawDark(this.dark, visibleZones(this.level.def.dark ?? [], this.scene.cameras.main.worldView), [...frame.bodies.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2, r: DARK_SIGHT })), ...(this.level.def.lamps ?? [])]);
+
     // The deadline wall.
     const dl = p.deadlineX(frame.levelTick);
     const showWall = dl !== null && dl > -2;
-    for (const tile of this.deadline) tile.setVisible(showWall).setX((dl ?? 0) * C);
-    if (showWall && dl !== null) {
+    const left = p.wallDir < 0;
+    for (const tile of this.deadline) {
+      this.atlas.set(tile, left ? "deadlineLeft" : "deadline");
+      tile.setVisible(left ? dl !== null && dl < this.level.width + 2 : showWall).setX((dl ?? 0) * C);
+    }
+    if (dl !== null && !left && showWall) {
       const fx = dl * C - DEADLINE_EDGE + 1;
       if (fx > -3 * C) {
         this.top.fillStyle(RED, 1);
         this.top.fillRect(-3 * C, -2 * C, fx + 3 * C, (this.level.height + 4) * C);
       }
+    } else if (dl !== null && left) {
+      const fx = dl * C + DEADLINE_EDGE - 1;
+      const end = (this.level.width + 3) * C;
+      if (fx < end) {
+        this.top.fillStyle(RED, 1);
+        this.top.fillRect(fx, -2 * C, end - fx, (this.level.height + 4) * C);
+      }
     }
   }
 
   destroy(): void {
+    this.dark = null;
+    this.spikeViews = [];
     for (const o of this.objects) o.destroy();
     this.objects = [];
     this.atlas.destroy();
@@ -1549,9 +1604,12 @@ function drawDoor(ctx: CanvasRenderingContext2D, W: number, H: number, open: boo
   ctx.stroke();
 }
 
-function drawDeadlineTile(ctx: CanvasRenderingContext2D): void {
+/** A tile of the deadline wall, its front at x 0, coming from the left (dir 1) or the right (dir -1). */
+function drawDeadlineTile(ctx: CanvasRenderingContext2D, dir: 1 | -1): void {
   const w = DEADLINE_EDGE;
   const h = DEADLINE_TILE;
+  ctx.save();
+  ctx.scale(dir, 1);
   ctx.fillStyle = RED_CSS;
   ctx.fillRect(-w, 0, w, h);
   hatch(ctx, -w, 0, w, h, 12, INK_CSS, 3, 0.22);
@@ -1566,9 +1624,157 @@ function drawDeadlineTile(ctx: CanvasRenderingContext2D): void {
   ctx.lineWidth = 3;
   ctx.strokeStyle = INK_CSS;
   ctx.stroke();
+  ctx.restore();
   ctx.save();
-  ctx.translate(-w / 2 - 2, h / 2);
+  ctx.translate(dir * (-w / 2 - 2), h / 2);
   ctx.rotate(-Math.PI / 2);
   text(ctx, "DEADLINE", 0, 0, titleFont(21), WHITE_CSS, { stroke: INK_CSS, strokeWidth: 5 });
   ctx.restore();
+}
+
+// --- The challenges' things (Phaser graphics, every frame) ----------------------------------------
+
+function drawCrumble(g: Phaser.GameObjects.Graphics, th: CoopThing, broken: boolean, since: number, delay: number, t: number): void {
+  const X = th.x * C;
+  const Y = th.y * C;
+  const W = th.w * C;
+  const H = th.h * C;
+  if (broken) {
+    g.lineStyle(2, INK, 0.35);
+    for (let x = X; x < X + W; x += 10) g.lineBetween(x, Y, Math.min(x + 5, X + W), Y);
+    for (let x = X; x < X + W; x += 10) g.lineBetween(x, Y + H, Math.min(x + 5, X + W), Y + H);
+    return;
+  }
+  const shaking = since >= 0;
+  const dx = shaking ? Math.sin(t * 80) * 1.6 : 0;
+  const dy = shaking ? Math.min(1, since / delay) * 2 : 0;
+  g.fillStyle(INK, 1);
+  g.fillRect(X + dx + SHADOW_X * 0.5, Y + dy + SHADOW_Y * 0.5, W, H);
+  g.fillStyle(shaking ? 0xf3d3b8 : 0xeee3cf, 1);
+  g.fillRect(X + dx, Y + dy, W, H);
+  g.lineStyle(OUTLINE, INK, 1);
+  g.strokeRect(X + dx, Y + dy, W, H);
+  // Cracks between the cells: it is made of loose tiles.
+  g.lineStyle(1.5, INK, 0.8);
+  for (let i = 1; i < th.w; i++) {
+    const x = X + dx + i * C;
+    g.lineBetween(x, Y + dy, x + 3, Y + dy + H * 0.5);
+    g.lineBetween(x + 3, Y + dy + H * 0.5, x - 1, Y + dy + H);
+  }
+}
+
+function drawBelt(g: Phaser.GameObjects.Graphics, th: CoopThing, dir: number, travel: number): void {
+  const X = th.x * C;
+  const Y = th.y * C;
+  const W = th.w * C;
+  const H = th.h * C;
+  g.fillStyle(INK, 1);
+  g.fillRoundedRect(X, Y, W, H, Math.min(H / 2, 12));
+  g.fillStyle(0x5b5b66, 1);
+  g.fillRoundedRect(X + 3, Y + 3, W - 6, H - 6, Math.min(H / 2 - 3, 9));
+  // Rollers at both ends.
+  g.fillStyle(WHITE, 1);
+  g.fillCircle(X + H / 2, Y + H / 2, H / 2 - 7);
+  g.fillCircle(X + W - H / 2, Y + H / 2, H / 2 - 7);
+  // Chevrons along the top, moving.
+  const step = C * 0.9;
+  const off = (((travel * C) % step) + step) % step;
+  g.lineStyle(3, ORANGE, 1);
+  for (let x = X + H / 2 + (dir > 0 ? off : step - off); x < X + W - H / 2 - 4; x += step) {
+    const tip = x + dir * 5;
+    g.lineBetween(x - dir * 2, Y + 6, tip, Y + H / 2);
+    g.lineBetween(tip, Y + H / 2, x - dir * 2, Y + H - 6);
+  }
+}
+
+function drawFlag(g: Phaser.GameObjects.Graphics, th: CoopThing, reached: boolean, t: number): void {
+  // The pole stands on the flag box's floor, in its middle.
+  const px = (th.x + th.w / 2) * C;
+  const foot = (th.y + th.h) * C;
+  const top = foot - 3.2 * C;
+  g.lineStyle(4, INK, 1);
+  g.lineBetween(px, foot, px, top);
+  g.fillStyle(INK, 1);
+  g.fillCircle(px, top, 4);
+  const y0 = reached ? top + 4 : foot - 1.4 * C;
+  const wave = Math.sin(t * 5) * 4;
+  g.fillStyle(reached ? ORANGE : WHITE, 1);
+  g.lineStyle(2.5, INK, 1);
+  g.beginPath();
+  g.moveTo(px + 2, y0);
+  g.lineTo(px + 1.4 * C, y0 + 0.4 * C + wave);
+  g.lineTo(px + 2, y0 + 0.9 * C);
+  g.closePath();
+  g.fillPath();
+  g.strokePath();
+}
+
+function drawAcid(g: Phaser.GameObjects.Graphics, surface: number, width: number, height: number, t: number): void {
+  const y = surface * C;
+  const bottom = (height + 4) * C;
+  const left = -3 * C;
+  const right = (width + 3) * C;
+  g.fillStyle(ACID, 0.82);
+  g.beginPath();
+  g.moveTo(left, bottom);
+  for (let x = left; x <= right; x += 16) g.lineTo(x, y + Math.sin(x / 37 + t * 3) * 4);
+  g.lineTo(right, bottom);
+  g.closePath();
+  g.fillPath();
+  g.lineStyle(3, INK, 1);
+  g.beginPath();
+  for (let x = left; x <= right; x += 16) {
+    const wy = y + Math.sin(x / 37 + t * 3) * 4;
+    if (x === left) g.moveTo(x, wy);
+    else g.lineTo(x, wy);
+  }
+  g.strokePath();
+  // Bubbles.
+  g.fillStyle(WHITE, 0.7);
+  for (let k = 0; k < width; k += 3) {
+    const phase = (t * 0.7 + k * 0.37) % 1;
+    g.fillCircle((k + 0.5) * C, y + (1 - phase) * 2.5 * C, 2 + phase * 2);
+  }
+}
+
+/**
+ * Darkness over the zones, in half cells: opaque away from every light, fading near one (no
+ * subtraction in a Graphics, so the zone is drawn piece by piece).
+ */
+/** The dark zones cut to what the camera shows (cells), so a long dark stretch costs only its visible part. */
+function visibleZones(zones: ReadonlyArray<{ x: number; y: number; w: number; h: number }>, view: Phaser.Geom.Rectangle): Array<{ x: number; y: number; w: number; h: number }> {
+  const vx0 = Math.floor(view.x / C) - 1;
+  const vy0 = Math.floor(view.y / C) - 1;
+  const vx1 = Math.ceil((view.x + view.width) / C) + 1;
+  const vy1 = Math.ceil((view.y + view.height) / C) + 1;
+  const out: Array<{ x: number; y: number; w: number; h: number }> = [];
+  for (const z of zones) {
+    const x0 = Math.max(z.x, vx0);
+    const y0 = Math.max(z.y, vy0);
+    const x1 = Math.min(z.x + z.w, vx1);
+    const y1 = Math.min(z.y + z.h, vy1);
+    if (x1 > x0 && y1 > y0) out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+  }
+  return out;
+}
+
+function drawDark(g: Phaser.GameObjects.Graphics, zones: ReadonlyArray<{ x: number; y: number; w: number; h: number }>, lights: ReadonlyArray<{ x: number; y: number; r: number }>): void {
+  g.clear();
+  const S = 0.5;
+  for (const z of zones) {
+    const near = lights.filter((l) => l.x + l.r + 2 > z.x && l.x - l.r - 2 < z.x + z.w && l.y + l.r + 2 > z.y && l.y - l.r - 2 < z.y + z.h);
+    for (let y = z.y; y < z.y + z.h; y += S) {
+      for (let x = z.x; x < z.x + z.w; x += S) {
+        let a = 0.93;
+        for (const l of near) {
+          const d = Math.hypot(x + S / 2 - l.x, y + S / 2 - l.y) - l.r;
+          a = Math.min(a, Math.max(0, Math.min(0.93, (d + 1.5) * 0.45)));
+          if (a === 0) break;
+        }
+        if (a <= 0) continue;
+        g.fillStyle(0x15151c, a);
+        g.fillRect(x * C, y * C, S * C + 0.5, S * C + 0.5);
+      }
+    }
+  }
 }

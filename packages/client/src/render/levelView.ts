@@ -3,9 +3,10 @@
  * grid, white masses with light diagonal hatching, a black felt-pen outline on every exposed
  * edge and a solid offset shadow. Start pad, orange finish flag, handwritten labels.
  *
- * Everything static is drawn once, with the Canvas 2D API, into a single texture shown as one
- * image: big maps and thick masses cost nothing per frame. Only the grid stays a Graphics
- * object, because the debug panel can hide it.
+ * Everything static is drawn with the Canvas 2D API into textures of 2048 px a side, shown as
+ * images side by side and drawn only around the camera: thick masses cost nothing per frame and a
+ * map of any size costs a few tiles. Only the grid stays a Graphics object, because the debug panel
+ * can hide it.
  */
 import Phaser from "phaser";
 import { SPAWN_SEAT_OFFSETS, spawnCell, type Level } from "@game/shared";
@@ -54,6 +55,8 @@ const MARGIN_TOP = CELL_PX * 2;
 const MARGIN_SIDE = 8;
 
 let textureCounter = 0;
+/** Largest side of one terrain texture, pixels (every GPU takes 4096). */
+const TILE_PX = 2048;
 
 export interface DrawLevelOptions {
   /** Draw the race mode's dashed start mat and "départ" note (default true). */
@@ -74,21 +77,61 @@ export function drawLevel(scene: Phaser.Scene, level: Level, options: DrawLevelO
   for (let x = 0; x <= width; x++) grid.lineBetween(x * CELL_PX, 0, x * CELL_PX, height * CELL_PX);
   for (let y = 0; y <= height; y++) grid.lineBetween(0, y * CELL_PX, width * CELL_PX, y * CELL_PX);
 
-  const canvas = document.createElement("canvas");
-  canvas.width = width * CELL_PX + MARGIN_SIDE * 2;
-  canvas.height = height * CELL_PX + MARGIN_TOP + MARGIN_SIDE;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.translate(MARGIN_SIDE, MARGIN_TOP);
-    drawTerrain(ctx, level);
-    if (options.startPad !== false) drawStart(ctx, level);
-    if (level.finish) drawFinish(ctx, level.finish.x, level.finish.y);
-  }
-  const key = `terrain-${++textureCounter}`;
-  scene.textures.addCanvas(key, canvas);
-  scene.add.image(-MARGIN_SIDE, -MARGIN_TOP, key).setOrigin(0, 0);
+  // The terrain, in tiles of TILE_PX square drawn when the camera comes near and dropped when it
+  // is far: one texture past ~4096 px is not shown by every GPU, and the co-op challenges are far
+  // wider and taller than that (all their tiles at once would take gigabytes).
+  const totalW = width * CELL_PX + MARGIN_SIDE * 2;
+  const totalH = height * CELL_PX + MARGIN_TOP + MARGIN_SIDE;
+  const loops = solidOutlines(level).map((l) => l.map((p) => ({ x: p.x * CELL_PX, y: p.y * CELL_PX })));
+  const layer = scene.add.container(0, 0);
+  const tiles = new Map<string, { key: string; image: Phaser.GameObjects.Image }>();
+  const drawTile = (tx: number, ty: number) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.min(TILE_PX, totalW - tx);
+    canvas.height = Math.min(TILE_PX, totalH - ty);
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.translate(MARGIN_SIDE - tx, MARGIN_TOP - ty);
+      drawTerrain(ctx, level, loops, { x: tx - MARGIN_SIDE, y: ty - MARGIN_TOP, w: canvas.width, h: canvas.height });
+      if (options.startPad !== false) drawStart(ctx, level);
+      if (level.finish) drawFinish(ctx, level.finish.x, level.finish.y);
+    }
+    const key = `terrain-${++textureCounter}`;
+    scene.textures.addCanvas(key, canvas);
+    const image = scene.add.image(tx - MARGIN_SIDE, ty - MARGIN_TOP, key).setOrigin(0, 0);
+    layer.add(image);
+    tiles.set(`${tx},${ty}`, { key, image });
+  };
+  const dropTile = (id: string) => {
+    const t = tiles.get(id)!;
+    t.image.destroy();
+    if (scene.textures.exists(t.key)) scene.textures.remove(t.key);
+    tiles.delete(id);
+  };
+  /** The tiles around the view (one tile of margin), and none two tiles past it. */
+  const follow = () => {
+    const v = scene.cameras.main.worldView;
+    const near = (lo: number, hi: number, margin: number, total: number) => {
+      const out: number[] = [];
+      const a = Math.max(0, Math.floor((lo - margin) / TILE_PX)) * TILE_PX;
+      for (let t = a; t < Math.min(total, hi + margin); t += TILE_PX) out.push(t);
+      return out;
+    };
+    // Canvas space: world + margins.
+    const x0 = v.x + MARGIN_SIDE;
+    const y0 = v.y + MARGIN_TOP;
+    for (const ty of near(y0, y0 + v.height, TILE_PX / 2, totalH)) for (const tx of near(x0, x0 + v.width, TILE_PX / 2, totalW)) if (!tiles.has(`${tx},${ty}`)) drawTile(tx, ty);
+    for (const id of [...tiles.keys()]) {
+      const [tx, ty] = id.split(",").map(Number) as [number, number];
+      const far = tx + TILE_PX < x0 - 2 * TILE_PX || tx > x0 + v.width + 2 * TILE_PX || ty + TILE_PX < y0 - 2 * TILE_PX || ty > y0 + v.height + 2 * TILE_PX;
+      if (far) dropTile(id);
+    }
+  };
+  follow();
+  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-    if (scene.textures.exists(key)) scene.textures.remove(key);
+    scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow);
+    for (const id of [...tiles.keys()]) dropTile(id);
   });
 
   for (const l of level.labels) {
@@ -208,8 +251,8 @@ function roundedPolygon(ctx: CanvasRenderingContext2D, pts: Pt[], radius: number
   ctx.closePath();
 }
 
-function drawTerrain(ctx: CanvasRenderingContext2D, level: Level): void {
-  const loops = solidOutlines(level).map((l) => l.map((p) => ({ x: p.x * CELL_PX, y: p.y * CELL_PX })));
+/** The terrain, from its outlines (pixels), in a canvas showing `view` (level pixels). */
+function drawTerrain(ctx: CanvasRenderingContext2D, level: Level, loops: Pt[][], view: { x: number; y: number; w: number; h: number }): void {
   if (loops.length === 0) return;
   const W = level.width * CELL_PX;
   const H = level.height * CELL_PX;
@@ -239,7 +282,11 @@ function drawTerrain(ctx: CanvasRenderingContext2D, level: Level): void {
   ctx.strokeStyle = HATCH_COLOR;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  for (let d = -H - MARGIN_TOP; d < W + HATCH_GAP; d += HATCH_GAP) {
+  // Only the lines that cross the view: x = d + y + MARGIN_TOP.
+  const first = -H - MARGIN_TOP;
+  const lo = Math.max(first, view.x - (view.y + view.h) - MARGIN_TOP - HATCH_GAP);
+  const hi = Math.min(W + HATCH_GAP, view.x + view.w - view.y - MARGIN_TOP + HATCH_GAP);
+  for (let d = first + Math.ceil((lo - first) / HATCH_GAP) * HATCH_GAP; d < hi; d += HATCH_GAP) {
     ctx.moveTo(d, -MARGIN_TOP);
     ctx.lineTo(d + H + MARGIN_TOP, H);
   }

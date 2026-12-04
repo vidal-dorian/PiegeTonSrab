@@ -42,7 +42,20 @@ export type ThingDef =
    * other's heads), not the friends hanging from them on the rope. `latch`: once active, it stays
    * active until the restart (a turnstile that lets the whole team through once it was all on it).
    */
-  | { kind: "plate"; need: WeightSpec; exact?: boolean; standing?: boolean; latch?: boolean; link: string; players?: PlayersSpec }
+  | {
+      kind: "plate";
+      need: WeightSpec;
+      exact?: boolean;
+      standing?: boolean;
+      latch?: boolean;
+      link: string;
+      /**
+       * A timed plate (« Les Défis »): once its weight is gone it stays active this many seconds
+       * (instead of PROPS.plateHold), its countdown drawn on it. Stepping back on starts it again.
+       */
+      timer?: number;
+      players?: PlayersSpec;
+    }
   /** A gate: solid unless its link is on (inverted: the other way round). Never closes on anyone. */
   | { kind: "gate"; link: string; inverted?: boolean; players?: PlayersSpec }
   /**
@@ -165,8 +178,35 @@ export type ThingDef =
    * holding Ruben on the rope never do (Soutenance 1/3's hatch over the freight lift).
    */
   | { kind: "fragile"; heavy?: boolean; players?: PlayersSpec }
-  /** Spikes pointing `dir` (the race's "^" are floor spikes): touching them kills. */
-  | { kind: "spikes"; dir: SpikeDir; players?: PlayersSpec }
+  /**
+   * Spikes pointing `dir` (the race's "^" are floor spikes): touching them kills. `group` (« Les
+   * Défis »): A/B spikes, out only while their shelf group is the active one (A at the start); the
+   * switch block that swaps the shelves swaps them too, at once (they come out under whoever stands
+   * there).
+   */
+  | { kind: "spikes"; dir: SpikeDir; group?: "A" | "B"; players?: PlayersSpec }
+  /**
+   * A crumbling floor (« Les Défis »): solid until something stands on it, then it shakes and gives
+   * way `delay` seconds later (default PROPS.crumbleDelay) whatever stands on it then, and comes
+   * back `back` seconds after that (default PROPS.crumbleBack) once its cells are free.
+   */
+  | { kind: "crumble"; delay?: number; back?: number; players?: PlayersSpec }
+  /**
+   * A conveyor belt (« Les Défis »): a solid floor, one row high, that carries whatever stands on it
+   * towards `dir` at `speed` cells/s (default PROPS.beltSpeed), crates too. Walking against it is
+   * slower (a lone friend still gets up it at 7 - speed); a jump off it keeps its speed.
+   */
+  | { kind: "belt"; dir: 1 | -1; speed?: number; players?: PlayersSpec }
+  /**
+   * A checkpoint flag (« Les Défis »): a zone (its cells, empty for bodies) at least 5 wide with a
+   * floor under its bottom row. Once the whole team stands in it at once, a death or a restart
+   * brings everyone back here instead of the start, every thing as it was at that moment. `wall` /
+   * `acid`: where the deadline's front (a column) and the acid's surface (a row) start again then.
+   * `turn` (a level that snakes up floor by floor): the wall turns round here. As soon as the team
+   * reaches the flag, the wall starts again from `wall`, heading `turn` (1: right, -1: left), after
+   * the deadline's `delay`; a restart there starts it the same way.
+   */
+  | { kind: "flag"; wall?: number; acid?: number; turn?: 1 | -1; players?: PlayersSpec }
   /** Solid terrain only with some team sizes (same as `cells`, but drawn as a dashed block). */
   | { kind: "wall"; players?: PlayersSpec }
   /**
@@ -187,6 +227,8 @@ export interface CoopLevelDef {
   name: string;
   /** Ruben's line on the level card. */
   quote?: string;
+  /** A challenge's line under the lobby's grid: what it is like (« ↑ vertical · acide · noir »). */
+  tags?: string;
   rows: string[];
   /** What each non-reserved character of `rows` is. */
   legend?: Record<string, ThingDef>;
@@ -196,6 +238,17 @@ export interface CoopLevelDef {
   signs?: LevelLabel[];
   /** A deadly wall coming from the left (level 9): its front starts at x0 and moves after `delay` s. */
   deadline?: { x0: number; delay: number; speed: Record<PlayersSpec, number> };
+  /**
+   * Acid rising from the bottom (« Les Défis »): its surface starts at row y0 (the top of that row)
+   * and rises after `delay` s, never above row `top` (default 0). Touching it kills like the wall.
+   */
+  acid?: { y0: number; delay: number; speed: Record<PlayersSpec, number>; top?: number };
+  /**
+   * Dark zones (« Les Défis », drawing only): boxes in cells where one sees only a circle around
+   * each player and the `lamps` (centre and radius, cells). The world is the same in the dark.
+   */
+  dark?: Array<{ x: number; y: number; w: number; h: number }>;
+  lamps?: Array<{ x: number; y: number; r: number }>;
   /**
    * Ruben spawns on the left, at S, and the friends to his right (F0 rightmost): the rope order is
    * the same, mirrored, so a team heading right walks with Ruben at the back (level 9, chased by
@@ -251,6 +304,8 @@ export interface CoopLevel {
   killY: number;
   /** Deadline wall for this team size, or null. */
   deadline: { x0: number; delay: number; speed: number } | null;
+  /** Rising acid for this team size, or null. */
+  acid: { y0: number; delay: number; speed: number; top: number } | null;
 }
 
 /**
@@ -418,6 +473,12 @@ export function parseCoopLevel(def: CoopLevelDef, players: number = COOP.maxPlay
     if (entry) deadline = { x0: def.deadline.x0, delay: def.deadline.delay, speed: entry[1] };
   }
 
+  let acid: CoopLevel["acid"] = null;
+  if (def.acid) {
+    const entry = Object.entries(def.acid.speed).find(([spec]) => playersMatch(spec, players));
+    if (entry) acid = { y0: def.acid.y0, delay: def.acid.delay, speed: entry[1], top: def.acid.top ?? 0 };
+  }
+
   return {
     def,
     players,
@@ -436,6 +497,7 @@ export function parseCoopLevel(def: CoopLevelDef, players: number = COOP.maxPlay
     spawns,
     killY: height + 1,
     deadline,
+    acid,
   };
 }
 
@@ -450,7 +512,6 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
   }
   const { terrain } = level;
   const at = (x: number, y: number) => y * terrain.width + x;
-  if (terrain.width > 100) problems.push(`width ${terrain.width} is over 100 cells (terrain texture limit)`);
   for (let x = 0; x < terrain.width; x++) {
     if (!isSolidCell(terrain, x, 0)) {
       problems.push(`top row is not solid at x=${x}`);
@@ -482,6 +543,19 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
       problems.push(`terminal "${t.char}" has no plate on its power link "${d.power}"`);
     }
     if (d.kind === "plate" && t.h !== 1) problems.push(`plate "${t.char}" must be one row high`);
+    if (d.kind === "belt" && t.h !== 1) problems.push(`belt "${t.char}" must be one row high`);
+    if (d.kind === "spikes" && d.group !== undefined && !level.things.some((o) => o.def.kind === "switch")) problems.push(`A/B spikes "${t.char}" without a switch block`);
+    if (d.kind === "flag") {
+      if (d.turn !== undefined && (d.wall === undefined || !level.deadline)) problems.push(`flag "${t.char}" turns the wall but has no \`wall\` (or the level no deadline)`);
+      if (t.w < 5) problems.push(`flag "${t.char}" must be at least 5 wide (the team respawns side by side in it)`);
+      for (let k = 0; k < 5; k++) {
+        const fx = t.x + k;
+        const fy = t.y + t.h - 1;
+        const plateUnder = level.things.some((o) => o.def.kind === "plate" && fx >= o.x && fx < o.x + o.w && o.y === fy + 1);
+        if (!isSolidCell(terrain, fx, fy + 1) && !plateUnder) problems.push(`flag "${t.char}" has no floor under (${fx}, ${fy})`);
+        if (t.h < 2 && isSolidCell(terrain, fx, fy - 1)) problems.push(`flag "${t.char}" has no headroom at (${fx}, ${fy})`);
+      }
+    }
     if (d.kind === "mover" && d.arc && (d.arc.period <= 0 || d.arc.degrees <= 0)) problems.push(`mover "${t.char}" has a bad arc`);
     if (d.kind === "mover" && !d.arc && d.link === undefined && d.need === undefined && !(d.period && d.period > 0)) {
       problems.push(`mover "${t.char}" needs a period, a link, a need or an arc`);

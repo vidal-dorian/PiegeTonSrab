@@ -20,6 +20,7 @@
  */
 import { MAX_NAME_LENGTH } from "../protocol";
 import { addClear, copyCampaign, emptyCampaign, type CoopCampaign } from "./campaign";
+import { nextInSet } from "./challengeList";
 import { COOP, COOP_HZ } from "./coopTuning";
 import { ALL_BITS, HELD_BITS, PRESS_BITS } from "./inputBits";
 import { parseCoopLevel, type CoopLevelDef } from "./levelFormat";
@@ -129,6 +130,11 @@ export class CoopSession {
     private io: CoopSessionIO,
     code: string,
     private levels: readonly CoopLevelDef[],
+    /**
+     * How many of `levels` are the story (the rest are the challenges, COOP_PLAYABLE): clearing a
+     * level offers the next one of its own set.
+     */
+    private storyCount: number = levels.length,
   ) {
     this.code = code;
     if (levels.length === 0) throw new Error("co-op session needs at least one level");
@@ -625,7 +631,7 @@ export class CoopSession {
       campaign: copyCampaign(this.campaign),
     };
     this.io.broadcast(card);
-    const next = Math.min(this.levelIndex + 1, this.levels.length - 1);
+    const next = nextInSet(this.levelIndex, this.levels.length, this.storyCount);
     this.stopLevel("select");
     this.lastCleared = card;
     this.levelIndex = next;

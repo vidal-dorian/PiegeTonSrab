@@ -15,7 +15,7 @@ export const COOP_ROOM_NAME = "coop";
  * Bumped whenever the co-op rules or messages change: every machine must simulate the same world,
  * so a tab still running an older build is refused with a message asking to reload.
  */
-export const COOP_PROTOCOL_VERSION = 14;
+export const COOP_PROTOCOL_VERSION = 15;
 /**
  * The server stops waiting for the story intro after this long, milliseconds: its length (87 s,
  * INTRO_DURATION_S on the client) plus 10 s for whoever paused on a frame or joined late.
@@ -118,7 +118,7 @@ export type CoopClientMessage =
   | { type: "coopRuben"; playerId: string | null }
   /** Host: launch the story (intro, then the first level). */
   | { type: "coopStart" }
-  /** Host: play this level now. */
+  /** Host: play this level now (an index into COOP_PLAYABLE: the story, then the challenges). */
   | { type: "coopPlay"; index: number }
   /** The intro ended or was skipped on this computer. */
   | { type: "coopIntroDone" }

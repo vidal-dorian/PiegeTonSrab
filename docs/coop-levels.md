@@ -32,6 +32,13 @@ prints the time of each phase, or the failing phase with the world drawn at that
 (friends `0`-`3`, Ruben `R`, crates `C`, open gates `:`). `--trace` draws the world every second.
 `packages/client/src/coop/coopLevels.test.ts` runs the same checks in `npm test`.
 
+```
+npx tsx packages/shared/scripts/check-defi-extras.ts defi07 [defi08 ...]
+```
+
+Plays a level's `shortcuts` (each must fail in its ATTEMPT phase) and `recoveries` (each must
+finish) at 2 to 5 players, without the main solution.
+
 ### Format (levelFormat.ts)
 
 - Rows of characters, same terrain as the race maps: `#` solid, `.` empty; race objects `^` floor
@@ -60,7 +67,9 @@ prints the time of each phase, or the failing phase with the world drawn at that
 - `cells` gives characters that depend on the team size: `{ "1": { "2": "#", "3+": "." } }`.
   A legend thing can carry `players: "3+"` (also `"2"`, `"4-5"`, `"2-3"`).
 - `signs`: handwritten French signs drawn in the level (`{ x, y, text }`, centre in cells).
-- The top row is solid. At most 100 cells wide; any height (the camera scrolls vertically).
+- The top row is solid. Any width and any height: the terrain is drawn in tiles of 2048 px around
+  the camera (levelView.ts), so a map costs a few tiles whatever its size (Les Défis go past 1000
+  cells wide and 280 high).
 
 ### Physics (all pinned by `coopPhysics.test.ts`)
 
@@ -98,9 +107,20 @@ Units are cells and seconds. A body is 0.8 wide and 0.9 high.
 | `spikes` | `dir` up/down/left/right: a deadly strip 0.45 deep at the base of their cell. |
 | `wall` | Terrain present only for some team sizes (with `players`). |
 | `grip` | A non-slip floor's end: solid terrain like `#` (the rope wraps it); put on a floor's last cell, an idle anchor's slide never takes him off it (it stops with 0.1 of his feet on the cell); up to there he slides as on any floor, so a slide that sets a friend down still does. Walking off is unchanged. Drawn as an orange striped band on top. Put it where an idle team could stand with somebody hanging over that end (Le Labo Réseau's lip). Not a thing: no collider, nothing switches it. |
+| `plate` `timer` | « Les Défis »: a timed plate. Once its weight is gone it stays active `timer` seconds, its countdown drawn on it; stepping back on starts it again. |
+| `spikes` `group` | « Les Défis »: A/B spikes, out only while their shelf group is the active one (A at the start). The switch that swaps the shelves swaps them at once, under whoever stands there. |
+| `crumble` | « Les Défis »: solid until something stands on it, then it shakes and gives way `delay` s later (default 0.6) whatever stands on it, and comes back `back` s after that (default 3) once its cells are free. |
+| `belt` | « Les Défis »: a solid floor one row high carrying bodies and crates towards `dir` at `speed` (default 2.5 cells/s). Walking against it is slower (a lone friend still gets up it); a jump off it keeps its speed. |
+| `flag` | « Les Défis »: a checkpoint, a zone at least 5 wide with a floor (or a plate) under it. Once the whole team stands in it at once, a death or a restart brings everyone back there, every thing as it was then. `wall` / `acid`: where the deadline's front and the acid's surface start again; until that restart the wall and the acid go on from where they are. Each flag counts once, in whatever order the team reaches them. `turn` (1 or -1, with `wall`): the flag starts a new leg of the wall from its `wall` column, going right (1) or left (-1), its `delay` counted again from the moment the team reaches it (a course that comes back: the wall turns round behind the team). |
 | key / door | The key is picked up on contact; ↓ next to its carrier takes it. The carrier opens the door by touching it. ↓ in the open door enters (a fixed point of the rope), ↓ again comes out. Everybody inside: the level is won. |
 
-A death restarts the whole level for everyone, things included.
+A death restarts the whole level for everyone, things included (from the last flag reached, in
+« Les Défis »).
+
+Level-wide options (« Les Défis »): `acid` (a surface rising from row `y0` after `delay` s at
+`speed`, never above `top`; touching it kills like the deadline wall), `dark` and `lamps` (drawing
+only: in a dark box one sees a circle around each player and the lamps), `tags` (the line shown
+under the lobby's grid of challenges).
 
 ### Rules every level follows (from the plan)
 
@@ -238,6 +258,13 @@ closed and accepted, deadly moments, Ruben's moment, communication moment.
 | 10a | Soutenance 1/3 · La montée | [coop10a.md](coop-levels/coop10a.md) |
 | 10b | Soutenance 2/3 · Les questions du jury | [coop10b.md](coop-levels/coop10b.md) |
 | 10c | Soutenance 3/3 · La démo | [coop10c.md](coop-levels/coop10c.md) |
+
+### Les Défis
+
+Twenty co-op challenges outside Ruben's story (`COOP_CHALLENGES`, `challengeList.ts`), played in
+any order from the lobby's « Les Défis » button. They are long courses (2 to 6 minutes for the bots)
+built by a course generator from sections with their bot pieces (`levels/defiCourse.ts`). Their
+notes are all in one file: [defis.md](coop-levels/defis.md).
 
 ### What the designer of Soutenance 2/3 returned (M5 wave D3, 2026-11-29)
 

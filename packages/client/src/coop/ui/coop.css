@@ -327,6 +327,39 @@
 /* The lobby's « Choisir un autre niveau »: a small button under the ways in, opening the level list. */
 .ui-coop-lobby .coop-level-toggle { align-self: center; padding: 4px 12px; font-size: 14px; box-shadow: var(--shadow-small); }
 
+/* The lobby's two ways in, side by side: Ruben's story and « Les Défis ». */
+.ui-coop-lobby .coop-sets { flex: none; }
+.ui-coop-lobby .coop-sets > .ui-button { white-space: normal; }
+
+/* « Les Défis »: a grid of numbered tiles (lobby and end card). */
+.coop-defis { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.coop-defis-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; padding: 3px; }
+.coop-defi {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.coop-defi:hover { background: var(--hatch), var(--surface); }
+.coop-defi.chosen { outline: 3px solid var(--orange); outline-offset: 1px; border-width: 3px; box-shadow: var(--shadow-small); }
+.coop-defi-tick { position: absolute; top: 2px; right: 5px; font-size: 13px; color: #2f8f46; }
+.coop-defi.cleared { background: #eaf5ec; }
+.coop-defi-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-size: 15px; }
+.coop-defi-name { font-weight: 700; }
+.coop-defi-tags { opacity: 0.75; font-size: 14px; }
+.coop-cleared .coop-defis-grid { max-width: 330px; }
+
 /* The campaign's recap after its last level (« Semestre validé ! »). */
 .coop-cleared[data-finale] { width: min(900px, calc(100vw - 32px)); }
 .coop-finale-stamp { font-size: 19px; }

@@ -21,8 +21,11 @@ import {
   COOP_RACE_SPIKES_DEPTH,
   COOP_DT,
   COOP_HZ,
+  COOP_CHALLENGES,
   COOP_LEVELS,
+  COOP_PLAYABLE,
   coopTitles,
+  nextInSet,
   CoopWorld,
   deathQuip,
   decodeWorld,
@@ -66,7 +69,7 @@ import { ClaudeBubbles } from "./ui/claudeBubble";
 import { CoopClearedScreen, type ClearedInfo, type HostChoice } from "./ui/coopCleared";
 import { CoopHud, type HudState } from "./ui/coopHud";
 import { coopBanner } from "./ui/coopScreens";
-import { levelLabel } from "./ui/coopText";
+import { challengeChoices, levelLabel } from "./ui/coopText";
 
 export const COOP_SCENE_KEY = "coop";
 
@@ -419,7 +422,7 @@ export class CoopScene extends Phaser.Scene {
       players = data.players;
       localKeys = data.localKeys;
     } else {
-      def = COOP_LEVELS.find((l) => l.id === data.level.levelId) ?? COOP_LEVELS[data.level.index] ?? COOP_LEVELS[0]!;
+      def = COOP_PLAYABLE.find((l) => l.id === data.level.levelId) ?? COOP_PLAYABLE[data.level.index] ?? COOP_LEVELS[0]!;
       players = data.level.seats.map((s) => ({ name: s.name, color: PLAYER_COLORS[s.color] ?? PLAYER_COLORS[0], isRuben: s.isRuben }));
       this.mySeat = data.level.seats.findIndex((s) => s.id === data.link.myId);
       // Where the group is: the lobby offers this level next time, whoever hosts.
@@ -642,6 +645,12 @@ export class CoopScene extends Phaser.Scene {
         if (t) this.effects.pof(t.x + t.w / 2, t.y - 0.2, "CRAC !");
         break;
       }
+      case "flag": {
+        const t = thing(e.thing);
+        if (t) this.effects.pof(t.x + t.w / 2, t.y - 0.6, "CHECKPOINT !");
+        overlay.showNotice("Checkpoint : en cas de chute, on repart d'ici.", 2400);
+        break;
+      }
       case "catapult": {
         const t = thing(e.thing);
         if (t) this.effects.pof(t.x + t.w / 2, t.y - 0.4, "BOING !");
@@ -695,7 +704,7 @@ export class CoopScene extends Phaser.Scene {
     markCleared(msg.levelId);
     // The next level to resume at; after the last one, nothing (the next game starts with the story).
     if (COOP_LEVELS.some((l) => l.id === msg.levelId)) saveResume(resumeAfter(COOP_LEVELS, msg.levelId));
-    const def = COOP_LEVELS.find((l) => l.id === msg.levelId) ?? COOP_LEVELS[msg.index];
+    const def = COOP_PLAYABLE.find((l) => l.id === msg.levelId) ?? COOP_PLAYABLE[msg.index];
     const seats = msg.seats.map((s) => ({ name: s.name, color: PLAYER_COLORS[s.color] ?? PLAYER_COLORS[0] }));
     this.clearedInfo = {
       level: def ? levelLabel(COOP_LEVELS, def) : this.levelName,
@@ -703,7 +712,8 @@ export class CoopScene extends Phaser.Scene {
       seconds: msg.seconds,
       titles: this.titlesInfo(msg.titles, seats),
     };
-    this.clearedIndex = Math.min(msg.index + 1, COOP_LEVELS.length - 1);
+    // The next one of its own set: after a challenge, the next challenge.
+    this.clearedIndex = nextInSet(msg.index, COOP_PLAYABLE.length);
     // The server's campaign log, this level included: the same recap for every player.
     this.recap = msg.levelId === CAMPAIGN_FINALE && msg.campaign ? { view: recapView(msg.campaign, COOP_LEVELS, (c) => PLAYER_COLORS[c] ?? PLAYER_COLORS[0]), team: seats } : null;
     this.finale = this.recap !== null;
@@ -775,16 +785,31 @@ export class CoopScene extends Phaser.Scene {
     }
     // The next level comes from the server once it is in the "select" phase.
     const next = lobby && lobby.phase === "select" ? lobby.levelIndex : this.clearedIndex;
-    const host: HostChoice = {
-      levels: COOP_LEVELS.map((l) => ({ label: levelLabel(COOP_LEVELS, l), cleared: cleared.has(l.id) })),
-      selected: Math.min(this.picked ?? next, COOP_LEVELS.length - 1),
-      onSelect: (i) => {
-        this.picked = i;
-        this.renderCleared();
-      },
-      onPlay: (i) => data.link.send({ type: "coopPlay", index: i }),
-      onBack: () => data.link.send({ type: "coopBack" }),
-    };
+    // After a challenge, the challenges' grid (indices into it; the server's are COOP_PLAYABLE's).
+    const story = COOP_LEVELS.length;
+    const defis = next >= story;
+    const host: HostChoice = defis
+      ? {
+          levels: [],
+          grid: challengeChoices(COOP_CHALLENGES, cleared),
+          selected: Math.min(Math.max(0, (this.picked ?? next) - story), COOP_CHALLENGES.length - 1),
+          onSelect: (i) => {
+            this.picked = story + i;
+            this.renderCleared();
+          },
+          onPlay: (i) => data.link.send({ type: "coopPlay", index: story + i }),
+          onBack: () => data.link.send({ type: "coopBack" }),
+        }
+      : {
+          levels: COOP_LEVELS.map((l) => ({ label: levelLabel(COOP_LEVELS, l), cleared: cleared.has(l.id) })),
+          selected: Math.min(this.picked ?? next, COOP_LEVELS.length - 1),
+          onSelect: (i) => {
+            this.picked = i;
+            this.renderCleared();
+          },
+          onPlay: (i) => data.link.send({ type: "coopPlay", index: i }),
+          onBack: () => data.link.send({ type: "coopBack" }),
+        };
     this.cleared.show(info, { host });
   }
 
@@ -821,10 +846,16 @@ export class CoopScene extends Phaser.Scene {
     this.bubbles.update(now);
   }
 
-  /** What the camera frames: the group, or the whole level while the deadline waits (the route). */
+  /** What the camera frames: the group, or the route (the whole level if it fits) while the deadline waits. */
   private cameraView(levelTick: number, bodies: readonly CameraBox[]): { boxes: readonly CameraBox[]; minZoom: number | undefined } {
-    const cue = deadlineCue(levelTick * COOP_DT, this.level.deadline?.delay ?? null);
-    return cue.overview ? { boxes: [overviewBox(this.level.width, this.level.height)], minZoom: 0.2 } : { boxes: bodies, minZoom: undefined };
+    const cue = deadlineCue(levelTick * COOP_DT, this.cueDelay());
+    return cue.overview ? { boxes: [overviewBox(this.level.width, this.level.height, bodies)], minZoom: 0.2 } : { boxes: bodies, minZoom: undefined };
+  }
+
+  /** When the deadline (the wall, or else the acid) starts moving, seconds, while no checkpoint is reached. */
+  private cueDelay(): number | null {
+    if (this.driver.world.props.checkpoint >= 0) return null;
+    return this.level.deadline?.delay ?? this.level.acid?.delay ?? null;
   }
 
   private snapCamera(): void {
@@ -856,7 +887,8 @@ export class CoopScene extends Phaser.Scene {
         key,
         inside: this.level.door && (p.doorOpen || count > 0) ? { count, total: n } : null,
         restart: holders.length > 0 || progress > 0 ? { progress, holders: holders.map(person), needed } : null,
-        deadline: deadlineCue(frame.levelTick * COOP_DT, this.level.deadline?.delay ?? null).text,
+        // A wall turned round at a flag (« Les Défis »): its countdown again, the camera staying on the group.
+        deadline: p.wallTick > 0 && this.level.deadline ? deadlineCue((frame.levelTick - p.wallTick) * COOP_DT, this.level.deadline.delay).text : deadlineCue(frame.levelTick * COOP_DT, this.cueDelay()).text,
       },
       now,
     );

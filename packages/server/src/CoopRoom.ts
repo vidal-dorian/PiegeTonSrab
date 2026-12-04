@@ -10,6 +10,7 @@ import { Room, ServerError, type Client } from "@colyseus/core";
 import { JOIN_REFUSED_CODE, TAKEN_OVER_CODE, TAKEN_OVER_REASON } from "@game/shared";
 import {
   COOP_LEVELS,
+  COOP_PLAYABLE,
   COOP_RECONNECT_SECONDS,
   COOP_TICK_MS,
   CoopSession,
@@ -52,7 +53,8 @@ export class CoopRoom extends Room {
         random: () => Math.random(),
       },
       this.roomId,
-      COOP_LEVELS,
+      COOP_PLAYABLE,
+      COOP_LEVELS.length,
     );
     // Tick the room clock (and so the session's timers) at 60 Hz; the default would be the 20 Hz
     // patch rate, too coarse to step the world and send snapshots on time.
