@@ -285,6 +285,36 @@ describe("checkpoint flag", () => {
     w.props.checkpoint = 0;
     expect(w.props.deadlineX(0)).toBe(12);
   });
+  it("reaching a flag leaves the wall where it is; it starts again from the flag only at a restart", () => {
+    const w = world(def(rows, legend, { deadline: { x0: 0, delay: 0, speed: { "2+": 1 } } }), 3);
+    for (const [i, x] of [15, 16, 17].entries()) stand(w, i, x, 10);
+    run(w, 2);
+    expect(w.props.checkpoint).toBe(0);
+    expect(w.props.deadlineX(sec(5))).toBeCloseTo(5);
+    // A death: back at the flag, the wall at its `wall` again.
+    stand(w, 0, 24, 10);
+    run(w, sec(3));
+    expect(w.attempt).toBe(2);
+    expect(w.props.deadlineX(0)).toBe(12);
+  });
+  it("each flag is a checkpoint once, in whatever order the team reaches them", () => {
+    // Two flags on the floor: h (x 4-9) comes first in the map, f (x 14-19) second.
+    const two = room(30, 12, (set) => {
+      for (let x = 14; x <= 19; x++) for (let y = 8; y <= 9; y++) set(x, y, "f");
+      for (let x = 4; x <= 9; x++) for (let y = 8; y <= 9; y++) set(x, y, "h");
+    });
+    const w = world(def(two, { f: { kind: "flag" }, h: { kind: "flag" } }), 2);
+    for (const [i, x] of [15, 16].entries()) stand(w, i, x, 10);
+    run(w, 2);
+    expect(w.props.checkpoint).toBe(1);
+    for (const [i, x] of [5, 6].entries()) stand(w, i, x, 10);
+    run(w, 2);
+    expect(w.props.checkpoint).toBe(0);
+    for (const [i, x] of [15, 16].entries()) stand(w, i, x, 10);
+    run(w, 2);
+    expect(w.props.checkpoint).toBe(0);
+    expect(w.props.flagsReached).toBe(3);
+  });
 });
 
 void BIT_LEFT;

@@ -955,7 +955,7 @@ export class ThingViews {
     for (const b of p.belts) drawBelt(back, b.thing, Math.sign(b.step), t * Math.abs(b.step / COOP_DT));
 
     // Checkpoint flags: white until the whole team reaches one, then orange.
-    p.flags.forEach((f, k) => drawFlag(back, f.thing, k <= p.checkpoint, t));
+    p.flags.forEach((f, k) => drawFlag(back, f.thing, (p.flagsReached & (1 << k)) !== 0, t));
 
     // Rising acid.
     const acid = p.acidY(frame.levelTick);

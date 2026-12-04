@@ -548,7 +548,8 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
       for (let k = 0; k < 5; k++) {
         const fx = t.x + k;
         const fy = t.y + t.h - 1;
-        if (!isSolidCell(terrain, fx, fy + 1)) problems.push(`flag "${t.char}" has no floor under (${fx}, ${fy})`);
+        const plateUnder = level.things.some((o) => o.def.kind === "plate" && fx >= o.x && fx < o.x + o.w && o.y === fy + 1);
+        if (!isSolidCell(terrain, fx, fy + 1) && !plateUnder) problems.push(`flag "${t.char}" has no floor under (${fx}, ${fy})`);
         if (t.h < 2 && isSolidCell(terrain, fx, fy - 1)) problems.push(`flag "${t.char}" has no headroom at (${fx}, ${fy})`);
       }
     }

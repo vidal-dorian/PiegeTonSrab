@@ -446,6 +446,8 @@ export class CoopProps {
    * they were (they start again from the flag's `wall` / `acid` only at a restart).
    */
   checkpointFresh = false;
+  /** The flags the team already reached (bit k: flag k), each a checkpoint once, in any order. */
+  flagsReached = 0;
   /** Links set by terminals (on/off), in a fixed order. */
   readonly latchLinks: string[] = [];
   latches: boolean[] = [];
@@ -1460,11 +1462,12 @@ export class CoopProps {
   }
 
   /**
-   * After a step: the first flag beyond the checkpoint with the whole team (everyone out of the
-   * door) standing in it becomes the checkpoint, with every thing's state now. Returns whether one did.
+   * After a step: a flag not reached yet with the whole team (everyone out of the door) standing in
+   * it becomes the checkpoint, with every thing's state now. Returns whether one did.
    */
   checkFlags(host: PropsHost): boolean {
-    for (let k = this.checkpoint + 1; k < this.flags.length; k++) {
+    for (let k = 0; k < this.flags.length; k++) {
+      if (this.flagsReached & (1 << k)) continue;
       const t = this.flags[k]!.thing;
       let all = true;
       for (let i = 0; i < host.bodies.length && all; i++) {
@@ -1474,6 +1477,7 @@ export class CoopProps {
       }
       if (!all) continue;
       this.checkpoint = k;
+      this.flagsReached |= 1 << k;
       this.checkpointFresh = true;
       this.checkpointState = this.saveCore();
       host.emit({ kind: "flag", thing: t.index });
@@ -1509,7 +1513,7 @@ export class CoopProps {
   save(): number[] {
     const out = this.saveCore();
     // Only levels with a checkpoint flag carry it (every other level's snapshot is unchanged).
-    if (this.flags.length > 0) out.push(this.checkpoint, this.checkpointFresh ? 1 : 0, this.checkpointState.length, ...this.checkpointState);
+    if (this.flags.length > 0) out.push(this.checkpoint, this.checkpointFresh ? 1 : 0, this.flagsReached, this.checkpointState.length, ...this.checkpointState);
     return out;
   }
 
@@ -1518,8 +1522,9 @@ export class CoopProps {
     if (this.flags.length > 0) {
       this.checkpoint = v[o] ?? -1;
       this.checkpointFresh = v[o + 1] === 1;
-      const len = v[o + 2] ?? 0;
-      this.checkpointState = v.slice(o + 3, o + 3 + len);
+      this.flagsReached = v[o + 2] ?? 0;
+      const len = v[o + 3] ?? 0;
+      this.checkpointState = v.slice(o + 4, o + 4 + len);
     }
   }
 

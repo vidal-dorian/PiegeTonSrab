@@ -112,9 +112,10 @@ export function hopTowards(dir: 1 | -1): Goal {
 
 /**
  * Climb up through one-way platforms or up a staircase of ledges: while below `feetY`, jump (full)
- * steering towards `x` whenever standing; done once standing at or above feetY near x.
+ * steering towards `x` whenever standing; done once standing at or above feetY within `near` of x
+ * (default 0.5; more where a friend on the rope may pull the climber aside up there).
  */
-export function climbTo(x: number, feetY: number): Goal {
+export function climbTo(x: number, feetY: number, o: { near?: number } = {}): Goal {
   const toX = walk(x, { tol: 0.3 });
   let hold = 0;
   return {
@@ -136,7 +137,7 @@ export function climbTo(x: number, feetY: number): Goal {
     },
     done(c) {
       const b = c.w.bodies[c.i]!;
-      return b.grounded && b.y + b.height <= feetY + 1e-3 && Math.abs(b.cx - x) < 0.5;
+      return b.grounded && b.y + b.height <= feetY + 1e-3 && Math.abs(b.cx - x) < (o.near ?? 0.5);
     },
   };
 }
