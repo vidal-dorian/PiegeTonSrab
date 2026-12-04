@@ -261,3 +261,22 @@ export function stairs(points: ReadonlyArray<readonly [number, number]>, o: { to
     },
   };
 }
+
+/** Jump straight up (a block hit from below), again whenever standing still a moment. */
+export function hopUp(): Goal {
+  let since = 1000;
+  let still = 0;
+  return {
+    label: "hop up",
+    step(c) {
+      const b = c.w.bodies[c.i]!;
+      still = b.grounded && Math.abs(b.vx) < 0.2 ? still + 1 : 0;
+      since++;
+      if (still >= 8 && since > 70) {
+        since = 0;
+        return BIT_JUMP | BIT_JUMP_PRESS;
+      }
+      return since < 50 ? BIT_JUMP : 0;
+    },
+  };
+}
