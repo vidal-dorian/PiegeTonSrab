@@ -283,7 +283,35 @@ describe("checkpoint flag", () => {
     const w = world(def(rows, legend, { deadline: { x0: 0, delay: 100, speed: { "2+": 1 } } }), 3);
     expect(w.props.deadlineX(0)).toBe(0);
     w.props.checkpoint = 0;
+    w.props.restoreCheckpoint();
     expect(w.props.deadlineX(0)).toBe(12);
+  });
+  it("a flag with a `turn` sends the wall back the other way at once, from its `wall`, after the delay", () => {
+    const turning = { ...legend, f: { kind: "flag", wall: 26, turn: -1 } } as Record<string, ThingDef>;
+    const w = world(def(rows, turning, { deadline: { x0: 0, delay: 1, speed: { "2+": 1 } } }), 3);
+    expect(coopLevelProblems(def(rows, turning, { deadline: { x0: 0, delay: 1, speed: { "2+": 1 } } }), 3)).toEqual([]);
+    run(w, sec(3));
+    expect(w.props.deadlineX(w.levelTick)).toBeCloseTo(2, 1);
+    for (const [i, x] of [15, 16, 17].entries()) stand(w, i, x, 10);
+    run(w, 2);
+    const t0 = w.levelTick;
+    expect(w.props.wallDir).toBe(-1);
+    // The delay again, then it comes from x 26 leftwards: what is right of its front dies.
+    expect(w.props.deadlineX(t0 + sec(0.5))).toBeCloseTo(26);
+    expect(w.props.deadlineX(t0 + sec(3))).toBeCloseTo(24, 1);
+    expect(w.props.killsBox(24.5, 9, 0.8, 0.8, t0 + sec(3))).toBe("deadline");
+    expect(w.props.killsBox(22.5, 9, 0.8, 0.8, t0 + sec(3))).toBe(null);
+    // A restart at the flag: the wall again from 26, heading left.
+    stand(w, 0, 27, 10);
+    run(w, sec(4));
+    expect(w.attempt).toBe(2);
+    expect(w.props.wallDir).toBe(-1);
+    expect(w.props.deadlineX(0)).toBe(26);
+    // A snapshot carries the wall's leg.
+    const copy = world(def(rows, turning, { deadline: { x0: 0, delay: 1, speed: { "2+": 1 } } }), 3);
+    copy.load(decodeWorld(encodeWorld(w.save())));
+    expect(copy.props.wallDir).toBe(-1);
+    expect(copy.hash()).toBe(w.hash());
   });
   it("reaching a flag leaves the wall where it is; it starts again from the flag only at a restart", () => {
     const w = world(def(rows, legend, { deadline: { x0: 0, delay: 0, speed: { "2+": 1 } } }), 3);

@@ -1177,7 +1177,8 @@ export class CoopWorld implements CoopSpace, RopeHost, PropsHost {
       // How long the wall would still have taken to reach his back (the referee's « Le Redoublant »).
       const front = this.props.deadlineX(this.levelTick) ?? dl.x0;
       this.stats.lastIn = i;
-      this.stats.lastInMargin = (b.x - front) / dl.speed + Math.max(0, dl.delay - this.levelTick * COOP_DT);
+      const gap = this.props.wallDir > 0 ? b.x - front : front - (b.x + b.width);
+      this.stats.lastInMargin = gap / dl.speed + Math.max(0, dl.delay - (this.levelTick - this.props.wallTick) * COOP_DT);
     }
     this.inside[i] = true;
     b.x = door.x + door.w / 2 - b.width / 2;

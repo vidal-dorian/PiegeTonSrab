@@ -610,7 +610,13 @@ export class ThingViews {
       for (const open of [false, true]) a.add(`door-${open ? "open" : "closed"}`, -8, -8, door.w * C + 20, door.h * C + 14, (ctx) => drawDoor(ctx, door.w * C, door.h * C, open));
     }
     // The deadline's front edge.
-    if (level.deadline) a.add("deadline", -DEADLINE_EDGE - 2, 0, DEADLINE_EDGE + 10, DEADLINE_TILE, drawDeadlineTile);
+    if (level.deadline) {
+      a.add("deadline", -DEADLINE_EDGE - 2, 0, DEADLINE_EDGE + 10, DEADLINE_TILE, (ctx) => drawDeadlineTile(ctx, 1));
+      // Coming from the right (a flag turned it round, « Les Défis »).
+      if (level.def.legend && Object.values(level.def.legend).some((d) => d.kind === "flag" && d.turn === -1)) {
+        a.add("deadlineLeft", -10, 0, DEADLINE_EDGE + 12, DEADLINE_TILE, (ctx) => drawDeadlineTile(ctx, -1));
+      }
+    }
   }
 
   private balancePairs(): Array<{ left: CoopThing; right: CoopThing }> {
@@ -967,12 +973,23 @@ export class ThingViews {
     // The deadline wall.
     const dl = p.deadlineX(frame.levelTick);
     const showWall = dl !== null && dl > -2;
-    for (const tile of this.deadline) tile.setVisible(showWall).setX((dl ?? 0) * C);
-    if (showWall && dl !== null) {
+    const left = p.wallDir < 0;
+    for (const tile of this.deadline) {
+      this.atlas.set(tile, left ? "deadlineLeft" : "deadline");
+      tile.setVisible(left ? dl !== null && dl < this.level.width + 2 : showWall).setX((dl ?? 0) * C);
+    }
+    if (dl !== null && !left && showWall) {
       const fx = dl * C - DEADLINE_EDGE + 1;
       if (fx > -3 * C) {
         this.top.fillStyle(RED, 1);
         this.top.fillRect(-3 * C, -2 * C, fx + 3 * C, (this.level.height + 4) * C);
+      }
+    } else if (dl !== null && left) {
+      const fx = dl * C + DEADLINE_EDGE - 1;
+      const end = (this.level.width + 3) * C;
+      if (fx < end) {
+        this.top.fillStyle(RED, 1);
+        this.top.fillRect(fx, -2 * C, end - fx, (this.level.height + 4) * C);
       }
     }
   }
@@ -1587,9 +1604,12 @@ function drawDoor(ctx: CanvasRenderingContext2D, W: number, H: number, open: boo
   ctx.stroke();
 }
 
-function drawDeadlineTile(ctx: CanvasRenderingContext2D): void {
+/** A tile of the deadline wall, its front at x 0, coming from the left (dir 1) or the right (dir -1). */
+function drawDeadlineTile(ctx: CanvasRenderingContext2D, dir: 1 | -1): void {
   const w = DEADLINE_EDGE;
   const h = DEADLINE_TILE;
+  ctx.save();
+  ctx.scale(dir, 1);
   ctx.fillStyle = RED_CSS;
   ctx.fillRect(-w, 0, w, h);
   hatch(ctx, -w, 0, w, h, 12, INK_CSS, 3, 0.22);
@@ -1604,8 +1624,9 @@ function drawDeadlineTile(ctx: CanvasRenderingContext2D): void {
   ctx.lineWidth = 3;
   ctx.strokeStyle = INK_CSS;
   ctx.stroke();
+  ctx.restore();
   ctx.save();
-  ctx.translate(-w / 2 - 2, h / 2);
+  ctx.translate(dir * (-w / 2 - 2), h / 2);
   ctx.rotate(-Math.PI / 2);
   text(ctx, "DEADLINE", 0, 0, titleFont(21), WHITE_CSS, { stroke: INK_CSS, strokeWidth: 5 });
   ctx.restore();

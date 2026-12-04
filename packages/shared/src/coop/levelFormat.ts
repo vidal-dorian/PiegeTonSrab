@@ -202,8 +202,11 @@ export type ThingDef =
    * floor under its bottom row. Once the whole team stands in it at once, a death or a restart
    * brings everyone back here instead of the start, every thing as it was at that moment. `wall` /
    * `acid`: where the deadline's front (a column) and the acid's surface (a row) start again then.
+   * `turn` (a level that snakes up floor by floor): the wall turns round here. As soon as the team
+   * reaches the flag, the wall starts again from `wall`, heading `turn` (1: right, -1: left), after
+   * the deadline's `delay`; a restart there starts it the same way.
    */
-  | { kind: "flag"; wall?: number; acid?: number; players?: PlayersSpec }
+  | { kind: "flag"; wall?: number; acid?: number; turn?: 1 | -1; players?: PlayersSpec }
   /** Solid terrain only with some team sizes (same as `cells`, but drawn as a dashed block). */
   | { kind: "wall"; players?: PlayersSpec }
   /**
@@ -544,6 +547,7 @@ export function coopLevelProblems(def: CoopLevelDef, players: number = COOP.maxP
     if (d.kind === "belt" && t.h !== 1) problems.push(`belt "${t.char}" must be one row high`);
     if (d.kind === "spikes" && d.group !== undefined && !level.things.some((o) => o.def.kind === "switch")) problems.push(`A/B spikes "${t.char}" without a switch block`);
     if (d.kind === "flag") {
+      if (d.turn !== undefined && (d.wall === undefined || !level.deadline)) problems.push(`flag "${t.char}" turns the wall but has no \`wall\` (or the level no deadline)`);
       if (t.w < 5) problems.push(`flag "${t.char}" must be at least 5 wide (the team respawns side by side in it)`);
       for (let k = 0; k < 5; k++) {
         const fx = t.x + k;

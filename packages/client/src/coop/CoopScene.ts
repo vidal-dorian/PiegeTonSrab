@@ -887,7 +887,8 @@ export class CoopScene extends Phaser.Scene {
         key,
         inside: this.level.door && (p.doorOpen || count > 0) ? { count, total: n } : null,
         restart: holders.length > 0 || progress > 0 ? { progress, holders: holders.map(person), needed } : null,
-        deadline: deadlineCue(frame.levelTick * COOP_DT, this.cueDelay()).text,
+        // A wall turned round at a flag (« Les Défis »): its countdown again, the camera staying on the group.
+        deadline: p.wallTick > 0 && this.level.deadline ? deadlineCue((frame.levelTick - p.wallTick) * COOP_DT, this.level.deadline.delay).text : deadlineCue(frame.levelTick * COOP_DT, this.cueDelay()).text,
       },
       now,
     );
