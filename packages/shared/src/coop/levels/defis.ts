@@ -7,5 +7,6 @@ import { defi04 } from "./defi04";
 import { defi05 } from "./defi05";
 import { defi06 } from "./defi06";
 import { defi07 } from "./defi07";
+import { defi08 } from "./defi08";
 
-export const CHALLENGE_DEFS: readonly CoopLevelDef[] = [defi01, defi02, defi03, defi04, defi05, defi06, defi07];
+export const CHALLENGE_DEFS: readonly CoopLevelDef[] = [defi01, defi02, defi03, defi04, defi05, defi06, defi07, defi08];
